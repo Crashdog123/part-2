@@ -67,7 +67,7 @@ Weapons and damage rules live in `ui/weapons.js` (original rules, inspired by ta
 
 - **More hyperlanes.** Every planet gets at least two lanes, usually three or more, plus most short hops. Lanes never cross each other or pass through a planet. Existing saves get the new lanes the next time they are opened.
 - **Planets worth holding.** About a third of planets carry a bonus, shown as a lettered badge on the galaxy map and explained in the planet panel. Bonuses you hold are listed in the top bar:
-  - F, Forge world: +150 supply a turn. If the enemy holds it, they raise fleets faster.
+  - F, Forge world: +150 supply a turn, and units recruited by a ship at the forge world cost half. If the enemy holds it, they raise fleets faster.
   - R, Research station: +1 research point a turn. If the enemy holds it, their new fleets bring heavier units.
   - S, Orbital shipyard: ships cost 40% less and can be commissioned there. If the enemy holds it, their fleets are two units larger.
   - L, Lane relay: every ship gets one extra jump a turn. This works for the enemy too.

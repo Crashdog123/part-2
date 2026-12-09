@@ -135,7 +135,7 @@ function addLanes(nodes, set, r) {
 }
 // planets worth holding: about a third of the galaxy carries one of these, at least one of each kind
 const TRAITS = {
-  forge:   { name: 'Forge world',       c: '#e0a040', g: 'F', you: '+150 supply each turn.', foe: 'The enemy raises new fleets faster.' },
+  forge:   { name: 'Forge world',       c: '#e0a040', g: 'F', you: '+150 supply each turn, and units recruited here cost half.', foe: 'The enemy raises new fleets faster.' },
   lab:     { name: 'Research station',  c: '#8fd0ff', g: 'R', you: '+1 research point each turn.', foe: 'Enemy fleets are raised with heavier units.' },
   yard:    { name: 'Orbital shipyard',  c: '#b0c4d8', g: 'S', you: 'Ships cost 40% less and can be commissioned here.', foe: 'Enemy fleets are raised two units larger.' },
   relay:   { name: 'Lane relay',        c: '#c88cff', g: 'L', you: 'Every ship gets one extra jump each turn.', foe: 'Enemy fleets get one extra jump each turn.' },
@@ -313,6 +313,9 @@ const aboard = id => C.units.filter(u => u.ship != null && u.ship == id);
 const reserveAt = pid => C.units.filter(u => u.ship == null && u.at === pid);
 const enemyAt = id => C.efleets.find(f => f.at === id);
 const inCombat = f => C.pending.some(p => p.at === f.at);
+// recruiting at a forge world you hold costs half
+const forgeHere = () => { const f = C && fleet(C.selF); return !!f && C.nodes[f.at].trait === 'forge' && C.nodes[f.at].own === 'player'; };
+const buyPrice = t => forgeHere() ? Math.round(price(t) / 2) : price(t);
 const resup = u => Math.round((1 - u.hp) * price(T[u.type]) * .5);
 function step(from, goal) {
   const prev = { [from]: null }, q = [from];
@@ -453,7 +456,7 @@ function pruneCohorts() {
 }
 function card(kind, id, t, r) {
   const lock = kind === 'res' && tier(t) > unlocked();
-  const foot = r ? `<span>${t.stats.men ? Math.max(1, Math.ceil(r.hp * t.stats.men)) + ' men' : Math.round(r.hp * 100) + '%'}</span><span class="v">${'▲'.repeat(vet(r.kills))}</span>` : `<span>${price(t)}</span><span>⌘${t.cmd}</span>`;
+  const foot = r ? `<span>${t.stats.men ? Math.max(1, Math.ceil(r.hp * t.stats.men)) + ' men' : Math.round(r.hp * 100) + '%'}</span><span class="v">${'▲'.repeat(vet(r.kills))}</span>` : `<span>${buyPrice(t)}</span><span>⌘${t.cmd}</span>`;
   return `<button class="uc${sel && sel.kind === kind && sel.id == id ? ' sel' : ''}${lock ? ' lock' : ''}" ${lock ? '' : 'draggable="true"'} data-card="${kind}" data-id="${esc(id)}" title="${esc(t.name)}${r && r.coh ? ' · ' + esc(A.COT[r.coh.tpl].name) : ''}">${r && r.relic ? '<span class="rel">RELIC</span>' : ''}${r && r.coh && A.COT[r.coh.tpl] ? `<span class="coh">${esc(A.COT[r.coh.tpl].short)}</span>` : ''}${A.portrait(t, 'player', r ? paintOf(r) : resLiv())}<span class="nm">${esc(t.name)}</span>${r ? `<span class="hb"><i style="width:${r.hp * 100}%"></i></span>` : ''}<span class="ft">${foot}</span></button>`;
 }
 function crewFor(t, r) {
@@ -468,7 +471,7 @@ function showShip() {
   if (sel) { if (sel.kind === 'res') s = T[sel.id]; else { r = C.units.find(x => x.id == sel.id); s = r && T[r.type]; } if (!s) sel = null; }
   const fits = t => cmdOf(mine) + t.cmd <= capOf(f);
   const allRes = mine.concat(resv).reduce((a, u) => a + resup(u), 0), rc = r ? resup(r) : 0;
-  const canBuy = sel && sel.kind === 'res' && tier(s) <= unlocked() && C.supply >= price(s) && !locked;
+  const canBuy = sel && sel.kind === 'res' && tier(s) <= unlocked() && C.supply >= buyPrice(s) && !locked;
   const others = C.fleets.filter(o => o.id !== f.id && o.at === f.at);
   $('camp').innerHTML = `
   <div class="panel ctop"><div><b>${esc(f.name)}</b><small>at ${esc(pl.name)} · ${f.moves} of ${CP.fleetMoves + held('relay').length} jumps left${locked ? ' · <span class="bad">in combat</span>' : ''}</small></div>
@@ -476,8 +479,8 @@ function showShip() {
     <div><small>Supply ${C.supply}</small></div></div>
   ${banner ? `<div class="banner">${banner}</div>` : ''}
   <div class="cmain">
-    <section class="panel ccol"><h3>Reinforcements <span>Supply ${C.supply} · drag a card to recruit</span></h3><div class="ucards">${res.map(t => card('res', t.id, t)).join('')}</div>
-      <div class="acts"><button class="btn" data-c="recruit" ${canBuy ? '' : 'disabled'}>Recruit to reserve${sel && sel.kind === 'res' ? ' (' + price(s) + ')' : ''}</button><button class="btn" data-c="recruitship" ${canBuy && fits(s) ? '' : 'disabled'}>Recruit to ship</button></div></section>
+    <section class="panel ccol"><h3>Reinforcements <span>${forgeHere() ? '<b class="good">Forge world: half price</b> · ' : ''}Supply ${C.supply} · drag a card to recruit</span></h3><div class="ucards">${res.map(t => card('res', t.id, t)).join('')}</div>
+      <div class="acts"><button class="btn" data-c="recruit" ${canBuy ? '' : 'disabled'}>Recruit to reserve${sel && sel.kind === 'res' ? ' (' + buyPrice(s) + ')' : ''}</button><button class="btn" data-c="recruitship" ${canBuy && fits(s) ? '' : 'disabled'}>Recruit to ship</button></div></section>
     <section class="panel ccol" data-drop="resv"><h3>Reserve <span>at ${esc(pl.name)} · ${resv.length} units</span></h3><div class="ucards">${resv.map(x => card('resv', x.id, T[x.type], x)).join('') || '<span class="dim">No units in reserve here. Recruit units, or unload them from a ship. Ships at this planet share this reserve, so it is how units move between ships.</span>'}</div>
       <div class="acts">${locked ? '<span class="bad" style="font-size:13px;margin-right:auto">No transfers during combat.</span>' : ''}<button class="btn" data-c="dismiss" ${r ? '' : 'disabled'}>Dismiss</button><button class="btn" data-c="board" ${r && r.ship == null && !locked && fits(T[r.type]) ? '' : 'disabled'}>Load onto ship →</button></div></section>
     <section class="panel ccol" data-drop="ship"><h3>${esc(f.name)}<span>${swatch(shipLiv(f))} ${cmdOf(mine)} / ${capOf(f)} command · ${BAYN[f.bay || 0]}</span></h3><div class="ucards">${mine.map(x => card('mine', x.id, T[x.type], x)).join('') || '<span class="dim">This ship is empty.</span>'}</div>
@@ -595,11 +598,11 @@ function doAction(c) {
         C.supply -= shipCost(); const nf = { id: C.fseq++, name, at, moves: 0, liv: newLivery() }; C.fleets.push(nf); C.selF = nf.id; C.group = [nf.id];
         flash(`${esc(name)} commissioned at ${esc(C.nodes[at].name)}. It can move next turn. Recruit units onto it from Manage forces.`); save(); return showGalaxy();
       }
-      case 'recruit': case 'recruitship': if (T[sel.id].def && !pendFit) { const t = T[sel.id]; return openLoadout(t, { okLabel: `Recruit (${price(t)})`, onOk: fit => { pendFit = fit; doAction(c); pendFit = null; } }); }
+      case 'recruit': case 'recruitship': if (T[sel.id].def && !pendFit) { const t = T[sel.id]; return openLoadout(t, { okLabel: `Recruit (${buyPrice(t)})`, onOk: fit => { pendFit = fit; doAction(c); pendFit = null; } }); }
     }
     switch (c) {
-      case 'recruit': { const t = T[sel.id]; C.supply -= price(t); C.units.push(rollPaint({ id: C.seq++, type: t.id, hp: 1, kills: 0, ship: null, at: f.at, ...(pendFit ? { fit: pendFit } : {}) })); banner = `${esc(t.name)} recruited into the reserve at ${esc(C.nodes[f.at].name)}.`; break; }
-      case 'recruitship': { const t = T[sel.id]; C.supply -= price(t); C.units.push(rollPaint({ id: C.seq++, type: t.id, hp: 1, kills: 0, ship: f.id, liv: { ...shipLiv(f) }, ...(pendFit ? { fit: pendFit } : {}) })); banner = `${esc(t.name)} recruited aboard ${esc(f.name)}.`; break; }
+      case 'recruit': { const t = T[sel.id]; C.supply -= buyPrice(t); C.units.push(rollPaint({ id: C.seq++, type: t.id, hp: 1, kills: 0, ship: null, at: f.at, ...(pendFit ? { fit: pendFit } : {}) })); banner = `${esc(t.name)} recruited into the reserve at ${esc(C.nodes[f.at].name)}.`; break; }
+      case 'recruitship': { const t = T[sel.id]; C.supply -= buyPrice(t); C.units.push(rollPaint({ id: C.seq++, type: t.id, hp: 1, kills: 0, ship: f.id, liv: { ...shipLiv(f) }, ...(pendFit ? { fit: pendFit } : {}) })); banner = `${esc(t.name)} recruited aboard ${esc(f.name)}.`; break; }
       case 'board': paintOf(r); if (!r.liv) r.liv = { ...shipLiv(f) }; r.ship = f.id; delete r.at; sel = { kind: 'mine', id: r.id }; break;
       case 'unload': r.ship = null; r.at = f.at; sel = { kind: 'resv', id: r.id }; break;
       case 'resup': C.supply -= resup(r); r.hp = 1; break;
@@ -626,7 +629,7 @@ document.addEventListener('drop', e => {
   if (!t) return;
   if (locked) why = 'No transfers during combat.';
   else if (dragCard.kind === 'res' && tier(t) > unlocked()) why = `${esc(t.name)} is still locked.`;
-  else if (dragCard.kind === 'res' && C.supply < price(t)) why = 'Not enough supply.';
+  else if (dragCard.kind === 'res' && C.supply < buyPrice(t)) why = 'Not enough supply.';
   else if ((act === 'recruitship' || act === 'board') && !fits(t)) why = `${esc(f.name)} has no room for that unit.`;
   if (why) { banner = `<span class="bad">${why}</span>`; return showShip(); }
   doAction(act);
