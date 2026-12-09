@@ -46,6 +46,17 @@ window.GAME_DATA = {
   commandCap: 40,
 
   // Galaxy campaign rules (all editable)
+  // Paint schemes. Each ship's detachment gets one livery (primary, secondary and
+  // trim colour); each unit rolls its own pattern when recruited and keeps it.
+  // Player primaries avoid reds so enemies (red family) stay easy to tell apart.
+  liveries: {
+    primary:   ['#3d6fb0', '#2f7d6b', '#56713a', '#7d858d', '#b8a47a', '#5b4a8a', '#d9dde0', '#2c323a', '#b98a2a', '#3a8fb7', '#40566e', '#6b7a4a'],
+    secondary: ['#e8e2d0', '#d9a62e', '#1d2126', '#b8c0c8', '#e07b2e', '#4a8a3a', '#2a4f8a', '#f2f2f2'],
+    trim:      ['#c3ccd3', '#d8b25a', '#e8e2d0', '#2a2e33', '#b87b4b'],
+    enemyPrimary: ['#a8342c', '#8c2a3a', '#b4532a', '#7a2626'],
+    patterns: ['plain', 'stripe', 'chevron', 'quarter', 'check', 'hazard', 'splinter', 'band']
+  },
+
   campaign: {
     fleetMoves: 3,        // jumps each ship can make per turn before it is exhausted
     shipCapacity: 30,     // command points of units one ship can carry

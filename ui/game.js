@@ -125,17 +125,17 @@ function paths(cls, n) { const k = cls + n; return pathCache[k] || (pathCache[k]
 const fullN = t => t.stats.men || 1;
 const aliveN = u => u.t.stats.men ? Math.max(1, Math.ceil(u.hp / u.t.stats.hp * u.t.stats.men)) : 1;
 
-function shapeSVG(t, team, rot) {
-  if (window.Sprites && Sprites.has(t.cls)) return `<g transform="rotate(${rot})"><image href="${Sprites.url(t.cls, COL[team])}" x="-17" y="-17" width="34" height="34"/></g>`;
+function shapeSVG(t, team, rot, paint) {
+  if (window.Sprites && Sprites.has(t.cls)) return `<g transform="rotate(${rot})"><image href="${Sprites.url(t.cls, COL[team], paint)}" x="-17" y="-17" width="34" height="34"/></g>`;
   const k = /strider|warframe/.test(t.cls) ? (t.cls === 'warframe' ? .72 : .8) : 1;
   return `<g transform="rotate(${rot}) scale(${k})">` + parts(t.cls, fullN(t)).map(([d, r]) => `<path d="${d}" fill="${r === 't' ? (isWalker(t.cls) ? paint(COL[team]) : COL[team]) : COL[r]}"/>`).join('') + '</g>';
 }
-function portrait(t, team) {
+function portrait(t, team, paint) {
   const sp = t.theater === 'space';
   const bg = sp
     ? `<rect x="-16" y="-16" width="32" height="32" fill="#060a12"/><circle cx="14" cy="16" r="14" fill="#1d3049"/><g fill="#fff" opacity=".6"><circle cx="-11" cy="-10" r=".3"/><circle cx="8" cy="-12" r=".25"/><circle cx="-6" cy="9" r=".3"/><circle cx="12" cy="-3" r=".2"/></g>`
     : `<rect x="-16" y="-16" width="32" height="32" fill="#2c3727"/><path d="M-16 6L-4 2 6 5 16 1V16H-16Z" fill="#232d20"/><path d="M-16 -16 16 16M-6 -16 16 6M-16 -6 6 16" stroke="#ffffff08" stroke-width="2"/>`;
-  return `<svg viewBox="-16 -16 32 32" preserveAspectRatio="xMidYMid slice">${bg}${shapeSVG(t, team, -30)}</svg>`;
+  return `<svg viewBox="-16 -16 32 32" preserveAspectRatio="xMidYMid slice">${bg}${shapeSVG(t, team, -30, paint)}</svg>`;
 }
 const ICONS = {
   move: '<path d="M4 12h14M13 6l6 6-6 6"/>',
@@ -194,7 +194,15 @@ function genSpace(r) {
 function mk(id, team, x, y) {
   const t = TYPES[id]; if (!t) return null;
   const u = { id: uid++, t, team, x: clamp(x, 20, W - 20), y: clamp(y, 20, H - 20), a: team === 'player' ? -.7 : 2.4, hp: t.stats.hp, tx: null, ty: null, tgt: null, am: false, hold: false, rl: Math.random() * t.stats.reload, cd: {}, bf: {}, pend: null, kills: 0, vis: team === 'player', home: null, last: null };
+  const L = S.liv && S.liv[team]; if (L) u.paint = { ...L, pat: L.pats[Math.floor(Math.random() * L.pats.length)], seed: 1 + Math.floor(Math.random() * 1e6) };
   S.units.push(u); return u;
+}
+// a random battle livery: shared colours per side, each unit rolls its own pattern
+function battleLivery(team, r) {
+  const L = D.liveries || {}, pick = a => a && a[Math.floor(r() * a.length)];
+  const p = team === 'enemy' ? pick(L.enemyPrimary) : COL.player;
+  let sc = pick(L.secondary); if (sc === p) sc = (L.secondary || [])[0];
+  return { p, s: sc, t: pick(L.trim), pats: L.patterns || ['plain'] };
 }
 function start(th, o = {}) {
   uid = 1;
@@ -204,8 +212,10 @@ function start(th, o = {}) {
   D.resources.forEach(x => S.res[x.id] = Math.round(x.start * (o.resMult || 1)));
   const P = [[.27, .62], [.5, .48], [.74, .36], [.36, .22], [.64, .8]];
   S.points = sc.points.map((n, i) => ({ name: n, tag: 'ABCDE'[i], x: P[i][0] * W, y: P[i][1] * H, r: 75, v: i === 0 ? 1 : i === 2 || i === 3 ? -1 : 0, own: i === 0 ? 'player' : i === 2 || i === 3 ? 'enemy' : null }));
+  S.liv = { player: o.livery || battleLivery('player', r), enemy: battleLivery('enemy', r) };
+  if (!S.liv.player.pats) S.liv.player.pats = (D.liveries || {}).patterns || ['plain'];
   const mine = o.roster || sc.player.map(id => ({ type: id }));
-  mine.forEach((rr, i) => { const u = mk(rr.type, 'player', S.hq.x + 90 + (i % 4) * 50, S.hq.y - 90 - Math.floor(i / 4) * 50); if (u) { u.ref = rr.id || null; if (rr.hp != null) u.hp = Math.max(1, rr.hp * u.t.stats.hp); u.kills = rr.kills || 0; } });
+  mine.forEach((rr, i) => { const u = mk(rr.type, 'player', S.hq.x + 90 + (i % 4) * 50, S.hq.y - 90 - Math.floor(i / 4) * 50); if (u) { u.ref = rr.id || null; if (rr.paint) u.paint = rr.paint; if (rr.hp != null) u.hp = Math.max(1, rr.hp * u.t.stats.hp); u.kills = rr.kills || 0; } });
   const anchors = [S.points[2], S.points[3], S.points[1], S.ehq];
   (o.enemy || sc.enemy).forEach((id, i) => { const a = anchors[i % 4], u = mk(id, 'enemy', a.x + (r() - .5) * 120, a.y + (r() - .5) * 120); if (u) u.home = { x: u.x, y: u.y }; });
   S.sel = S.units.filter(u => u.team === 'player');
@@ -383,7 +393,7 @@ function update(dt) {
 }
 function endBattle(kind) {
   S.over = true; endTargeting(); menuOpen = false; $('pauseOv').hidden = true;
-  const surv = S.units.filter(u => u.team === 'player').map(u => ({ ref: u.ref || null, type: u.t.id, hp: u.hp / u.t.stats.hp, kills: u.kills }));
+  const surv = S.units.filter(u => u.team === 'player').map(u => ({ ref: u.ref || null, type: u.t.id, hp: u.hp / u.t.stats.hp, kills: u.kills, paint: u.paint }));
   S.queue.forEach(q => surv.push({ ref: null, type: q.id, hp: 1, kills: 0 }));
   S.result = { kind, th: S.th, time: S.time, surv, esurv: S.units.filter(u => u.team === 'enemy').map(u => u.t.id), lost: S.lost.slice(), killed: S.killed };
   const head = { win: 'Victory', loss: 'Defeat', retreat: 'Withdrawn' }[kind];
@@ -402,7 +412,7 @@ function drawUnit(u, sel) {
   g.rotate(u.a); g.scale(k, k);
   if (window.Sprites && Sprites.has(u.t.cls)) {
     // high-detail painted walker: 40-unit sprite frame mapped to 2.5x the unit radius
-    const sp = Sprites.get(u.t.cls, COL[u.team], s.size > 40 ? 512 : 256), h = SPR / 2;
+    const sp = Sprites.get(u.t.cls, COL[u.team], s.size > 40 ? 512 : 256, u.paint), h = SPR / 2;
     g.save(); g.translate(1.4, 2); g.globalAlpha = .4; g.drawImage(sp.shadow, -h, -h, SPR, SPR); g.restore();
     g.drawImage(sp.img, -h, -h, SPR, SPR);
   } else if (u.t.cls === 'infantry') {
@@ -519,7 +529,7 @@ function sortSel() {
 function selSig() { return S.sel.map(u => u.id).join(',') + '|' + (S.pri && S.pri.id) + '|' + (S.insp && S.insp.id) + '|' + S.sel.every(u => u.hold) + '|' + S.targeting; }
 function buildSel() {
   sortSel();
-  const cards = S.sel.slice(0, 30).map(u => `<button class="card${u.t === S.pri ? ' pri' : ''}" data-u="${u.id}" title="${esc(u.t.name)}"><svg viewBox="-16 -16 32 32">${shapeSVG(u.t, 'player', -90)}</svg><span class="n">${u.t.stats.men ? aliveN(u) : ''}</span><span class="hp"><i style="width:${u.hp / u.t.stats.hp * 100}%"></i></span></button>`);
+  const cards = S.sel.slice(0, 30).map(u => `<button class="card${u.t === S.pri ? ' pri' : ''}" data-u="${u.id}" title="${esc(u.t.name)}"><svg viewBox="-16 -16 32 32">${shapeSVG(u.t, 'player', -90, u.paint)}</svg><span class="n">${u.t.stats.men ? aliveN(u) : ''}</span><span class="hp"><i style="width:${u.hp / u.t.stats.hp * 100}%"></i></span></button>`);
   if (S.sel.length > 30) cards.push(`<span class="card" style="display:grid;place-items:center">+${S.sel.length - 30}</span>`);
   $('cards').innerHTML = cards.join('');
   const sl = slots(), sel = S.sel.length > 0, allHold = sel && S.sel.every(u => u.hold);
@@ -532,7 +542,7 @@ function infoHTML() {
   const hp = focus.reduce((a, u) => a + u.hp, 0), max = s.hp * n, top = focus.reduce((b, u) => u.kills > b.kills ? u : b);
   const bf = [];
   if (focus.some(u => buff(u, 'speed'))) bf.push('Boosted'); if (focus.some(u => buff(u, 'shield'))) bf.push('Shielded'); if (focus.some(u => buff(u, 'slow'))) bf.push('Slowed'); if (focus.some(u => u.hold)) bf.push('Holding');
-  return `<div class="por">${portrait(t, team)}<span class="ph">PLACEHOLDER</span></div>
+  return `<div class="por">${portrait(t, team, focus[0].paint)}<span class="ph">PLACEHOLDER</span></div>
   <div class="ux"><h2>${esc(t.name)}${n > 1 ? ` ×${n}` : ''}</h2><div class="role">${esc(t.role)} · ${team === 'player' ? esc(D.factions.player.name) : '<span style="color:var(--foe)">Hostile</span>'}</div>
   <div class="vet">${'▲'.repeat(vet(top))}${'△'.repeat(3 - vet(top))}</div>
   <div class="hpbar"><i style="width:${hp / max * 100}%"></i><span>${Math.ceil(hp)} / ${max}</span></div>

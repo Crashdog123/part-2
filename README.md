@@ -31,6 +31,8 @@ The Strider war-walker line is the first set of custom units: **Sentry Strider**
 
 Unit scale is true to size at about 3.2 px per metre: a soldier is drawn about 0.8 m across (each man in a squad is a small dot, with a faint squad marker so it stays readable), a buggy about 5 m, a Sentry about 6 m, a Bulwark or Tempest about 8 m (roughly 7 times a soldier's height), the Jackal scout titan about 12 m, the Warden battle titan about 16 m, and the Colossus Warframe about 25 m wide, roughly three times a knight. Battle zoom now goes to 4x.
 
+Paint schemes: every ship has its own livery (primary, secondary and trim colours from `liveries` in `units.js`). Each unit rolls a pattern when recruited (plain, stripe, chevrons, quartered, checks, hazard bands, splinter camo or centre band), takes the livery of the first ship it serves on, and keeps both for good, even after moving ships. New ships get a fresh livery. The paint shows in battle, on the ship forces screen (with swatches) and as samples in the codex.
+
 ### Adding your own units
 
 All units are placeholders (`PH ...`). Edit **`ui/units.js`**: each entry sets name, theater, silhouette class, cost, command points, stats, weapons and abilities. The UI picks new entries up automatically. Abilities are defined in the same file.

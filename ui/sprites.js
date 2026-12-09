@@ -3,14 +3,44 @@
 // Frame: units of -20..20 on both axes, walker faces +x.
 {
 const cache = {};
+let TRIM = '#c3ccd3'; // trim colour of the sprite being painted (set per livery)
 const rgb = h => { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
 const mix = (a, b, t) => a.map((v, i) => Math.round(v * (1 - t) + b[i] * t));
 const css = (c, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
 const GUN = [88, 94, 100];
 
-function paintSet(hex) {
-  const base = mix(rgb(hex), GUN, .38);
-  return { base: css(base), lite: css(mix(base, [255, 255, 255], .28)), dark: css(mix(base, [0, 0, 0], .45)), deep: css(mix(base, [0, 0, 0], .65)) };
+function paintSet(hex, liv) {
+  const base = mix(rgb(liv && liv.p || hex), GUN, liv && liv.p ? .2 : .38);
+  const out = { base: css(base), lite: css(mix(base, [255, 255, 255], .28)), dark: css(mix(base, [0, 0, 0], .45)), deep: css(mix(base, [0, 0, 0], .65)) };
+  if (liv && liv.s) { const sc = mix(rgb(liv.s), GUN, .12); out.sec = css(sc); out.secD = css(mix(sc, [0, 0, 0], .35)); }
+  out.pat = liv && liv.pat || 'plain'; out.seed = liv && liv.seed || 1;
+  return out;
+}
+
+// ---------- livery patterns ----------
+// Patterns are laid out in whole-sprite coordinates and clipped to each painted
+// plate, so stripes and quarters run across the model like real paint. The unit's
+// seed picks the angle, spacing and which plates carry the pattern.
+const PATTERNS = ['plain', 'stripe', 'chevron', 'quarter', 'check', 'hazard', 'splinter', 'band'];
+function deco(p, P, build, slot) {
+  if (!P.sec || P.pat === 'plain') return;
+  const { c } = p, r = p.seedRng(P.seed * 7919 + 13), pick = p.seedRng(P.seed * 104729 + slot * 31);
+  // the hull (slot order varies by model) always carries it; other plates by chance
+  if (slot > 0 && pick() < (P.pat === 'quarter' || P.pat === 'check' || P.pat === 'splinter' ? .1 : .35)) return;
+  const ang = [0, Math.PI / 4, -Math.PI / 4, Math.PI / 2][Math.floor(r() * 4)];
+  c.save(); build(); c.clip();
+  const fillA = (f) => { c.fillStyle = P.sec; f(); c.fill(); };
+  c.globalAlpha = .9;
+  switch (P.pat) {
+    case 'stripe': { c.rotate(ang); const w = 1.4 + r() * 1.6, off = (r() - .5) * 4; fillA(() => p.rect(-30, off - w / 2, 60, w)); if (r() < .5) { c.fillStyle = P.secD; p.rect(-30, off + w / 2 + .5, 60, .5); c.fill(); p.rect(-30, off - w / 2 - 1, 60, .5); c.fill(); } break; }
+    case 'chevron': { const gap = 3 + r() * 1.5, w = .9 + r() * .6; c.beginPath(); for (let x = -24; x < 24; x += gap) { c.moveTo(x, -20); c.lineTo(x + 6, 0); c.lineTo(x, 20); c.lineTo(x + w, 20); c.lineTo(x + 6 + w, 0); c.lineTo(x + w, -20); c.closePath(); } c.fillStyle = P.sec; c.fill(); break; }
+    case 'quarter': { const fl = r() < .5 ? 1 : -1, cx = -1 + (r() - .5) * 3; c.beginPath(); c.rect(cx, fl < 0 ? -20 : 0, 20, 20); c.rect(-20, fl < 0 ? 0 : -20, cx + 20, 20); c.fillStyle = P.sec; c.fill(); break; }
+    case 'check': { const sz = 1.6 + r() * .8; c.rotate(ang === Math.PI / 2 ? 0 : ang); c.beginPath(); for (let i = -14; i < 14; i++) for (let j = -14; j < 14; j++) if ((i + j) % 2 === 0) c.rect(i * sz, j * sz, sz, sz); c.fillStyle = P.sec; c.fill(); break; }
+    case 'hazard': { c.rotate(Math.PI / 4); const w = .9 + r() * .5; c.beginPath(); for (let x = -30; x < 30; x += w * 2) c.rect(x, -30, w, 60); c.globalAlpha = .75; c.fillStyle = P.sec; c.fill(); break; }
+    case 'splinter': { for (let i = 0; i < 26; i++) { const x = -18 + r() * 36, y = -18 + r() * 36, s = 1.5 + r() * 3.5, a = r() * 6.28; c.beginPath(); for (let k = 0; k < 3; k++) { const q = a + k * 2.1 + (r() - .5); c.lineTo(x + Math.cos(q) * s, y + Math.sin(q) * s * (.5 + r())); } c.closePath(); c.fillStyle = i % 3 ? P.sec : P.secD; c.fill(); } break; }
+    case 'band': { const x0 = -6 + r() * 6, w = 2 + r() * 2.5; fillA(() => p.rect(x0, -20, w, 40)); c.fillStyle = P.secD; p.rect(x0 - .5, -20, .4, 40); c.fill(); p.rect(x0 + w + .1, -20, .4, 40); c.fill(); break; }
+  }
+  c.restore();
 }
 
 function painter(c) {
@@ -141,7 +171,7 @@ function carapace(p, P, o, rng) {
     p.solid(() => p.poly(pts), paintFill(s * -12, s * -4), { bev: 1 });
     // trim along the outer edge
     c.beginPath(); c.moveTo(pts[1][0], pts[1][1]); c.lineTo(pts[2][0], pts[2][1]); c.lineTo(pts[3][0], pts[3][1]); c.lineTo(pts[4][0], pts[4][1]);
-    c.lineWidth = .55; c.strokeStyle = '#11161a'; c.stroke(); c.lineWidth = .32; c.strokeStyle = '#c3ccd3'; c.stroke();
+    c.lineWidth = .55; c.strokeStyle = '#11161a'; c.stroke(); c.lineWidth = .32; c.strokeStyle = TRIM; c.stroke();
     p.rivetLine(pts[2][0] - .2, pts[2][1] - s * .9 * -1, pts[3][0] + .4, pts[3][1] + s * .8, 4, .2);
     // hazard chevrons on the plate (faction marking, original)
     c.save(); p.poly(pts); c.clip();
@@ -152,7 +182,7 @@ function carapace(p, P, o, rng) {
   }
   p.solid(() => p.poly(hull), paintFill(-5, 5), { bev: 1 });
   p.grime(() => p.poly(hull), rng, .6);
-  for (const s of [-1, 1]) { c.beginPath(); c.moveTo(-9, s * 4.8); c.lineTo(6.4, s * 4.8); c.lineTo(8, 0); c.lineWidth = .35; c.strokeStyle = '#c3ccd3'; c.stroke(); p.rivetLine(-8.2, s * 4.1, 5.4, s * 4.1, 7, .2); }
+  for (const s of [-1, 1]) { c.beginPath(); c.moveTo(-9, s * 4.8); c.lineTo(6.4, s * 4.8); c.lineTo(8, 0); c.lineWidth = .35; c.strokeStyle = TRIM; c.stroke(); p.rivetLine(-8.2, s * 4.1, 5.4, s * 4.1, 7, .2); }
   // panel seams
   c.lineWidth = .12; c.strokeStyle = 'rgba(0,0,0,.55)';
   for (const x of [-6.4, -3, 2.6]) { c.beginPath(); c.moveTo(x, -4.6); c.lineTo(x, 4.6); c.stroke(); }
@@ -193,13 +223,13 @@ function head(p, P, x = 5.6, s = 1, pennant = true) {
   const g = c.createLinearGradient(0, -1.2, 0, 1.2); g.addColorStop(0, '#fff3c4'); g.addColorStop(1, '#ffae3d');
   c.shadowColor = '#ffb347'; c.shadowBlur = 2; p.rect(x + 3.5 * s, -1.2 * s, .55 * s, 2.4 * s); c.fillStyle = g; c.fill(); c.shadowBlur = 0;
   // sensor antenna
-  c.beginPath(); c.moveTo(x + 1, -2.6 * s); c.lineTo(x - 2.6, -4.2 * s); c.lineWidth = .18; c.strokeStyle = '#c3ccd3'; c.stroke();
+  c.beginPath(); c.moveTo(x + 1, -2.6 * s); c.lineTo(x - 2.6, -4.2 * s); c.lineWidth = .18; c.strokeStyle = TRIM; c.stroke();
   p.circ(x - 2.6, -4.2 * s, .3); c.fillStyle = '#ff5a4e'; c.fill();
   // pennant tab (knights only)
   if (!pennant) return;
   const px = x + 5.2 * s;
   p.solid(() => p.poly([[px, -1 * s], [px + 3.6 * s, -1 * s], [px + 2.9 * s, 0], [px + 3.6 * s, 1 * s], [px, 1 * s]]), p.lin(px, 0, px + 3.6, 0, [[0, P.dark], [1, P.deep]]), { bev: .3 });
-  p.rect(px, -1 * s, 3.6 * s, .28 * s); c.fillStyle = '#c3ccd3'; c.fill();
+  p.rect(px, -1 * s, 3.6 * s, .28 * s); c.fillStyle = TRIM; c.fill();
   p.circ(px + 1.3 * s, 0, .4 * s); c.fillStyle = 'rgba(230,225,210,.8)'; c.fill();
 }
 
@@ -231,7 +261,7 @@ function dleg(p, P, side, k = 1) {
   for (const t of [-1, 0, 1]) p.solid(() => p.poly([[foot[0] + 1.6 * k, foot[1] + (t - .4) * k], [foot[0] + 4 * k, foot[1] + (t * 1.3 - .12) * k], [foot[0] + 4.4 * k, foot[1] + t * 1.35 * k], [foot[0] + 1.6 * k, foot[1] + (t + .4) * k]]), p.steel(foot[0], foot[1] - 1, foot[0] + 4, foot[1] + 1), { bev: .2, line: .14 });
   p.solid(() => p.poly([[foot[0] - 1.8 * k, foot[1] - .45 * k], [foot[0] - 3.4 * k, foot[1]], [foot[0] - 1.8 * k, foot[1] + .45 * k]]), '#3a4248', { bev: .2 });
 }
-function trimLine(c, pts, w = .4) { c.beginPath(); pts.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.lineWidth = w + .22; c.strokeStyle = '#11161a'; c.stroke(); c.lineWidth = w; c.strokeStyle = '#c3ccd3'; c.stroke(); }
+function trimLine(c, pts, w = .4) { c.beginPath(); pts.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.lineWidth = w + .22; c.strokeStyle = '#11161a'; c.stroke(); c.lineWidth = w; c.strokeStyle = TRIM; c.stroke(); }
 
 // Jackal Hunter-Frame: light scout titan, long hunched body, head thrust forward
 function drawHunter(p, P, rng) {
@@ -268,7 +298,7 @@ function drawHunter(p, P, rng) {
   c.shadowColor = '#ffb347'; c.shadowBlur = 2;
   for (const sy of [-.55, .55]) { p.rect(12.2, sy - .28, 1, .56); c.fillStyle = g; c.fill(); }
   c.shadowBlur = 0;
-  c.beginPath(); c.moveTo(7, -2); c.lineTo(3.4, -5.4); c.lineWidth = .16; c.strokeStyle = '#c3ccd3'; c.stroke(); p.circ(3.4, -5.4, .28); c.fillStyle = '#ff5a4e'; c.fill();
+  c.beginPath(); c.moveTo(7, -2); c.lineTo(3.4, -5.4); c.lineWidth = .16; c.strokeStyle = TRIM; c.stroke(); p.circ(3.4, -5.4, .28); c.fillStyle = '#ff5a4e'; c.fill();
   p.holes([[-4.6, -8.4], [0, 7.6], [-6.8, 2]]);
 }
 
@@ -319,6 +349,7 @@ function drawBattle(p, P, rng) {
 
 function drawStrider(c, cls, P) {
   const p = painter(c); p.c = c;
+  { const g0 = p.grime; let slot = 0; p.grime = (build, rng, amt) => { deco(p, P, build, slot++); g0(build, rng, amt); }; }
   const rng = p.seedRng({ strider_l: 11, strider_m: 23, strider_r: 37, warframe: 51, huntframe: 63, battleframe: 77 }[cls] || 7);
   if (cls === 'warframe') return drawWarframe(p, P, rng);
   if (cls === 'huntframe') return drawHunter(p, P, rng);
@@ -358,7 +389,7 @@ function drawWarframe(p, P, rng) {
     c.save(); band(); c.lineWidth = .5; c.strokeStyle = 'rgba(0,0,0,.45)'; c.stroke(); c.restore();
     c.save(); c.translate(-.15, -.15); band(); c.lineWidth = .25; c.strokeStyle = 'rgba(255,255,255,.35)'; c.stroke(); c.restore();
     // outer trim rim and rivets round the edge
-    dome(); c.lineWidth = .6; c.strokeStyle = '#11161a'; c.stroke(); dome(); c.lineWidth = .36; c.strokeStyle = '#c3ccd3'; c.stroke();
+    dome(); c.lineWidth = .6; c.strokeStyle = '#11161a'; c.stroke(); dome(); c.lineWidth = .36; c.strokeStyle = TRIM; c.stroke();
     p.rivets([...Array(10)].map((_, i) => { const a = i / 10 * 6.2832; return [cx + Math.cos(a) * 5.7, cy + Math.sin(a) * 3.8]; }), .2);
     // hazard chevrons on the outer half
     c.save(); dome(); c.clip();
@@ -369,7 +400,7 @@ function drawWarframe(p, P, rng) {
     p.grime(dome, rng, .7);
   }
   // collar trim and cowl
-  c.beginPath(); hull.slice(0, 4).forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.lineWidth = .45; c.strokeStyle = '#c3ccd3'; c.stroke();
+  c.beginPath(); hull.slice(0, 4).forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.lineWidth = .45; c.strokeStyle = TRIM; c.stroke();
   c.beginPath(); hull.slice(7).concat([hull[0]]).forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.stroke();
   p.solid(() => p.poly([[6.5, -4], [-2, -6.4], [-2, 6.4], [6.5, 4]]), p.steel(-2, -6, 6, 6), { bev: .8 });
   p.vent(-1.2, -3.4, 3, 6.8, 7);
@@ -381,12 +412,13 @@ function drawWarframe(p, P, rng) {
   p.holes([[-6, -6.6], [2, 7.2], [-8.6, 2.2], [4.2, -7]]);
 }
 
-function render(cls, color, px) {
-  const key = cls + color + px; if (cache[key]) return cache[key];
+function render(cls, color, px, liv) {
+  const key = cls + color + px + (liv ? [liv.p, liv.s, liv.t, liv.pat, liv.seed].join() : ''); if (cache[key]) return cache[key];
+  TRIM = liv && liv.t || '#c3ccd3';
   const cv = document.createElement('canvas'); cv.width = cv.height = px;
   const c = cv.getContext('2d'); c.translate(px / 2, px / 2); c.scale(px / 40, px / 40);
   c.lineJoin = 'round';
-  drawStrider(c, cls, paintSet(color));
+  drawStrider(c, cls, paintSet(color, liv));
   // drop shadow version for the battle map
   const sh = document.createElement('canvas'); sh.width = sh.height = px;
   const s = sh.getContext('2d'); s.drawImage(cv, 0, 0); s.globalCompositeOperation = 'source-in'; s.fillStyle = '#000'; s.fillRect(0, 0, px, px);
@@ -395,7 +427,8 @@ function render(cls, color, px) {
 const urls = {};
 window.Sprites = {
   has: cls => /^(strider_l|strider_m|strider_r|warframe|huntframe|battleframe)$/.test(cls),
-  get: (cls, color, px = 320) => render(cls, color, px),
-  url(cls, color) { const k = cls + color; if (!urls[k]) { const cv = render(cls, color, 256).img; let u = ''; try { u = cv.toDataURL('image/webp', .9); } catch (e) {} urls[k] = u.startsWith('data:image/webp') ? u : cv.toDataURL(); } return urls[k]; }
+  PATTERNS,
+  get: (cls, color, px = 320, liv) => render(cls, color, px, liv),
+  url(cls, color, liv) { const k = cls + color + (liv ? [liv.p, liv.s, liv.t, liv.pat, liv.seed].join() : ''); if (!urls[k]) { const cv = render(cls, color, 384, liv).img; let u = ''; try { u = cv.toDataURL('image/webp', .9); } catch (e) {} urls[k] = u.startsWith('data:image/webp') ? u : cv.toDataURL(); } return urls[k]; }
 };
 }
