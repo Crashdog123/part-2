@@ -92,19 +92,21 @@ window.GAME_DATA = {
       weapons: ['Placeholder rifle ×6', 'Placeholder grenades'], abilities: ['sprint', 'grenade', 'smoke'] },
     { id: 'ph_g_buggy', name: 'PH Recon Buggy', theater: 'ground', cls: 'vehicle', role: 'Fast scout',
       cost: { credits: 160, alloys: 20, fuel: 30 }, cmd: 2, build: 5,
-      stats: { hp: 180, armor: 6, pen: 10, damage: 12, reload: 0.5, range: 190, sight: 380, speed: 95, size: 11 },
+      stats: { hp: 180, armor: 6, pen: 10, damage: 12, reload: 0.5, range: 190, sight: 380, speed: 95, size: 10 },
       weapons: ['Placeholder light gun'], abilities: ['overdrive', 'smoke'] },
     { id: 'ph_g_arty', name: 'PH Field Artillery', theater: 'ground', cls: 'artillery', role: 'Indirect fire',
       cost: { credits: 300, alloys: 80, fuel: 40 }, cmd: 4, build: 8,
-      stats: { hp: 260, armor: 8, pen: 30, damage: 60, reload: 4.5, range: 420, sight: 220, speed: 28, size: 15 },
+      stats: { hp: 260, armor: 8, pen: 30, damage: 60, reload: 4.5, range: 420, sight: 220, speed: 28, size: 13 },
       weapons: ['Placeholder howitzer'], abilities: ['barrage', 'hunker'] },
 
     // ---------------- STRIDER WAR-WALKERS (custom) ----------------
-    // Original bipedal walkers in four weight classes. Sprites: cls strider_l,
-    // strider_m, strider_r and warframe in game.js (parts function).
+    // Original bipedal walkers in four weight classes, drawn by sprites.js.
+    // Scale: size is the unit's radius in map pixels. A 6-man rifle squad is 12,
+    // knight-class Striders are 15-19, and the Colossus Warframe (titan class)
+    // is 58, about three times a Bulwark's footprint.
     { id: 'sd_sentry', name: 'Sentry Strider', theater: 'ground', cls: 'strider_l', role: 'Light war-walker',
       cost: { credits: 340, alloys: 100, fuel: 40 }, cmd: 5, build: 8,
-      stats: { hp: 700, armor: 25, pen: 40, damage: 30, reload: 0.9, range: 240, sight: 330, speed: 50, size: 16 },
+      stats: { hp: 700, armor: 25, pen: 40, damage: 30, reload: 0.9, range: 240, sight: 330, speed: 50, size: 15 },
       weapons: ['Twin autocannon arm', 'Shock blade arm', 'Carapace sensor mast'], abilities: ['overdrive', 'smoke', 'repair'] },
     { id: 'sd_bulwark', name: 'Bulwark Strider', theater: 'ground', cls: 'strider_m', role: 'Line war-walker',
       cost: { credits: 520, alloys: 180, fuel: 60 }, cmd: 7, build: 11,
@@ -115,8 +117,8 @@ window.GAME_DATA = {
       stats: { hp: 1050, armor: 35, pen: 45, damage: 55, reload: 1.6, range: 340, sight: 330, speed: 36, size: 19 },
       weapons: ['Siege cannon arm', 'Rotary cannon arm', 'Six-cell carapace missile rack'], abilities: ['salvo', 'hunker', 'repair'] },
     { id: 'sd_warframe', name: 'Colossus Warframe', theater: 'ground', cls: 'warframe', role: 'Super-heavy war-walker',
-      cost: { credits: 1200, alloys: 500, fuel: 200 }, cmd: 14, build: 18,
-      stats: { hp: 2800, armor: 60, pen: 80, damage: 130, reload: 3.0, range: 420, sight: 380, speed: 22, size: 30 },
+      cost: { credits: 2400, alloys: 900, fuel: 350 }, cmd: 16, build: 24,
+      stats: { hp: 6500, armor: 80, pen: 100, damage: 160, reload: 2.6, range: 520, sight: 460, speed: 16, size: 58 },
       weapons: ['Fusion cannon arm', 'Twin heavy rotary arm', 'Nine-cell apex missile pod'], abilities: ['salvo', 'barrage', 'hunker', 'repair'] },
 
     // ---------------- SPACE (placeholders, not used right now) ----------------

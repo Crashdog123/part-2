@@ -27,7 +27,9 @@ A playable RTS interface shell. Open `ui/index.html` in a browser (no build step
 
 ### Custom units
 
-The Strider war-walker line is the first set of custom units: **Sentry Strider** (light), **Bulwark Strider** (line), **Tempest Strider** (carapace missile rack) and **Colossus Warframe** (super-heavy). They are original top-down sprites drawn in `game.js` (`parts()`), and their stats live in `units.js`. You can view them all in Extras → Unit codex. Rifle squad, recon buggy and field artillery are still placeholders.
+The Strider war-walker line is the first set of custom units: **Sentry Strider** (light), **Bulwark Strider** (line), **Tempest Strider** (carapace missile rack) and **Colossus Warframe** (super-heavy). They are original top-down sprites painted in high detail by `ui/sprites.js` (plates, rivets, pistons, vents, weathering), and their stats live in `units.js`.
+
+Unit scale follows a tabletop-style ratio: `size` is a unit's radius on the map. A 6-man rifle squad is 12, the knight-class Striders are 15 to 19, and the Colossus Warframe is a titan-class 58, roughly three times a Bulwark across. You can view them all in Extras → Unit codex. Rifle squad, recon buggy and field artillery are still placeholders.
 
 ### Adding your own units
 

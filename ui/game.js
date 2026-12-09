@@ -30,6 +30,7 @@ const P = pts => 'M' + pts.map(p => p.join(' ')).join('L') + 'Z';
 const M = pts => P(pts.map(([x, y]) => [x, -y]));
 const PM = pts => P(pts) + M(pts);
 const R = (x, y, w, h) => `M${x} ${y}h${w}v${h}h${-w}Z`;
+const SPR = 25; // sprite frame size in unit-scale space (size/10 per unit)
 const isWalker = cls => /strider|warframe/.test(cls);
 const mixCache = {};
 function paint(hex) { // team colour weathered toward gunmetal for the walkers
@@ -125,6 +126,7 @@ const fullN = t => t.stats.men || 1;
 const aliveN = u => u.t.stats.men ? Math.max(1, Math.ceil(u.hp / u.t.stats.hp * u.t.stats.men)) : 1;
 
 function shapeSVG(t, team, rot) {
+  if (window.Sprites && Sprites.has(t.cls)) return `<g transform="rotate(${rot})"><image href="${Sprites.url(t.cls, COL[team])}" x="-17" y="-17" width="34" height="34"/></g>`;
   const k = /strider|warframe/.test(t.cls) ? (t.cls === 'warframe' ? .72 : .8) : 1;
   return `<g transform="rotate(${rot}) scale(${k})">` + parts(t.cls, fullN(t)).map(([d, r]) => `<path d="${d}" fill="${r === 't' ? (isWalker(t.cls) ? paint(COL[team]) : COL[team]) : COL[r]}"/>`).join('') + '</g>';
 }
@@ -398,9 +400,16 @@ function drawUnit(u, sel) {
   if (sel) { g.strokeStyle = '#45c8d8'; g.lineWidth = 1.5; g.beginPath(); g.ellipse(0, 0, s.size + 6, s.size + 6, 0, 0, 7); g.stroke(); }
   if (buff(u, 'shield')) { g.strokeStyle = '#7fd7ff88'; g.lineWidth = 3; g.beginPath(); g.arc(0, 0, s.size + 3, 0, 7); g.stroke(); }
   g.rotate(u.a); g.scale(k, k);
-  if (S.th === 'ground') { g.save(); g.translate(1.2, 1.6); g.globalAlpha = .35; for (const [p] of paths(u.t.cls, aliveN(u))) { g.fillStyle = '#000'; g.fill(p); } g.restore(); }
-  const tc = isWalker(u.t.cls) ? paint(COL[u.team]) : COL[u.team];
-  for (const [p, r] of paths(u.t.cls, aliveN(u))) { g.fillStyle = r === 't' ? tc : COL[r]; g.fill(p); }
+  if (window.Sprites && Sprites.has(u.t.cls)) {
+    // high-detail painted walker: 40-unit sprite frame mapped to 2.5x the unit radius
+    const sp = Sprites.get(u.t.cls, COL[u.team], s.size > 40 ? 512 : 256), h = SPR / 2;
+    g.save(); g.translate(1.4, 2); g.globalAlpha = .4; g.drawImage(sp.shadow, -h, -h, SPR, SPR); g.restore();
+    g.drawImage(sp.img, -h, -h, SPR, SPR);
+  } else {
+    if (S.th === 'ground') { g.save(); g.translate(1.2, 1.6); g.globalAlpha = .35; for (const [p] of paths(u.t.cls, aliveN(u))) { g.fillStyle = '#000'; g.fill(p); } g.restore(); }
+    const tc = isWalker(u.t.cls) ? paint(COL[u.team]) : COL[u.team];
+    for (const [p, r] of paths(u.t.cls, aliveN(u))) { g.fillStyle = r === 't' ? tc : COL[r]; g.fill(p); }
+  }
   g.restore();
   if (sel || opt.hp || u.hp < s.hp && u === hover) {
     const w = s.size * 2, f = u.hp / s.hp;
