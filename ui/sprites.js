@@ -186,7 +186,7 @@ function spine(p, P, o) {
     p.rivets([[2.6, -1.6], [2.6, 1.6], [-7, -2.3], [-7, 2.3]], .2);
   }
 }
-function head(p, P, x = 5.6, s = 1) {
+function head(p, P, x = 5.6, s = 1, pennant = true) {
   const { c } = p;
   p.solid(() => p.poly([[x, -3.2 * s], [x + 4.2 * s, -2.3 * s], [x + 5.1 * s, 0], [x + 4.2 * s, 2.3 * s], [x, 3.2 * s]]), p.steel(x, -3, x + 4, 3), { bev: .6 });
   p.solid(() => p.poly([[x + 1.6 * s, -2.2 * s], [x + 4.1 * s, -1.4 * s], [x + 4.1 * s, 1.4 * s], [x + 1.6 * s, 2.2 * s]]), '#151a1e', { bev: .3 });
@@ -195,7 +195,8 @@ function head(p, P, x = 5.6, s = 1) {
   // sensor antenna
   c.beginPath(); c.moveTo(x + 1, -2.6 * s); c.lineTo(x - 2.6, -4.2 * s); c.lineWidth = .18; c.strokeStyle = '#c3ccd3'; c.stroke();
   p.circ(x - 2.6, -4.2 * s, .3); c.fillStyle = '#ff5a4e'; c.fill();
-  // pennant tab
+  // pennant tab (knights only)
+  if (!pennant) return;
   const px = x + 5.2 * s;
   p.solid(() => p.poly([[px, -1 * s], [px + 3.6 * s, -1 * s], [px + 2.9 * s, 0], [px + 3.6 * s, 1 * s], [px, 1 * s]]), p.lin(px, 0, px + 3.6, 0, [[0, P.dark], [1, P.deep]]), { bev: .3 });
   p.rect(px, -1 * s, 3.6 * s, .28 * s); c.fillStyle = '#c3ccd3'; c.fill();
@@ -312,7 +313,7 @@ function drawBattle(p, P, rng) {
   p.vent(-5.8, -1.6, 2.6, 3.2, 4);
   trimLine(c, [[-6.6, -3], [-.4, -3.2], [1.6, 0], [-.4, 3.2], [-6.6, 3]], .28);
   p.cable([[-9, -5], [-8, -8], [-6, -9], [-3, -9.6]], .85); p.cable([[-9, 5], [-8, 8], [-6, 9], [-3, 9.6]], .85);
-  head(p, P, 8.6, 1.15);
+  head(p, P, 8.6, 1.15, false);
   p.holes([[-8.4, -5.6], [2.6, 5], [-5.4, 11], [1.4, -11.6]]);
 }
 
@@ -376,7 +377,7 @@ function drawWarframe(p, P, rng) {
   p.cable([[-3, -6.4], [-.5, -7.4], [2, -7.6], [4.4, -7.4]], .9); p.cable([[-3, 6.4], [-.5, 7.4], [2, 7.6], [4.4, 7.4]], .9);
   c.save(); c.translate(-2.4, 0); spine(p, P, { rack: 9 }); c.restore();
   for (const s of [-1, 1]) { p.solid(() => p.rrect(-13.4, s * 2 - 1.3, 2.6, 2.6, .5), p.darkSteel(-13, s * 2 - 1, -11, s * 2 + 1)); p.circ(-12.1, s * 2, .7); c.fillStyle = '#050505'; c.fill(); }
-  head(p, P, 6.4, 1.1);
+  head(p, P, 6.4, 1.1, false);
   p.holes([[-6, -6.6], [2, 7.2], [-8.6, 2.2], [4.2, -7]]);
 }
 
