@@ -132,6 +132,7 @@ const aliveN = u => u.t.stats.men ? Math.max(1, Math.ceil(u.hp / u.t.stats.hp * 
 
 function shapeSVG(t, team, rot, paint) {
   if (window.Sprites && Sprites.has(t.cls)) return `<g transform="rotate(${rot})"><image href="${Sprites.url(t.cls, COL[team], paint)}" x="-17" y="-17" width="34" height="34"/></g>`;
+  if (window.Sprites && Sprites.tank && t.cls === 'tank') return `<g transform="rotate(${rot})"><image href="${Sprites.url('tank:' + (t.look || 'std') + ':full', COL[team], paint)}" x="-19" y="-19" width="38" height="38"/></g>`;
   const k = /strider|warframe/.test(t.cls) ? (t.cls === 'warframe' ? .72 : .8) : 1;
   return `<g transform="rotate(${rot}) scale(${k})">` + parts(pcls(t), fullN(t)).map(([d, r]) => `<path d="${d}" fill="${r === 't' ? (isWalker(t.cls) ? paint(COL[team]) : COL[team]) : COL[r]}"/>`).join('') + '</g>';
 }
@@ -993,8 +994,18 @@ function drawUnit(u, sel) {
   }
 }
 // a top-down tank in a 10-unit frame, facing +x; the turret turns on its own
+const TSP = 30; // tank sprite frame in unit-scale space: the hull spans about 21 units, as the vector model did
 function drawTank(u) {
   const tc = (u.paint && u.paint.p) || COL[u.team], dk = '#1a2026';
+  if (window.Sprites && Sprites.tank) {
+    const lk = u.t.look || 'std', hull = Sprites.tank(lk, 'hull', COL[u.team], 192, u.paint), top = Sprites.tank(lk, 'top', COL[u.team], 192, u.paint), h = TSP / 2, rx = (lk === 'td' ? -2.5 : lk === 'msl' ? -2 : -1) * TSP / 40;
+    g.save(); g.translate(1.2, 1.6); g.globalAlpha = .4; g.drawImage(hull.shadow, -h, -h, TSP, TSP); g.restore();
+    g.drawImage(hull.img, -h, -h, TSP, TSP);
+    g.save(); g.translate(rx, 0); g.rotate((u.ta ?? u.a) - u.a); g.translate(-rx, 0);
+    g.save(); g.translate(.8, 1.1); g.globalAlpha = .35; g.drawImage(top.shadow, -h, -h, TSP, TSP); g.restore();
+    g.drawImage(top.img, -h, -h, TSP, TSP); g.restore();
+    return;
+  }
   g.save(); g.translate(1, 1.4); g.globalAlpha = .4; g.fillStyle = '#000'; g.fillRect(-10.5, -6.6, 21, 13.2); g.restore();
   g.fillStyle = dk; g.fillRect(-10.5, -6.6, 21, 2.8); g.fillRect(-10.5, 3.8, 21, 2.8);
   g.fillStyle = '#3a4148'; for (let x = -10; x < 10.5; x += 1.6) { g.fillRect(x, -6.4, .7, 2.4); g.fillRect(x, 4, .7, 2.4); }

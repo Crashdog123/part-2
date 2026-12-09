@@ -66,6 +66,8 @@ window.GAME_DATA = {
       { name: 'Vanguard', units: ['ph_g_rifle', 'ph_g_rifle', 'ph_g_buggy', 'sd_sentry'] },
       { name: 'Bastion',  units: ['ph_g_rifle', 'ph_g_buggy'] }
     ],
+    // the second starting ship; the first carries the titan cohort chosen at setup
+    startMix: ['ph_g_rifle', 'ph_g_rifle', 'ph_g_rifle', 'ph_g_tank', 'ph_g_tank', 'ph_g_td', 'ph_g_buggy'],
     shipNames: ['Lance', 'Warden', 'Talon', 'Harrow', 'Aegis', 'Corsair', 'Sentinel', 'Halberd']
   },
 

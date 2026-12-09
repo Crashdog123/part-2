@@ -534,13 +534,123 @@ function drawWarframe(p, P, rng) {
   p.holes([[-6, -6.6], [2, 7.2], [-8.6, 2.2], [4.2, -7]]);
 }
 
+
+// ---------- tanks (original designs) ----------
+// Frame -20..20, facing +x. Hull spans about -14..14 by -9..9; turret parts are drawn on their
+// own canvas around the turret ring so the battle map can turn them separately.
+// look: std (battle tank), td (casemate destroyer), heavy (super-heavy), msl (missile carrier)
+function tankTracks(p, P, L, W, rng) {
+  const { c } = p;
+  for (const s of [-1, 1]) {
+    const y0 = s > 0 ? W - 3.2 : -W;
+    p.solid(() => p.rrect(-L, y0, 2 * L, 3.2, 1.2), '#1b1f23', { bev: .4 });
+    c.save(); p.rrect(-L, y0, 2 * L, 3.2, 1.2); c.clip();
+    for (let x = -L + .4; x < L; x += 1.1) { p.rect(x, y0, .55, 3.2); c.fillStyle = '#3a4248'; c.fill(); p.rect(x + .1, y0 + .3, .25, 2.6); c.fillStyle = '#596269'; c.fill(); }
+    p.rect(-L, y0 + 1.35, 2 * L, .5); c.fillStyle = 'rgba(0,0,0,.35)'; c.fill();
+    c.restore();
+    // mud on the tracks
+    for (let i = 0; i < 6; i++) { p.circ(-L + rng() * 2 * L, y0 + rng() * 3.2, .4 + rng() * .7); c.fillStyle = 'rgba(70,56,40,.35)'; c.fill(); }
+  }
+}
+function tankHull(p, P, look, rng) {
+  const { c } = p, fill = (y0, y1) => p.lin(-6, y0, 4, y1, [[0, P.lite], [.55, P.base], [1, P.dark]]);
+  const L = look === 'heavy' ? 14.5 : look === 'msl' ? 13 : 13.6, W = look === 'heavy' ? 9.6 : 8.6;
+  tankTracks(p, P, L, W, rng);
+  // side skirts
+  for (const s of [-1, 1]) {
+    const y = s > 0 ? W - 3.6 : -W - .2, pts = [[-L + 1.4, y], [L - 1.6, y], [L - .4, y + 1.9], [-L + .2, y + 1.9]];
+    if (look !== 'msl') { p.solid(() => p.rect(-L + 1, y, 2 * L - 2.4, 1.4), fill(y, y + 1.4), { bev: .4 }); p.rivetLine(-L + 2, y + .7, L - 3, y + .7, 9, .16); c.lineWidth = .25; c.strokeStyle = TRIM; c.beginPath(); c.moveTo(-L + 1, s > 0 ? y + 1.4 : y); c.lineTo(L - 1.4, s > 0 ? y + 1.4 : y); c.stroke(); }
+  }
+  // hull deck
+  const hw = W - 2.4, hull = look === 'td'
+    ? [[-L + .6, -hw], [L - 3.4, -hw], [L, -hw + 2.2], [L, hw - 2.2], [L - 3.4, hw], [-L + .6, hw]]
+    : [[-L + .6, -hw], [L - 2.4, -hw], [L - .2, -hw + 1.6], [L - .2, hw - 1.6], [L - 2.4, hw], [-L + .6, hw]];
+  p.solid(() => p.poly(hull), fill(-hw, hw), { bev: 1 });
+  p.grime(() => p.poly(hull), rng, .6);
+  // glacis plate and driver's hatch
+  p.solid(() => p.poly([[L - 4.6, -hw + .8], [L - 1, -hw + 2], [L - 1, hw - 2], [L - 4.6, hw - .8]]), p.lin(L - 5, 0, L, 0, [[0, P.base], [1, P.lite]]), { bev: .5 });
+  p.solid(() => p.rrect(L - 4, -hw + 1.2, 2, 1.8, .4), p.darkSteel(L - 4, -hw, L - 2, -hw + 3), { bev: .3 });
+  p.rect(L - 3.7, -hw + 1.8, 1.4, .3); c.fillStyle = '#9fd8e8'; c.fill();
+  // engine deck: grilles and exhausts
+  p.vent(-L + 1.4, -hw + 1.2, 3.4, hw * 2 - 2.4, 7);
+  for (const s of [-1, 1]) { const g = c.createRadialGradient(-L - .5, s * (hw - 1.4), 0, -L - .5, s * (hw - 1.4), 3.4); g.addColorStop(0, 'rgba(10,10,10,.55)'); g.addColorStop(1, 'rgba(10,10,10,0)'); c.fillStyle = g; c.fillRect(-L - 4, s * (hw - 1.4) - 3.4, 6, 6.8); p.solid(() => p.rrect(-L - .4, s * (hw - 1.4) - .6, 1.6, 1.2, .3), p.steel(-L, 0, -L + 1, 0), { bev: .2 }); }
+  // stowage: tow cable, toolboxes, spare track
+  p.cable([[-L + 5.2, -hw + .7], [-4, -hw - .3], [2, -hw - .1], [L - 5.4, -hw + .7]], .45);
+  p.solid(() => p.rect(-L + 5.6, hw - 2.2, 3, 1.4), p.darkSteel(-L + 5, hw - 2, -L + 9, hw), { bev: .3 });
+  for (let i = 0; i < 3; i++) p.solid(() => p.rect(-1.6 + i * 1.3, hw - 1.9, 1.1, 1.3), '#2a2f33', { bev: .2, line: .1 });
+  // panel seams
+  c.lineWidth = .12; c.strokeStyle = 'rgba(0,0,0,.5)';
+  for (const x of [-L + 5.2, -L * .2, L * .35]) { c.beginPath(); c.moveTo(x, -hw + .3); c.lineTo(x, hw - .3); c.stroke(); }
+  p.rivetLine(-L + 1.4, -hw + .5, L - 3, -hw + .5, 12, .15); p.rivetLine(-L + 1.4, hw - .5, L - 3, hw - .5, 12, .15);
+  // trim edge
+  c.lineWidth = .3; c.strokeStyle = TRIM; p.poly(hull); c.stroke();
+  // headlights
+  for (const s of [-1, 1]) { p.circ(L - .6, s * (hw - 1.1), .45); c.fillStyle = '#e9e3c2'; c.fill(); }
+  p.holes([[-L * .5, -hw * .55], [L * .2, hw * .6]]);
+  return { L, hw };
+}
+function tankTop(p, P, look, rng) { // turret or casemate, centred on the turret ring at 0,0
+  const { c } = p, fill = (y0, y1) => p.lin(-5, y0, 4, y1, [[0, P.lite], [.55, P.base], [1, P.dark]]);
+  if (look === 'td') { // fixed casemate: long gun with a mantlet
+    p.barrel(4, 0, 18, .7, { bands: [3, 9] });
+    p.solid(() => p.rrect(20.4, -1, 2, 2, .3), p.darkSteel(20, -1, 22, 1), { bev: .2 }); for (const s of [-1, 1]) { p.rect(20.6, s * .9 - .15, 1.6, .3); c.fillStyle = '#050607'; c.fill(); }
+    const cm = [[-6.4, -5.4], [3.4, -5], [6.4, -2], [6.4, 2], [3.4, 5], [-6.4, 5.4]];
+    p.solid(() => p.poly(cm), fill(-5, 5), { bev: .9 }); p.grime(() => p.poly(cm), rng, .5);
+    p.solid(() => p.rrect(4.4, -1.8, 2.6, 3.6, .8), p.darkSteel(4, -2, 7, 2), { bev: .4 });
+    p.solid(() => p.circ(-2.6, 1.8, 1.5), p.darkSteel(-4, 0, -1, 3), { bev: .3 }); p.solid(() => p.rrect(-3.4, -3.6, 2.6, 1.8, .4), p.darkSteel(-3, -4, -1, -2), { bev: .3 });
+    p.rect(-3.1, -3.1, 2, .3); c.fillStyle = '#9fd8e8'; c.fill();
+    c.lineWidth = .28; c.strokeStyle = TRIM; p.poly(cm); c.stroke(); p.rivetLine(-5.6, -4.6, 2.6, -4.4, 6, .16); p.rivetLine(-5.6, 4.6, 2.6, 4.4, 6, .16);
+    return;
+  }
+  if (look === 'msl') { // armoured launcher box: two banks of cells
+    const bx = [[-6, -4.8], [4.6, -4.8], [5.6, -3.6], [5.6, 3.6], [4.6, 4.8], [-6, 4.8]];
+    p.solid(() => p.poly(bx), fill(-4.8, 4.8), { bev: .9 }); p.grime(() => p.poly(bx), rng, .5);
+    for (const s of [-1, 1]) { p.solid(() => p.rrect(-4.6, s > 0 ? .5 : -4.1, 8.6, 3.6, .4), '#1a1e22', { bev: .3 });
+      for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) { const x = -3.6 + i * 2.1, y = (s > 0 ? 1.4 : -3.2) + j * 1.8; p.circ(x, y, .72); c.fillStyle = '#5c656c'; c.fill(); p.circ(x, y, .46); c.fillStyle = '#0a0c0e'; c.fill(); p.circ(x + .12, y - .1, .2); c.fillStyle = '#d24a3a'; c.fill(); } }
+    p.solid(() => p.rrect(-7.4, -1.4, 2, 2.8, .5), p.darkSteel(-7, -1, -5, 1), { bev: .3 }); p.rect(-7.1, -.9, .4, 1.8); c.fillStyle = '#9fd8e8'; c.fill();
+    c.lineWidth = .28; c.strokeStyle = TRIM; p.poly(bx); c.stroke();
+    return;
+  }
+  const big = look === 'heavy', k = big ? 1.25 : 1;
+  // main gun with muzzle brake, then coaxial
+  p.barrel(4 * k, 0, big ? 15 : 13, big ? .95 : .7, { bands: big ? [4, 10] : [5] });
+  const mx = 4 * k + (big ? 15 : 13);
+  p.solid(() => p.rrect(mx - .4, -1.1 * k, 2.2 * k, 2.2 * k, .3), p.darkSteel(mx, -1, mx + 2, 1), { bev: .2 });
+  for (const s of [-1, 1]) { p.rect(mx, s * k - .15, 1.8 * k, .3); c.fillStyle = '#050607'; c.fill(); }
+  p.barrel(3.6 * k, 1.9 * k, 3.4, .22);
+  if (big) { p.barrel(3, -2.4, 4.4, .3); }
+  // turret body: faceted, with bustle
+  const tr = [[-6.8 * k, -4.4 * k], [1.2 * k, -4.8 * k], [4.6 * k, -2.6 * k], [5 * k, 0], [4.6 * k, 2.6 * k], [1.2 * k, 4.8 * k], [-6.8 * k, 4.4 * k], [-7.6 * k, 0]];
+  p.solid(() => p.poly(tr), fill(-4.8 * k, 4.8 * k), { bev: 1 }); p.grime(() => p.poly(tr), rng, .55);
+  p.solid(() => p.rrect(-7.2 * k, -3.2 * k, 2.2 * k, 6.4 * k, .5), p.darkSteel(-7 * k, -3, -5 * k, 3), { bev: .3 });
+  // mantlet
+  p.solid(() => p.rrect(3.2 * k, -1.8 * k, 2.4 * k, 3.6 * k, .7), p.darkSteel(3 * k, -2, 6 * k, 2), { bev: .4 });
+  // commander's cupola with vision blocks, loader's hatch, sight
+  p.solid(() => p.circ(-2.6 * k, -1.9 * k, 1.7 * k), p.darkSteel(-4 * k, -3.5 * k, -1 * k, 0), { bev: .3 });
+  for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283; p.rect(-2.6 * k + Math.cos(a) * 1.35 * k - .15, -1.9 * k + Math.sin(a) * 1.35 * k - .15, .3, .3); c.fillStyle = '#9fd8e8'; c.fill(); }
+  p.solid(() => p.circ(-2.6 * k, -1.9 * k, .9 * k), P.base, { bev: .2 });
+  p.solid(() => p.rrect(-3.4 * k, 1.2 * k, 2.4 * k, 2 * k, .4), p.darkSteel(-3 * k, 1, -1 * k, 3), { bev: .3 });
+  p.solid(() => p.rrect(1 * k, -3.6 * k, 1.6, 1.2, .2), '#1a1e22', { bev: .2 }); p.rect(1.3 * k, -3.3 * k, .9, .35); c.fillStyle = '#9fd8e8'; c.fill();
+  // smoke dischargers and antenna
+  for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { p.circ(2.2 * k - i * .7, s * 4.1 * k, .32); c.fillStyle = '#20262a'; c.fill(); }
+  c.beginPath(); c.moveTo(-6 * k, 3.2 * k); c.lineTo(-10.5 * k, 5.2 * k); c.lineWidth = .14; c.strokeStyle = '#11161a'; c.stroke();
+  c.lineWidth = .28; c.strokeStyle = TRIM; p.poly(tr); c.stroke();
+  p.rivetLine(-6 * k, -3.8 * k, 1 * k, -4.2 * k, 6, .15); p.rivetLine(-6 * k, 3.8 * k, 1 * k, 4.2 * k, 6, .15);
+}
+function drawTankSprite(c, look, part, P) {
+  const p = painter(c); p.c = c;
+  { const g0 = p.grime; let slot = 0; p.grime = (build, rng, amt) => { deco(p, P, build, slot++); g0(build, rng, amt); }; }
+  const rng = p.seedRng({ std: 101, td: 113, heavy: 127, msl: 131 }[look] || 7);
+  if (part !== 'top') tankHull(p, P, look, rng);
+  if (part !== 'hull') { c.save(); if (look === 'td') c.translate(-2.5, 0); else if (look === 'msl') c.translate(-2, 0); else c.translate(-1, 0); tankTop(p, P, look, rng); c.restore(); }
+}
 function render(cls, color, px, liv) {
   const key = cls + color + px + (liv ? [liv.p, liv.s, liv.t, liv.pat, liv.seed, liv.fit && JSON.stringify(liv.fit)].join() : ''); if (cache[key]) return cache[key];
   TRIM = liv && liv.t || '#c3ccd3';
   const cv = document.createElement('canvas'); cv.width = cv.height = px;
   const c = cv.getContext('2d'); c.translate(px / 2, px / 2); c.scale(px / 40, px / 40);
   c.lineJoin = 'round';
-  drawStrider(c, cls, paintSet(color, liv));
+  if (cls.startsWith('tank:')) { const [, look, part] = cls.split(':'); drawTankSprite(c, look, part, paintSet(color, liv)); } else drawStrider(c, cls, paintSet(color, liv));
   // drop shadow version for the battle map
   const sh = document.createElement('canvas'); sh.width = sh.height = px;
   const s = sh.getContext('2d'); s.drawImage(cv, 0, 0); s.globalCompositeOperation = 'source-in'; s.fillStyle = '#000'; s.fillRect(0, 0, px, px);
@@ -551,6 +661,8 @@ window.Sprites = {
   has: cls => /^(strider_l|strider_m|strider_r|warframe|huntframe|battleframe|siegeframe)$/.test(cls),
   PATTERNS,
   get: (cls, color, px = 320, liv) => render(cls, color, px, liv),
+  // tanks: part is 'hull', 'top' (turret, drawn around the turret ring) or 'full'
+  tank: (look, part, color, px = 256, liv) => render('tank:' + (look || 'std') + ':' + part, color, px, liv),
   url(cls, color, liv) { const k = cls + color + (liv ? [liv.p, liv.s, liv.t, liv.pat, liv.seed, liv.fit && JSON.stringify(liv.fit)].join() : ''); if (!urls[k]) { const cv = render(cls, color, 384, liv).img; let u = ''; try { u = cv.toDataURL('image/webp', .9); } catch (e) {} urls[k] = u.startsWith('data:image/webp') ? u : cv.toDataURL(); } return urls[k]; }
 };
 }

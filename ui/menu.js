@@ -59,7 +59,7 @@ function showFront(sc = screen) {
 }
 
 // ---------- new conquest dialog ----------
-function newForm() { form = { name: 'Operation ' + (1 + Math.floor(Math.random() * 90)), f: 0, e: 1, region: 'mixed', diff: 1, econ: 1, size: 1, fog: true }; showForm(); }
+function newForm() { form = { name: 'Operation ' + (1 + Math.floor(Math.random() * 90)), f: 0, e: 1, coh: 0, region: 'mixed', diff: 1, econ: 1, size: 1, fog: true }; showForm(); }
 function showForm() {
   const f = form, row = (lab, arr, key) => `<label>${lab}</label><div class="opts">${arr.map((n, i) => `<button class="opt${f[key] === i ? ' on' : ''}" data-ff="${key}" data-v="${i}">${n}</button>`).join('')}</div>`;
   $('dlg').innerHTML = `<div class="panel dlg"><header><span>Create conquest</span><button class="x" data-act="closedlg" aria-label="Close">×</button></header>
@@ -67,6 +67,8 @@ function showForm() {
     <label for="cName">Name</label><input type="text" id="cName" maxlength="40" value="${esc(f.name)}">
     <label>Faction</label><div class="pick"><button class="arr" data-fac="f" data-d="-1" aria-label="Previous">◀</button><b style="color:${FAC[f.f].color}">${esc(FAC[f.f].name)}</b><button class="arr" data-fac="f" data-d="1" aria-label="Next">▶</button></div>
     <label>Enemy</label><div class="pick"><button class="arr" data-fac="e" data-d="-1" aria-label="Previous">◀</button><b style="color:${FAC[f.e].color}">${esc(FAC[f.e].name)}</b><button class="arr" data-fac="e" data-d="1" aria-label="Next">▶</button></div>
+    ${row('Titan cohort', D.cohorts.packages.map(p => esc(D.cohorts.types.find(t => t.id === p.tpl).name.replace(' Cohort', ''))), 'coh')}
+    <label></label><p class="dim cohp">${(() => { const p = D.cohorts.packages[f.coh], tp = D.cohorts.types.find(t => t.id === p.tpl); return `Aboard your first ship: ${p.units.map(id => esc(T[id].name)).join(', ')}. ${esc(tp.bonusName)}: ${esc(tp.desc)} Your second ship carries infantry and tanks.`; })()}</p>
     ${row('Difficulty', DIFF, 'diff')}${row('Economy', ECON, 'econ')}${row('Campaign size', SIZE, 'size')}
     <label>Advanced</label><label style="display:flex;gap:8px;align-items:center;font:15px Barlow;color:var(--ink)"><input type="checkbox" id="cFog" ${f.fog ? 'checked' : ''} style="width:20px;height:20px;accent-color:var(--acc)"> Fog of war in battles</label>
   </div><footer><button class="btn primary" data-act="create">Continue</button></footer></div>`;
@@ -102,12 +104,14 @@ function makeCampaign(f) {
   const fleets = CP.startShips.map((s, i) => ({ id: i + 1, name: s.name, at: 0, moves: CP.fleetMoves }));
   fleets.forEach(fl => fl.liv = newLivery(fleets));
   const units = []; let seq = 1;
-  CP.startShips.forEach((s, i) => s.units.forEach(type => T[type] && units.push(rollPaint({ id: seq++, type, hp: 1, kills: 0, ship: i + 1, liv: { ...fleets[i].liv } }))));
+  // first ship: the titan cohort chosen at setup, already bound; second ship: infantry and tanks
+  const pk = D.cohorts.packages[f.coh || 0], cid = 'c0';
+  const start = [pk.units, CP.startMix || CP.startShips[1].units];
+  start.forEach((list, i) => fleets[i] && list.forEach(type => T[type] && units.push(rollPaint({ id: seq++, type, hp: 1, kills: 0, ship: i + 1, liv: { ...fleets[i].liv }, ...(i === 0 ? { coh: { id: cid, tpl: pk.tpl } } : {}) }))));
   const pool = D.units.filter(t => t.theater === 'ground').sort((a, b) => a.cmd - b.cmd);
-  const egroup = (size, bias) => Array.from({ length: size }, () => pool[Math.min(pool.length - 1, Math.floor(Math.pow(r(), 1 / bias) * pool.length))].id);
-  const efleets = [{ id: 1, at: 1, units: egroup(7 + f.diff, 2.5), moves: 2 }];
+  const efleets = [{ id: 1, at: 1, units: efleet(26 + f.diff * 6, 1, r), moves: 2 }];
   const eps = nodes.filter(p => p.own === 'enemy' && !p.hq).sort(() => r() - .5).slice(0, 1 + f.diff + Math.floor(n / 20));
-  eps.forEach((p, i) => efleets.push({ id: i + 2, at: p.id, units: egroup(3 + p.stars + f.diff, 1 + p.stars * .5), moves: 2 }));
+  eps.forEach((p, i) => efleets.push({ id: i + 2, at: p.id, units: efleet(8 + p.stars * 5 + f.diff * 3, p.stars >= 3 ? 1 : 0, r), moves: 2 }));
   return { lanes2: 1, traitsV: 1, v: 2, rp: (WDm.RESEARCH || { points: { start: 0 } }).points.start, res: [], gw: GW, gh: GH, group: [1], name: f.name || 'Conquest', fac: f.f, foe: f.e, diff: f.diff, econ: f.econ, fog: f.fog, turn: 1, won: 0, lost: 0, supply: [1500, 2500, 3500, 5000][f.econ], nodes, links: [...links].map(s => s.split('-').map(Number)), fleets, units, efleets, seq, fseq: fleets.length + 1, eseq: efleets.length + 1, pending: [], done: null, selF: 1, nameI: 0 };
 }
 
@@ -160,6 +164,18 @@ function upBtn(f, locked) {
   const lv = f.bay || 0, nx = lv + 1; if (nx >= BAYS.length) return '<button class="btn" disabled>Bays at maximum</button>';
   const here = shipYards().includes(f.at), ok = here && !locked && C.supply >= BAYC[nx];
   return `<button class="btn" data-c="bay" ${ok ? '' : 'disabled'} title="${here ? `Refit to carry ${BAYS[nx]} command` : 'Refits need your Home World or a shipyard you hold'}">Upgrade bays → ${BAYS[nx]} cmd (${BAYC[nx]})</button>`;
+}
+// an enemy fleet bought to a command budget: mostly infantry, vehicles and tanks, a few knights,
+// and at most `maxBig` titans
+function efleet(budget, maxBig, rnd) {
+  const pool = D.units.filter(t => t.theater === 'ground'), out = []; let used = 0, bigs = 0, tries = 0;
+  const w = t => t.cmd >= 10 ? .5 : /strider/.test(t.cls) ? 1 : t.cls === 'infantry' ? 3 : 2;
+  while (used < budget && tries++ < 200) {
+    const ok = pool.filter(t => used + t.cmd <= budget + 1 && !(t.cmd >= 10 && bigs >= maxBig)); if (!ok.length) break;
+    let x = rnd() * ok.reduce((a, t) => a + w(t), 0), t = ok[0]; for (const o of ok) { x -= w(o); if (x <= 0) { t = o; break; } }
+    out.push(t.id); used += t.cmd; if (t.cmd >= 10) bigs++;
+  }
+  return out;
 }
 // ---------- campaign helpers ----------
 const nbrs = id => C.links.filter(l => l.includes(id)).map(l => l[0] === id ? l[1] : l[0]);
@@ -380,7 +396,7 @@ function endTurn() {
   C.fleets.forEach(f => f.moves = CP.fleetMoves + held('relay').length);
   // enemy fleets advance
   for (const e of C.efleets) {
-    if (held('dock', 'enemy').some(n => n.id === e.at)) e.units.push(e.units[Math.floor(Math.random() * e.units.length)]);
+    if (held('dock', 'enemy').some(n => n.id === e.at) && e.units.length < 14) e.units.push(e.units[Math.floor(Math.random() * e.units.length)]);
     for (let k = 0; k < 2 + held('relay', 'enemy').length; k++) {
       if (Math.random() > .6 + C.diff * .12) break;
       const nx = step(e.at, id => C.nodes[id].own !== 'enemy' || C.fleets.some(f => f.at === id) || reserveAt(id).length > 0);
@@ -392,8 +408,8 @@ function endTurn() {
   }
   const every = held('forge', 'enemy').length >= 2 ? 1 : 2;
   if ((C.turn % every === 0 || (held('forge', 'enemy').length && Math.random() < .3)) && C.nodes[1].own === 'enemy' && !enemyAt(1)) {
-    const pool = D.units.filter(t => t.theater === 'ground').sort((a, b) => a.cmd - b.cmd), bias = held('lab', 'enemy').length ? .45 : .6;
-    C.efleets.push({ id: C.eseq++, at: 1, moves: 2, units: Array.from({ length: 4 + C.diff + Math.floor(C.turn / 3) + 2 * Math.min(1, held('yard', 'enemy').length) }, () => pool[Math.floor(Math.pow(Math.random(), bias) * pool.length)].id) });
+    const budget = 14 + C.diff * 4 + Math.min(24, C.turn * 1.2) + 8 * Math.min(1, held('yard', 'enemy').length), big = C.turn >= 6 || held('lab', 'enemy').length ? 1 : 0;
+    C.efleets.push({ id: C.eseq++, at: 1, moves: 2, units: efleet(budget, big + Math.min(1, held('lab', 'enemy').length), Math.random) });
     msg.push('A new enemy fleet left their capital.');
   }
   flash(msg.join(' ')); save(); showGalaxy();
