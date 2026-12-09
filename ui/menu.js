@@ -6,7 +6,7 @@ const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';'
 const rng = seed => () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
 const FAC = D.factionList;
 const SAVE = 'cmdui.campaign.v2';
-const DIFF = ['Easy', 'Normal', 'Hard', 'Brutal'], ECON = ['Low', 'Medium', 'High', 'Very high'], SIZE = ['Small', 'Medium', 'Large', 'Very large'];
+const DIFF = ['Easy', 'Normal', 'Hard', 'Brutal'], ECON = ['Low', 'Medium', 'High', 'Very high'], SIZE = ['Small (24)', 'Medium (40)', 'Large (60)', 'Huge (80)'];
 
 const price = t => (t.cost.credits || 0) + (t.cost.alloys || 0) + (t.cost.fuel || 0);
 const tier = t => t.cmd <= 3 ? 0 : t.cmd <= 6 ? 1 : 2;
@@ -78,15 +78,16 @@ function showForm() {
 const CP = D.campaign;
 const SYL = ['Ka', 'Vor', 'Tel', 'Ix', 'Mar', 'Dru', 'Sen', 'Ost', 'Hal', 'Cyr', 'Bel', 'Ruk', 'Ae', 'Nor', 'Zan', 'Qel'];
 const PLANET = ['#6b8f5a', '#a0784f', '#7a8fa6', '#9a5f5a', '#c2b27a', '#5f8a8a', '#8a6fa0'];
-const GW = 1600, GH = 1000;
+let GW = 1600, GH = 1000;
 function makeCampaign(f) {
-  const r = rng(Date.now() & 0xffffffff), n = [12, 18, 26, 34][f.size], names = new Set();
+  const r = rng(Date.now() & 0xffffffff), n = [24, 40, 60, 80][f.size], names = new Set();
+  GW = Math.round(1600 * Math.sqrt(n / 16)); GH = Math.round(GW * .62);
   const nm = () => { let s; do s = SYL[Math.floor(r() * 16)] + SYL[Math.floor(r() * 16)].toLowerCase() + (r() < .35 ? ' ' + ['Prime', 'IV', 'Reach', 'Deep', 'Minor'][Math.floor(r() * 5)] : ''); while (names.has(s)); names.add(s); return s; };
   const pts = [{ x: 120, y: GH / 2 }, { x: GW - 120, y: GH / 2 }];
   let tries = 0;
-  while (pts.length < n && tries++ < 5000) {
+  while (pts.length < n && tries++ < 20000) {
     const a = r() * 6.283, d = Math.sqrt(r()), x = GW / 2 + Math.cos(a) * d * GW * .46, y = GH / 2 + Math.sin(a) * d * GH * .42;
-    if (pts.every(p => Math.hypot(p.x - x, p.y - y) > 125)) pts.push({ x, y });
+    if (pts.every(p => Math.hypot(p.x - x, p.y - y) > 135)) pts.push({ x, y });
   }
   const nodes = pts.map((p, i) => ({ id: i, x: p.x, y: p.y, name: i === 0 ? 'Home World' : i === 1 ? 'Enemy Capital' : nm(), hq: i === 0 ? 'player' : i === 1 ? 'enemy' : null, own: 'neutral', stars: 1, size: 9 + r() * 9 }));
   const d0 = p => Math.hypot(p.x - nodes[0].x, p.y - nodes[0].y), d1 = p => Math.hypot(p.x - nodes[1].x, p.y - nodes[1].y);
@@ -103,9 +104,9 @@ function makeCampaign(f) {
   const pool = D.units.filter(t => t.theater === 'ground').sort((a, b) => a.cmd - b.cmd);
   const egroup = (size, bias) => Array.from({ length: size }, () => pool[Math.min(pool.length - 1, Math.floor(Math.pow(r(), 1 / bias) * pool.length))].id);
   const efleets = [{ id: 1, at: 1, units: egroup(7 + f.diff, 2.5), moves: 2 }];
-  const eps = nodes.filter(p => p.own === 'enemy' && !p.hq).sort(() => r() - .5).slice(0, 1 + f.diff);
+  const eps = nodes.filter(p => p.own === 'enemy' && !p.hq).sort(() => r() - .5).slice(0, 1 + f.diff + Math.floor(n / 20));
   eps.forEach((p, i) => efleets.push({ id: i + 2, at: p.id, units: egroup(3 + p.stars + f.diff, 1 + p.stars * .5), moves: 2 }));
-  return { v: 2, name: f.name || 'Conquest', fac: f.f, foe: f.e, diff: f.diff, econ: f.econ, fog: f.fog, turn: 1, won: 0, lost: 0, supply: [1500, 2500, 3500, 5000][f.econ], nodes, links: [...links].map(s => s.split('-').map(Number)), fleets, units, efleets, seq, fseq: fleets.length + 1, eseq: efleets.length + 1, pending: [], done: null, selF: 1, nameI: 0 };
+  return { v: 2, gw: GW, gh: GH, group: [1], name: f.name || 'Conquest', fac: f.f, foe: f.e, diff: f.diff, econ: f.econ, fog: f.fog, turn: 1, won: 0, lost: 0, supply: [1500, 2500, 3500, 5000][f.econ], nodes, links: [...links].map(s => s.split('-').map(Number)), fleets, units, efleets, seq, fseq: fleets.length + 1, eseq: efleets.length + 1, pending: [], done: null, selF: 1, nameI: 0 };
 }
 
 // ---------- campaign helpers ----------
@@ -128,12 +129,13 @@ function flash(m) { banner = m; }
 // ---------- galaxy screen ----------
 let mapPick = null; // selected planet id
 function galaxySVG() {
-  const cl = COLS(), sf = fleet(C.selF), r = rng(9);
-  let o = `<svg viewBox="0 0 ${GW} ${GH}" preserveAspectRatio="xMidYMid meet"><defs><radialGradient id="gx"><stop offset="0" stop-color="#3a3350" stop-opacity=".55"/><stop offset=".5" stop-color="#1b2740" stop-opacity=".35"/><stop offset="1" stop-color="#05080f" stop-opacity="0"/></radialGradient></defs>
+  GW = C.gw || 1600; GH = C.gh || 1000; const cl = COLS(), sf = fleet(C.selF), r = rng(9), k = GW / 1600;
+  if (!vb) fitView(true);
+  let o = `<svg id="gsvg" viewBox="${vb.x} ${vb.y} ${vb.w} ${vb.h}" preserveAspectRatio="xMidYMid meet"><defs><radialGradient id="gx"><stop offset="0" stop-color="#3a3350" stop-opacity=".55"/><stop offset=".5" stop-color="#1b2740" stop-opacity=".35"/><stop offset="1" stop-color="#05080f" stop-opacity="0"/></radialGradient></defs>
     <rect width="${GW}" height="${GH}" fill="#05080f"/><ellipse cx="${GW / 2}" cy="${GH / 2}" rx="${GW * .52}" ry="${GH * .5}" fill="url(#gx)"/>`;
-  for (let i = 0; i < 900; i++) { const arm = i % 2, t = r() * 9, rad = 30 + t * 75, a = t * .9 + arm * 3.14 + (r() - .5) * .6; o += `<circle cx="${(GW / 2 + Math.cos(a) * rad * 1.5).toFixed(0)}" cy="${(GH / 2 + Math.sin(a) * rad * .75).toFixed(0)}" r="${(r() * 1.4 + .3).toFixed(1)}" fill="#cfd8ff" opacity="${(r() * .5).toFixed(2)}"/>`; }
-  for (let i = 0; i < 300; i++) o += `<circle cx="${(r() * GW).toFixed(0)}" cy="${(r() * GH).toFixed(0)}" r=".8" fill="#fff" opacity="${(r() * .5).toFixed(2)}"/>`;
-  const reach = sf && sf.moves > 0 && !inCombat(sf) && !C.done ? new Set(nbrs(sf.at)) : new Set();
+  for (let i = 0; i < 900 * k; i++) { const arm = i % 2, t = r() * 9, rad = (30 + t * 75) * k, a = t * .9 + arm * 3.14 + (r() - .5) * .6; o += `<circle cx="${(GW / 2 + Math.cos(a) * rad * 1.5).toFixed(0)}" cy="${(GH / 2 + Math.sin(a) * rad * .75).toFixed(0)}" r="${(r() * 1.4 + .3).toFixed(1)}" fill="#cfd8ff" opacity="${(r() * .5).toFixed(2)}"/>`; }
+  for (let i = 0; i < 300 * k * k; i++) o += `<circle cx="${(r() * GW).toFixed(0)}" cy="${(r() * GH).toFixed(0)}" r=".8" fill="#fff" opacity="${(r() * .5).toFixed(2)}"/>`;
+  const reach = movers().length && !C.done ? new Set(nbrs(sf.at)) : new Set();
   for (const [a, b] of C.links) { const A1 = C.nodes[a], B = C.nodes[b], hot = sf && (a === sf.at || b === sf.at) && reach.size; o += `<line x1="${A1.x}" y1="${A1.y}" x2="${B.x}" y2="${B.y}" stroke="${hot ? '#f0c75e' : '#7fa6c8'}" stroke-opacity="${hot ? .9 : .28}" stroke-width="${hot ? 3 : 2}" stroke-dasharray="${hot ? '' : '8 7'}"/>`; }
   for (const n of C.nodes) {
     const ring = n.own === 'player' ? cl.p : n.own === 'enemy' ? cl.e : '#8d99a3', pr = n.size, go = reach.has(n.id), fight = C.pending.some(p => p.at === n.id);
@@ -148,7 +150,7 @@ function galaxySVG() {
   const ship = (x, y, c, on, label, tag) => `<g transform="translate(${x} ${y})" ${tag}><path d="M14 0L-9 -8L-4 0L-9 8Z" fill="${c}" stroke="${on ? '#fff' : '#05080f'}" stroke-width="${on ? 2.5 : 1.5}"/>${label}</g>`;
   const byP = {};
   C.fleets.forEach(f => (byP[f.at] = byP[f.at] || []).push(f));
-  for (const at in byP) byP[at].forEach((f, i) => { const n = C.nodes[at]; o += ship(n.x - n.size - 22, n.y - 16 + i * 22, f.moves ? cl.p : '#6d7a85', f.id === C.selF, `<text x="-14" y="4" text-anchor="end" fill="${f.moves ? cl.p : '#8796a3'}" font-family="Chakra Petch" font-size="16" font-weight="600" paint-order="stroke" stroke="#05080f" stroke-width="3">${esc(f.name)}</text>`, `class="fl" data-fleet="${f.id}" style="cursor:pointer"`); });
+  for (const at in byP) byP[at].forEach((f, i) => { const n = C.nodes[at]; o += ship(n.x - n.size - 22, n.y - 16 + i * 22, f.moves ? cl.p : '#6d7a85', grp().includes(f), `<text x="-14" y="4" text-anchor="end" fill="${f.moves ? cl.p : '#8796a3'}" font-family="Chakra Petch" font-size="16" font-weight="600" paint-order="stroke" stroke="#05080f" stroke-width="3">${esc(f.name)}</text>`, `class="fl" data-fleet="${f.id}" style="cursor:pointer"`); });
   C.efleets.forEach(f => { const n = C.nodes[f.at]; o += ship(n.x + n.size + 22, n.y - 10, cl.e, false, `<text x="14" y="18" fill="${cl.e}" font-family="Chakra Petch" font-size="15" paint-order="stroke" stroke="#05080f" stroke-width="3">${f.units.length} units</text>`, '').replace('M14 0L-9 -8L-4 0L-9 8Z', 'M-14 0L9 -8L4 0L9 8Z'); });
   return o + '</svg>';
 }
@@ -167,21 +169,41 @@ function showGalaxy() {
   <div class="gmain">
     <aside class="panel gside">
       <h3>Ships <span>${C.fleets.length} / ${CP.maxShips}</span></h3>
-      <div class="flist">${C.fleets.map(f => { const u = aboard(f.id); return `<button class="fcard${f.id === C.selF ? ' sel' : ''}" data-fleet="${f.id}"><b>${esc(f.name)}</b><span>${esc(C.nodes[f.at].name)}</span><span class="pips">${pips(f)}</span><small>${u.length} units · ${cmdOf(u)} / ${CP.shipCapacity} cmd${inCombat(f) ? ' · <span class="bad">in combat</span>' : f.moves ? '' : ' · exhausted'}</small></button>`; }).join('') || '<p class="dim">No ships left.</p>'}</div>
-      <div class="acts"><button class="btn" data-c="manage" ${sf ? '' : 'disabled'}>Manage forces</button><button class="btn" data-c="commission" ${C.fleets.length < CP.maxShips && C.supply >= CP.shipCost && C.nodes[0].own === 'player' ? '' : 'disabled'} title="New ship at your Home World">Commission ship (${CP.shipCost})</button></div>
+      <div class="flist">${C.fleets.map(f => { const u = aboard(f.id); return `<button class="fcard${grp().includes(f) ? ' sel' : ''}" data-fleet="${f.id}" title="Shift-click to add to the group"><b>${esc(f.name)}</b><span>${esc(C.nodes[f.at].name)}</span><span class="pips">${pips(f)}</span><small>${u.length} units · ${cmdOf(u)} / ${CP.shipCapacity} cmd${inCombat(f) ? ' · <span class="bad">in combat</span>' : f.moves ? '' : ' · exhausted'}</small></button>`; }).join('') || '<p class="dim">No ships left.</p>'}</div>
+      <p class="dim" style="margin:0">${grp().length > 1 ? `${grp().length} ships selected. ${movers().length} can move together from ${esc(C.nodes[sf.at].name)}.` : 'Shift-click ships to move several together.'}</p>
+      <div class="acts"><button class="btn" data-c="allhere" ${sf && C.fleets.filter(f => f.at === sf.at).length > 1 ? '' : 'disabled'}>Select all ships here</button><button class="btn" data-c="manage" ${sf ? '' : 'disabled'}>Manage forces</button><button class="btn" data-c="commission" ${C.fleets.length < CP.maxShips && C.supply >= CP.shipCost && C.nodes[0].own === 'player' ? '' : 'disabled'} title="New ship at your Home World">Commission ship (${CP.shipCost})</button></div>
       <div class="pinfo">${pn ? `<h3>${esc(pn.name)}</h3><p>${pn.own === 'player' ? 'Held by you' : pn.own === 'enemy' ? '<span class="bad">Enemy held</span>' : 'Unclaimed'} · ${'★'.repeat(pn.stars)}${'☆'.repeat(3 - pn.stars)}${pn.hq ? ' · capital' : ''}</p><p>${pf.length ? 'Your ships: ' + pf.map(f => esc(f.name)).join(', ') : 'No ships of yours here.'}</p><p>${pe ? `<span class="bad">Enemy fleet: ${pe.units.length} units</span>` : 'No enemy fleet.'}</p>` : `<p class="dim">Select a ship, then click a planet with a gold ring to move it. Each ship has ${CP.fleetMoves} jumps a turn. Moving onto a planet with an enemy fleet forces a battle.</p>`}</div>
     </aside>
-    <div class="panel gmap">${galaxySVG()}</div>
+    <div class="panel gmap">${galaxySVG()}<div class="zoom"><button class="btn" data-z="in" aria-label="Zoom in">+</button><button class="btn" data-z="out" aria-label="Zoom out">−</button><button class="btn" data-z="fit">Fit</button><button class="btn" data-z="home">Ships</button></div></div>
   </div>`;
 }
-function moveFleet(f, to) {
-  if (!f || f.moves <= 0 || inCombat(f) || !nbrs(f.at).includes(to) || C.done) return;
-  f.from = f.at; f.at = to; f.moves--; const n = C.nodes[to];
-  if (enemyAt(to)) { if (!C.pending.some(p => p.at === to)) C.pending.push({ at: to, attack: true }); f.moves = 0; flash(''); }
-  else if (n.own !== 'player') { n.own = 'player'; flash(`${esc(f.name)} took ${esc(n.name)}.`); if (n.hq === 'enemy') { C.done = 'won'; flash('<b class="good">Enemy capital taken. The campaign is won.</b>'); } }
-  else flash(`${esc(f.name)} moved to ${esc(n.name)}.`);
+function grp() { const g = (C.group || [C.selF]).map(fleet).filter(Boolean); return g.length ? g : C.fleets.slice(0, 1); }
+function movers() { const sf = fleet(C.selF); return sf ? grp().filter(f => f.at === sf.at && f.moves > 0 && !inCombat(f)) : []; }
+function moveGroup(to) {
+  const ms = movers(); if (!ms.length || !nbrs(ms[0].at).includes(to) || C.done) return;
+  const n = C.nodes[to], names = ms.map(f => esc(f.name)).join(', ');
+  ms.forEach(f => { f.from = f.at; f.at = to; f.moves--; });
+  if (enemyAt(to)) { if (!C.pending.some(p => p.at === to)) C.pending.push({ at: to, attack: true }); ms.forEach(f => f.moves = 0); flash(''); }
+  else if (n.own !== 'player') { n.own = 'player'; flash(`${names} took ${esc(n.name)}.`); if (n.hq === 'enemy') { C.done = 'won'; flash('<b class="good">Enemy capital taken. The campaign is won.</b>'); } }
+  else flash(`${names} moved to ${esc(n.name)}.`);
   mapPick = to; save(); showGalaxy();
 }
+// ---------- map zoom and pan ----------
+let vb = null, drag = null, dragged = false;
+function fitView(home) {
+  if (home && C) { const h = fleet(C.selF) ? C.nodes[fleet(C.selF).at] : C.nodes[0], w = Math.min(GW, 1700), hh = w * .62; vb = { x: Math.max(-160, Math.min(GW - w, h.x - w * .35)), y: Math.max(0, Math.min(GH - hh, h.y - hh / 2)), w, h: hh }; }
+  else vb = { x: 0, y: 0, w: GW, h: GH };
+}
+function zoomAt(f, cx, cy) {
+  const w = Math.max(500, Math.min(GW * 1.1, vb.w * f)), h = w * (vb.h / vb.w);
+  vb = { x: cx - (cx - vb.x) * (w / vb.w), y: cy - (cy - vb.y) * (h / vb.h), w, h };
+  const sv = $('gsvg'); if (sv) sv.setAttribute('viewBox', `${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
+}
+function svgPt(e) { const sv = $('gsvg'), r = sv.getBoundingClientRect(), sc = Math.max(vb.w / r.width, vb.h / r.height), ox = (r.width * sc - vb.w) / 2, oy = (r.height * sc - vb.h) / 2; return { x: vb.x + (e.clientX - r.left) * sc - ox, y: vb.y + (e.clientY - r.top) * sc - oy, sc }; }
+document.addEventListener('wheel', e => { if (!e.target.closest || !e.target.closest('.gmap') || !$('gsvg')) return; e.preventDefault(); const p = svgPt(e); zoomAt(e.deltaY < 0 ? .85 : 1.18, p.x, p.y); }, { passive: false });
+document.addEventListener('pointerdown', e => { if (e.button !== 0 || !e.target.closest || !e.target.closest('#gsvg')) return; drag = { x: e.clientX, y: e.clientY, vx: vb.x, vy: vb.y, sc: svgPt(e).sc }; dragged = false; });
+document.addEventListener('pointermove', e => { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 5) dragged = true; if (dragged) { vb.x = drag.vx - dx * drag.sc; vb.y = drag.vy - dy * drag.sc; $('gsvg').setAttribute('viewBox', `${vb.x} ${vb.y} ${vb.w} ${vb.h}`); } });
+document.addEventListener('pointerup', () => { drag = null; });
 function endTurn() {
   const msg = [];
   C.turn++;
@@ -198,7 +220,7 @@ function endTurn() {
       if (n.own !== 'enemy') { msg.push(`<span class="bad">${esc(n.name)} fell to the enemy.</span>`); n.own = 'enemy'; if (n.hq === 'player') { C.done = 'lost'; msg.push('<b class="bad">Your Home World has fallen. The campaign is lost.</b>'); } }
     }
   }
-  if (C.turn % 3 === 0 && C.nodes[1].own === 'enemy' && !enemyAt(1)) {
+  if (C.turn % (C.nodes.length > 50 ? 2 : 3) === 0 && C.nodes[1].own === 'enemy' && !enemyAt(1)) {
     const pool = D.units.filter(t => t.theater === 'ground').sort((a, b) => a.cmd - b.cmd);
     C.efleets.push({ id: C.eseq++, at: 1, moves: 2, units: Array.from({ length: 4 + C.diff + Math.floor(C.turn / 3) }, () => pool[Math.floor(Math.pow(Math.random(), .6) * pool.length)].id) });
     msg.push('A new enemy fleet left their capital.');
@@ -283,6 +305,7 @@ A.onEnd = res => {
   }
   C.pending.shift(); C.inBattle = null;
   if (!C.fleets.some(f => f.id === C.selF)) C.selF = C.fleets[0] && C.fleets[0].id;
+  C.group = (C.group || []).filter(id => C.fleets.some(f => f.id === id));
   if (!C.fleets.length && !C.done && C.supply < CP.shipCost) { C.done = 'lost'; msg.push('<b class="bad">No ships and no supply to build one. The campaign is lost.</b>'); }
   flash(msg.join(' ')); sel = null; save(); showGalaxy();
 };
@@ -297,22 +320,24 @@ document.addEventListener('change', e => {
   if (t.dataset.fo) A.opt[t.dataset.fo] = t.checked;
 });
 document.addEventListener('click', e => {
+  if (dragged) { dragged = false; return; }
   const b = e.target.closest('button, [data-planet], [data-fleet]'); if (!b) return;
   const d = b.dataset;
   if (d.nav) return showFront(d.nav);
   if (d.fs) { A.speed = +d.fs; return showFront('options'); }
   if (d.act === 'quick') { $('front').hidden = true; if (C) C.inBattle = null; return A.start('ground'); }
   if (d.act === 'newcamp') return newForm();
-  if (d.act === 'continue') { banner = ''; return showGalaxy(); }
+  if (d.act === 'continue') { vb = null; banner = ''; return showGalaxy(); }
   if (d.act === 'wipe') { C = null; save(); return showFront('options'); }
   if (d.act === 'closedlg') { $('dlg').hidden = true; return; }
   if (d.fac) { const k = d.fac, other = k === 'f' ? 'e' : 'f'; let v = form[k]; do v = (v + +d.d + FAC.length) % FAC.length; while (v === form[other]); form[k] = v; return showForm(); }
   if (d.ff) { form[d.ff] = +d.v; return showForm(); }
-  if (d.act === 'create') { C = makeCampaign(form); sel = null; mapPick = 0; banner = 'Campaign started. Select a ship and click a planet with a gold ring to move it.'; save(); return showGalaxy(); }
+  if (d.act === 'create') { vb = null; C = makeCampaign(form); sel = null; mapPick = 0; banner = 'Campaign started. Select a ship and click a planet with a gold ring to move it.'; save(); return showGalaxy(); }
   if (!C) return;
-  if (d.fleet != null) { C.selF = +d.fleet; mapPick = fleet(C.selF).at; save(); return showGalaxy(); }
-  if (d.planet != null) { const id = +d.planet, f = fleet(C.selF); if (f && b.classList.contains('go')) return moveFleet(f, id); mapPick = id; return showGalaxy(); }
-  if (d.tab) { C.selF = +d.tab; sel = null; banner = ''; return showShip(); }
+  if (d.fleet != null) { const id = +d.fleet; if (e.shiftKey || e.ctrlKey || e.metaKey) { const g = grp().map(f => f.id); C.group = g.includes(id) ? g.filter(x => x !== id) : [...g, id]; if (!C.group.length) C.group = [id]; C.selF = C.group.includes(C.selF) ? C.selF : C.group[0]; } else { C.selF = id; C.group = [id]; } mapPick = fleet(C.selF).at; save(); return showGalaxy(); }
+  if (d.z) { if (d.z === 'fit') fitView(); else if (d.z === 'home') fitView(true); else zoomAt(d.z === 'in' ? .75 : 1.33, vb.x + vb.w / 2, vb.y + vb.h / 2); return showGalaxy(); }
+  if (d.planet != null) { const id = +d.planet, f = fleet(C.selF); if (f && b.classList.contains('go')) return moveGroup(id); mapPick = id; return showGalaxy(); }
+  if (d.tab) { C.selF = +d.tab; C.group = [C.selF]; sel = null; banner = ''; return showShip(); }
   if (d.card) { sel = { kind: d.card, id: d.id }; return showShip(); }
   if (d.c) {
     const f = fleet(C.selF), r = sel && sel.kind !== 'res' ? C.units.find(x => x.id == sel.id) : null;
@@ -320,11 +345,12 @@ document.addEventListener('click', e => {
       case 'menu': save(); return showFront('single');
       case 'endturn': return endTurn();
       case 'fight': return startBattle();
+      case 'allhere': { const sf = fleet(C.selF); C.group = C.fleets.filter(f => f.at === sf.at).map(f => f.id); save(); return showGalaxy(); }
       case 'manage': banner = ''; sel = null; return showShip();
       case 'galaxy': banner = ''; return showGalaxy();
       case 'commission': {
         const name = CP.shipNames[C.nameI++ % CP.shipNames.length];
-        C.supply -= CP.shipCost; const nf = { id: C.fseq++, name, at: 0, moves: 0 }; C.fleets.push(nf); C.selF = nf.id;
+        C.supply -= CP.shipCost; const nf = { id: C.fseq++, name, at: 0, moves: 0 }; C.fleets.push(nf); C.selF = nf.id; C.group = [nf.id];
         flash(`${esc(name)} commissioned at your Home World. It can move next turn. Recruit units onto it from Manage forces.`); save(); return showGalaxy();
       }
       case 'recruit': { const t = T[sel.id]; C.supply -= price(t); C.units.push({ id: C.seq++, type: t.id, hp: 1, kills: 0, ship: f.id }); banner = `${esc(t.name)} recruited aboard ${esc(f.name)}.`; break; }
