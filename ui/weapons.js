@@ -160,6 +160,8 @@ window.WEAPON_DATA = {
       { id: 'plasma_scourge', unlocks: 'plasma_scourge', cost: 4, req: ['heavy_arc_lance'], col: 4, row: 0 },
       { id: 'fusion_cannon', unlocks: 'fusion_cannon', cost: 5, req: ['plasma_scourge'], col: 5, row: 0 },
       { id: 'quake_mortar', unlocks: 'quake_mortar', cost: 4, req: ['inferno_gun'], col: 4, row: 1 },
+      { id: 'arc_lance', unlocks: 'arc_lance', cost: 2, req: ['thermal_lance'], col: 2, row: 1 },
+      { id: 'crusher_claw', unlocks: 'crusher_claw', cost: 3, req: ['chain_cleaver'], col: 1, row: 3 },
       { id: 'breach_fist', unlocks: 'breach_fist', cost: 4, req: ['quake_mortar'], col: 5, row: 1 },
       { id: 'twin_heavy_rotary', unlocks: 'twin_heavy_rotary', cost: 3, req: ['quake_mortar'], col: 5, row: 2 },
       { id: 'matched_pair', doctrine: 'Matched pair', desc: 'Allows the same weapon on both arms.', cost: 3, req: ['arm_swap'], col: 3, row: 3 },

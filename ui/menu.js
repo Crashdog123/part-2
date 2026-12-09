@@ -164,7 +164,7 @@ function upBtn(f, locked) {
 // ---------- campaign helpers ----------
 const nbrs = id => C.links.filter(l => l.includes(id)).map(l => l[0] === id ? l[1] : l[0]);
 const cmdOf = list => list.reduce((a, r) => a + T[r.type].cmd, 0);
-const unlocked = () => Math.min(2, Math.floor(C.won / 2));
+const unlocked = () => 2; // every unit can be recruited from turn one; walkers start with their standard weapons and research opens the rest
 const COLS = () => ({ p: FAC[C.fac].color, e: FAC[C.foe].color });
 const fleet = id => C.fleets.find(f => f.id == id);
 
