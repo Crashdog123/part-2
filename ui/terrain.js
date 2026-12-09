@@ -364,5 +364,10 @@ function kill(M, o, quiet) {
 // pre-destroy objects that were wrecked in an earlier battle on this map
 function ruin(M, ids) { const set = new Set(ids || []); for (const o of M.objs) if (set.has(o.id) && !o.dead) kill(M, o, true); }
 
-return { BIOMES, WEATHER, KIND, gen, rollWeather, drawObjs, near, inside, edge, path, walkable, blocked, lineBlock, coverFor, hasCover, coverSpot, damage, kill, ruin, crater, stage };
+// the hulk of a vehicle or walker destroyed in battle: cover, not a wall, and kept by the planet
+function addWreck(M, p) {
+  const ob = { id: M.nid++, k: 'wreck', bw: 1, x: p.x, y: p.y, w: p.w, h: p.h, shade: p.shade || .5, hp: Math.round(150 + p.w * p.h), max: Math.round(150 + p.w * p.h), arm: KIND.wreck.arm, cover: KIND.wreck.cover, solid: false, tall: false };
+  M.objs.push(ob); indexObj(M, ob); M.dirty = true; return ob;
+}
+return { addWreck, BIOMES, WEATHER, KIND, gen, rollWeather, drawObjs, near, inside, edge, path, walkable, blocked, lineBlock, coverFor, hasCover, coverSpot, damage, kill, ruin, crater, stage };
 })();

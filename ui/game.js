@@ -132,6 +132,7 @@ const aliveN = u => u.t.stats.men ? Math.max(1, Math.ceil(u.hp / u.t.stats.hp * 
 
 function shapeSVG(t, team, rot, paint) {
   if (window.Sprites && Sprites.has(t.cls)) return `<g transform="rotate(${rot})"><image href="${Sprites.url(t.cls, COL[team], paint)}" x="-17" y="-17" width="34" height="34"/></g>`;
+  if (window.Sprites && Sprites.light && /^(vehicle|artillery|infantry)$/.test(t.cls)) return `<g transform="rotate(${rot})"><image href="${Sprites.url('light:' + ({ vehicle: 'buggy', artillery: 'arty', infantry: 'inf' })[t.cls], COL[team], paint)}" x="-18" y="-18" width="36" height="36"/></g>`;
   if (window.Sprites && Sprites.tank && t.cls === 'tank') return `<g transform="rotate(${rot})"><image href="${Sprites.url('tank:' + (t.look || 'std') + ':full', COL[team], paint)}" x="-19" y="-19" width="38" height="38"/></g>`;
   const k = /strider|warframe/.test(t.cls) ? (t.cls === 'warframe' ? .72 : .8) : 1;
   return `<g transform="rotate(${rot}) scale(${k})">` + parts(pcls(t), fullN(t)).map(([d, r]) => `<path d="${d}" fill="${r === 't' ? (isWalker(t.cls) ? paint(COL[team]) : COL[team]) : COL[r]}"/>`).join('') + '</g>';
@@ -209,7 +210,7 @@ function baseWeapon(t) { // placeholders: one weapon built from their plain stat
   const s = t.stats;
   return { name: t.weapons[0] || 'Main weapon', range: [s.range * .5, s.range], acc: [.1, -.05], shots: 1, dmg: s.damage, pen: s.pen, reload: s.reload, heat: 0, traits: t.cls === 'artillery' ? { blast: 40 } : {}, fx: s.damage >= 50 ? 'shell' : 'bullet' };
 }
-const fitOf = (t, fit) => t.def ? t.def.slots.map(sl => ({ slot: sl, w: WD.WEAPONS[(fit && fit[sl.id] && (sl.options || []).includes(fit[sl.id])) ? fit[sl.id] : sl.fit] })).filter(m => m.w)
+const fitOf = (t, fit) => t.def ? t.def.slots.map(sl => ({ slot: sl, w: WD.WEAPONS[(fit && fit[sl.id] && ((sl.options || []).includes(fit[sl.id]) || (WD.WEAPONS[fit[sl.id]] || {}).relic)) ? fit[sl.id] : sl.fit] })).filter(m => m.w)
   : t.guns ? t.guns.map((id, i) => ({ slot: { id: i ? 'coax' : 'main', name: i ? 'Coaxial' : 'Main gun' }, w: WD.WEAPONS[id] })).filter(m => m.w) : [{ slot: null, w: baseWeapon(t) }];
 function arm(u, fit) {
   u.fit = fit || null;
@@ -256,7 +257,7 @@ function start(th, o = {}) {
     const mo = o.map || { seed: 1 + Math.floor(Math.random() * 1e9), biome: BIOME_IDS[Math.floor(Math.random() * 3)] }, pt = S.points, xy = p => [p.x, p.y];
     const keep = [...pt.map(p => ({ x: p.x, y: p.y, r: p.r + 40 })), { x: S.hq.x, y: S.hq.y, r: 170 }, { x: S.ehq.x, y: S.ehq.y, r: 170 }, { x: S.hq.x + 190, y: S.hq.y - 190, r: 170 }, { x: S.ehq.x - 120, y: S.ehq.y + 120, r: 130 }];
     const links = [[xy(S.hq), xy(pt[0])], [xy(pt[0]), xy(pt[1])], [xy(pt[1]), xy(pt[2])], [xy(pt[2]), xy(S.ehq)], [xy(pt[3]), xy(pt[1])], [xy(pt[1]), xy(pt[4])]];
-    S.map = TM.gen({ seed: mo.seed, biome: mo.biome, W, H, keep, links }); S.map.baseN = S.map.nid - 1; TM.ruin(S.map, mo.ruins);
+    S.map = TM.gen({ seed: mo.seed, biome: mo.biome, W, H, keep, links }); S.map.baseN = S.map.nid - 1; TM.ruin(S.map, mo.ruins); (mo.wrecks || []).forEach(w => TM.addWreck(S.map, w));
     S.ter = S.map.ground; S.wx = o.weather || TM.rollWeather(mo.biome); S.wxNext = 200 + Math.random() * 260;
   } else S.ter = th === 'ground' ? genGround(r) : genSpace(r);
   S.ai = { enemy: aiState('enemy', o.aiMult || .85), player: aiState('player', 1) };
@@ -435,7 +436,7 @@ function hitUnit(e, w, dmg, src, d) {
   const pen = w.pen * (w.traits.sear && d <= w.range[0] ? 2 : 1), mult = armr ? clamp(pen / armr, .15, 1) : 1;
   const dealt = dmg * mult * (buff(e, 'shield') ? .5 : 1) * (1 + .1 * vet(src)) * (coB(e, 'bastion') && e.tx == null && !e.tgo && e !== S.dc ? .8 : 1) * (S.o.fort === e.team ? .8 : 1) * PACE.dmg * rearHit(e, src);
   e.hp -= dealt;
-  if ((def || e.t.cls === 'tank') && e.hp > 0) { e.zd[z] += dealt; if (e.zd[z] > e.t.stats.hp * WR.zoneShare[z] * .5 || (w.traits.shred && mult > .5 && Math.random() < .25)) critical(e, z); }
+  if ((def || e.t.cls === 'tank') && e.hp > 0) { e.zd[z] += dealt; if (e.zd[z] > e.t.stats.hp * WR.zoneShare[z] * .5 || (w.traits.shred && mult > .5 && Math.random() < .25) || (src && src.dug && mult > .5 && Math.random() < HOLD.crit)) critical(e, z); }
 }
 // shots into the back of a walker or tank find thinner armour
 function rearHit(e, src) {
@@ -475,8 +476,11 @@ function blockOf(u, e) {
   const b = TM.lineBlock(S.map, u.x, u.y, e.x, e.y, e.t.stats.size + 4);
   return b && TM.edge(b.o, u.x, u.y).d > u.t.stats.size + 4 ? b : null; // a building right next to the shooter does not block
 }
+// holding ground (see stepUnit): how much a dug-in unit gains
+const HOLD = { after: 10, sight: .6, reveal: 3, ambushAcc: .25, ambushDmg: 1.5, crit: .15 };
 function fireWeapon(u, m, e, bonus = 0) {
   const w = m.w, d = dist(u, e) - e.t.stats.size, M = S.map;
+  u.firedT = S.time; if (u.ambush && u.ambEnd == null) u.ambEnd = S.time + .25; const amb = u.ambush && S.time <= u.ambEnd; if (u.ambush && !amb) u.ambush = false; if (amb) bonus += HOLD.ambushAcc;
   const coT = u.co && u.co.tgt === e;
   let acc = WR.baseHit + (d <= w.range[0] ? w.acc[0] : w.acc[1]) + e.t.stats.size * WR.sizeBonus - (u.crit.head ? .2 : 0) + bonus + (coT && coB(u, 'wall') ? .1 : 0) + (coB(u, 'pack') && d > w.range[0] ? .15 : 0);
   acc = clamp(acc * (inSmoke(e) ? .55 : 1) * (inSmoke(u) ? .75 : 1) * wxv().acc, .05, .97);
@@ -497,7 +501,7 @@ function fireWeapon(u, m, e, bonus = 0) {
       if (cv && Math.random() < Math.min(.85, cv.cover * PACE.cover) * (e.t.stats.size > 10 ? .5 : 1) * (w.traits.blast ? .5 : 1)) { hits = 0; tx = cv.r ? cv.x : clamp(e.x, cv.x - cv.w / 2, cv.x + cv.w / 2); ty = cv.r ? cv.y : clamp(e.y, cv.y - cv.h / 2, cv.y + cv.h / 2); hitObj(cv, w, u); S.fx.push({ k: 'puff', x: tx, y: ty, r: 4, t: .5, m: .5, c: '#b9b2a4' }); }
     }
     if (i < 4) S.fx.push({ k: 'tr', x1: u.x, y1: u.y, x2: tx, y2: ty, c: col, t: heavy ? .25 : .1, m: heavy ? .25 : .1, w: w.fx === 'beam' ? 1.5 + w.dmg / 90 : heavy ? 2.5 : 1.1 });
-    for (let h = 0; h < hits; h++) hitUnit(e, w, w.dmg * (coT && coB(u, 'lance') ? 1.15 : 1), u, d);
+    for (let h = 0; h < hits; h++) hitUnit(e, w, w.dmg * (coT && coB(u, 'lance') ? 1.15 : 1) * (amb ? HOLD.ambushDmg : 1), u, d);
     if (w.traits.blast) splash(u, w, tx, ty, e);
     else if (heavy) S.fx.push({ k: 'boom', x: tx, y: ty, r: 10, t: .3, m: .3 });
   }
@@ -624,6 +628,9 @@ function stepUnit(u, dt) {
   const strain = (u.t.def && u.heat > u.t.def.reactor.max * WR.strain ? .65 : 1) * (coB(u, 'lance') ? 1.1 : 1);
   for (const m of u.wp) m.rl -= dt * strain;
   systems(u, dt); u.wade = Math.max(0, (u.wade || 0) - dt);
+  // holding ground: a unit that has not moved for 10 s is dug in (harder to spot, first volley and crits hit harder)
+  if (u.lx == null || Math.hypot(u.x - u.lx, u.y - u.ly) > 1.5 * dt * 20) { u.lx = u.x; u.ly = u.y; u.still = 0; u.dug = false; u.ambush = false; u.ambEnd = null; }
+  else if ((u.still += dt) >= HOLD.after && !u.dug) { u.dug = true; u.ambush = true; if (u.team === 'player' && S.sel.includes(u) && S.sel.length === 1) log(`${u.t.name} is dug in.`); }
   if (u === S.dc) return dcStep(u, dt);
   if (u.pend) { const p = u.pend, ab = AB[p.ab]; if (Math.hypot(u.x - p.x, u.y - p.y) <= ab.range) { exec(u, p.ab, p.x, p.y); u.pend = null; u.tx = null; } else { u.tx = p.x; u.ty = p.y; } }
   if (u.tgt && (u.tgt.hp <= 0 || (u.team === 'player' && !u.tgt.vis))) u.tgt = null;
@@ -879,8 +886,9 @@ function update(dt) {
   if (S.map && S.time > S.wxNext) { S.wxNext = S.time + 240 + Math.random() * 240; const n = TM.rollWeather(S.map.biome); if (n !== S.wx) { S.wx = n; log(`The weather turns: ${TM.WEATHER[n].name}.`); $('thName').textContent = (S.o.title || D.scenarios[S.th].name) + ` · ${S.map.name} · ${TM.WEATHER[n].name}`; } }
   // who can see whom (weather shortens sight)
   const P = S.units.filter(u => u.team === 'player'), E = S.units.filter(u => u.team === 'enemy');
-  for (const e of E) e.vis = !S.fog || P.some(p => dist(p, e) <= sightOf(p)) || S.points.some(p => p.own === 'player' && dist(p, e) < 220);
-  for (const p of P) p.seen = !S.fog || E.some(e => dist(p, e) <= sightOf(e)) || S.points.some(q => q.own === 'enemy' && dist(q, p) < 220) || dist(p, S.ehq) < 400;
+  const hid = u => u.dug && S.time - (u.firedT || -9) > HOLD.reveal ? HOLD.sight : 1;
+  for (const e of E) e.vis = !S.fog || P.some(p => dist(p, e) <= sightOf(p) * hid(e)) || S.points.some(p => p.own === 'player' && dist(p, e) < 220);
+  for (const p of P) p.seen = !S.fog || E.some(e => dist(p, e) <= sightOf(e) * hid(p)) || S.points.some(q => q.own === 'enemy' && dist(q, p) < 220) || dist(p, S.ehq) < 400;
   for (const u of S.units) u.cap = S.points.some(p => p.own !== u.team && dist(u, p) < p.r);
   S.focus = new Map(); for (const u of S.units) { const t = u.tgt || u.scanT; if (t) S.focus.set(t, (S.focus.get(t) || 0) + 1); }
   for (const co of S.cohorts.slice()) cohortTick(co);
@@ -897,7 +905,7 @@ function update(dt) {
   const dead = S.units.filter(u => u.hp <= 0);
   for (const u of dead) {
     S.fx.push({ k: 'boom', x: u.x, y: u.y, r: u.t.stats.size * 2.2, t: .9, m: .9 });
-    if (S.map && u.t.cls !== 'infantry') { TM.crater(S.map.ground.getContext('2d'), u.x, u.y, u.t.stats.size * .8); }
+    if (S.map && u.t.cls !== 'infantry') { TM.crater(S.map.ground.getContext('2d'), u.x, u.y, u.t.stats.size * .8); const hz = Math.abs(Math.cos(u.a)) > .7, L = u.t.stats.size * 2, B = u.t.stats.size * 1.2; TM.addWreck(S.map, { x: u.x, y: u.y, w: hz ? L : B, h: hz ? B : L, shade: Math.random() }); }
     if (u.last && u.last.hp > 0) u.last.kills++;
     if (u.team === 'player') { S.lost.push(u.t.name); log(`${u.t.name} lost.`, 'bad'); } else S.killed++;
     S.mor[u.team] = Math.max(0, S.mor[u.team] - u.t.cmd * PACE.loss);
@@ -947,7 +955,7 @@ function endBattle(kind) {
   const fromRR = rr => ({ ref: rr.id || null, type: rr.type, hp: rr.hp ?? 1, kills: rr.kills || 0, paint: rr.paint, coh: rr.coh || null });
   S.queue.forEach(q => surv.push(q.rr ? fromRR(q.rr) : { ref: null, type: q.id, hp: 1, kills: 0 }));
   S.orbit.forEach(b => b.us.forEach(rr => surv.push(fromRR(rr))));
-  S.result = { kind, th: S.th, time: S.time, surv, map: S.map ? { seed: S.map.seed, biome: S.map.biome, ruins: S.map.objs.filter(o => o.dead && o.id <= S.map.baseN).map(o => o.id) } : null, esurv: S.units.filter(u => u.team === 'enemy').map(u => u.t.id).concat(S.eorbit), lost: S.lost.slice(), killed: S.killed };
+  S.result = { kind, th: S.th, time: S.time, surv, map: S.map ? { seed: S.map.seed, biome: S.map.biome, ruins: S.map.objs.filter(o => o.dead && o.id <= S.map.baseN).map(o => o.id), wrecks: S.map.objs.filter(o => o.bw && !o.dead).slice(-60).map(o => ({ x: Math.round(o.x), y: Math.round(o.y), w: Math.round(o.w), h: Math.round(o.h), shade: +o.shade.toFixed(2) })) } : null, esurv: S.units.filter(u => u.team === 'enemy').map(u => u.t.id).concat(S.eorbit), lost: S.lost.slice(), killed: S.killed };
   const head = { win: 'Victory', loss: 'Defeat', retreat: 'Withdrawn' }[kind];
   $('resultOv').innerHTML = `<div class="panel menu"><h2 class="${kind === 'win' ? 'good' : 'bad'}">${head}</h2>
   <dl><dt>Duration</dt><dd>${fmtT(S.time)}</dd><dt>Hostiles destroyed</dt><dd>${S.killed}</dd><dt>Morale</dt><dd>${Math.ceil(S.mor.player)} vs ${Math.ceil(S.mor.enemy)}</dd><dt>Units lost</dt><dd>${S.lost.length ? esc(S.lost.join(', ')) : 'None'}</dd><dt>Survivors</dt><dd>${surv.length}</dd></dl>
@@ -969,13 +977,18 @@ function drawUnit(u, sel) {
     const sp = Sprites.get(u.t.cls, COL[u.team], s.size > 40 ? 512 : 256, u.paint), h = SPR / 2;
     g.save(); g.translate(1.4, 2); g.globalAlpha = .4; g.drawImage(sp.shadow, -h, -h, SPR, SPR); g.restore();
     g.drawImage(sp.img, -h, -h, SPR, SPR);
+  } else if (window.Sprites && Sprites.light && (u.t.cls === 'vehicle' || u.t.cls === 'artillery')) {
+    const sp = Sprites.light(u.t.cls === 'vehicle' ? 'buggy' : 'arty', COL[u.team], 192, u.paint), F = u.t.cls === 'vehicle' ? 30 : 34, h = F / 2;
+    g.save(); g.translate(1.2, 1.6); g.globalAlpha = .4; g.drawImage(sp.shadow, -h, -h, F, F); g.restore();
+    g.drawImage(sp.img, -h, -h, F, F);
   } else if (u.t.cls === 'infantry') {
     // soldiers are drawn at true scale (about 0.8 m, 2.6 px across); only the spacing scales with size
     g.scale(1 / k, 1 / k);
     g.fillStyle = COL[u.team] + '22'; g.beginPath(); g.arc(0, 0, s.size, 0, 7); g.fill();
     const men = FORM.slice(0, aliveN(u)).map(([x, y]) => [x * k * 1.1, y * k * 1.1]);
     for (const [x, y] of men) { g.fillStyle = '#0006'; g.beginPath(); g.arc(x + .5, y + .7, 1.3, 0, 7); g.fill(); }
-    for (const [x, y] of men) { g.fillStyle = COL.k; g.fillRect(x, y - .3, 2.4, .6); g.fillStyle = COL[u.team]; g.beginPath(); g.arc(x, y, 1.3, 0, 7); g.fill(); }
+    if (window.Sprites && Sprites.soldier) { const im = Sprites.soldier(COL[u.team], u.paint).img; for (const [x, y] of men) g.drawImage(im, x - 2.22, y - 2.22, 4.44, 4.44); }
+    else for (const [x, y] of men) { g.fillStyle = COL.k; g.fillRect(x, y - .3, 2.4, .6); g.fillStyle = COL[u.team]; g.beginPath(); g.arc(x, y, 1.3, 0, 7); g.fill(); }
   } else {
     if (S.th === 'ground') { g.save(); g.translate(1.2, 1.6); g.globalAlpha = .35; for (const [p] of paths(pcls(u.t), aliveN(u))) { g.fillStyle = '#000'; g.fill(p); } g.restore(); }
     const tc = isWalker(u.t.cls) ? paint(COL[u.team]) : COL[u.team];
@@ -1220,7 +1233,7 @@ function infoHTML() {
   const t = focus[0].t, team = focus[0].team, s = t.stats, n = focus.length;
   const hp = focus.reduce((a, u) => a + u.hp, 0), max = s.hp * n, top = focus.reduce((b, u) => u.kills > b.kills ? u : b);
   const bf = [];
-  if (focus.some(u => buff(u, 'speed'))) bf.push('Boosted'); if (focus.some(u => buff(u, 'shield'))) bf.push('Shielded'); if (focus.some(u => buff(u, 'slow'))) bf.push('Slowed'); if (focus.some(u => u.hold)) bf.push('Holding');
+  if (focus.some(u => buff(u, 'speed'))) bf.push('Boosted'); if (focus.some(u => buff(u, 'shield'))) bf.push('Shielded'); if (focus.some(u => buff(u, 'slow'))) bf.push('Slowed'); if (focus.some(u => u.hold)) bf.push('Holding'); if (focus.some(u => u.dug)) bf.push(focus.some(u => u.ambush) ? 'Dug in · ambush ready' : 'Dug in');
   if (S.map && focus.some(u => u.t.stats.size < 15 && TM.hasCover(S.map, u.x, u.y, u.t.stats.size))) bf.push('In cover'); if (focus.some(u => u.retreat)) bf.push('Falling back'); if (focus.some(u => u === S.dc)) bf.push('Direct control'); if (focus.some(u => u.tgo)) bf.push('Firing on terrain');
   const fco = focus.find(u => u.co);
   return `<div class="por">${portrait(t, team, focus[0].paint)}<span class="ph">PLACEHOLDER</span></div>

@@ -68,6 +68,11 @@ window.WEAPON_DATA = {
     plasma_scourge:  { name: 'Plasma scourge', range: [140, 360], acc: [.05, -.05], shots: 3, dmg: 120, pen: 110, reload: 3.4, heat: 26, traits: { blast: 18 }, fx: 'beam' },
     inferno_gun:     { name: 'Inferno gun', range: [60, 180], acc: [.3, .1], shots: 4, dmg: 40, pen: 40, reload: 1.6, heat: 6, traits: { blast: 40, storm: 1 }, fx: 'flame' },
     grand_bombard:   { name: 'Grand siege bombard', range: [260, 720], acc: [-.05, -.1], shots: 1, dmg: 520, pen: 170, reload: 7, heat: 28, traits: { blast: 60 }, fx: 'shell' },
+    // ---------- relics: ancient weapons found only on forge worlds (never researched or bought) ----------
+    ember_lance:     { name: 'Ember lance (relic)', relic: 1, look: 'heavy_arc_lance', range: [160, 520], acc: [.15, .05], shots: 1, dmg: 520, pen: 190, reload: 4, heat: 18, traits: { sear: 1, precise: 1 }, fx: 'beam' },
+    halo_projector:  { name: 'Halo arc projector (relic)', relic: 1, look: 'las_turret', range: [100, 380], acc: [.15, .05], shots: 6, dmg: 40, pen: 95, reload: 2, heat: 8, traits: { storm: 1, breaker: 1 }, fx: 'beam' },
+    sunspear:        { name: 'Sunspear (relic)', relic: 1, look: 'thermal_lance', range: [120, 360], acc: [.15, .05], shots: 1, dmg: 160, pen: 130, reload: 2.2, heat: 6, traits: { sear: 1 }, fx: 'beam' },
+    phase_blade:     { name: 'Phase blade (relic)', relic: 1, look: 'shock_blade', range: [0, 38], acc: [.3, .3], shots: 2, dmg: 170, pen: 160, reload: 1.4, heat: 0, traits: { melee: 1, shred: 1 }, fx: 'blade' },
     // ---------- pauldron (shoulder) mounts ----------
     shoulder_missiles:{ name: 'Shoulder missile pod', range: [150, 420], acc: [0, 0], shots: 2, dmg: 50, pen: 55, reload: 3.5, heat: 2, traits: { blast: 20, limited: 8 }, fx: 'missile' },
     shoulder_autocannon:{ name: 'Shoulder autocannon', range: [130, 280], acc: [.1, 0], shots: 3, dmg: 18, pen: 45, reload: 1.2, heat: 1, traits: { storm: 1 }, fx: 'bullet' },

@@ -73,6 +73,10 @@ Weapons and damage rules live in `ui/weapons.js` (original rules, inspired by ta
   - L, Lane relay: every ship gets one extra jump a turn. This works for the enemy too.
   - B, Fortress world: whoever holds it takes 20% less damage in battles there.
   - D, Repair dock: units on ships or in reserve there are fully repaired each turn. If the enemy holds it, their fleets there regroup.
+- **Holding ground.** A unit that hasn't moved for 10 seconds digs in. Enemies spot it at 60% of their normal sight range until it fires, and it stays hidden again 3 seconds after its last shot. Its first volley gets +25% accuracy and +50% damage. Every hit that gets through has an extra 15% chance to cause a critical. The unit panel shows "Dug in".
+- **Lasting wrecks.** A destroyed vehicle, tank or walker leaves a wreck that gives cover. The planet keeps its wrecks, up to 60, for later battles there.
+- **Forge world relics.** The first time you take a forge world, there is a 70% chance its vaults hold something. Of those finds, 35% are an ancient titan (a Colossus or Citadel) and the rest are two knights. They carry relic weapons that can't be researched or bought: the Ember lance, the Halo arc projector, the Sunspear and the Phase blade. The find waits in the reserve at that planet and has a RELIC tag.
+- **Detailed light units.** Rifle squads, recon buggies and field guns are painted sprites too, with a crew, wheels, gun shields and ammunition.
 - **Starting forces.** When you create a conquest, you pick a titan cohort (Hammer, Hunt, Bastion or Lance). It starts aboard your first ship, already bound. The second ship carries rifles, two battle tanks, a tank destroyer and a buggy.
 - **Lighter enemy fleets.** Enemy fleets are bought to a command budget and weighted toward infantry, vehicles and tanks. Each fleet has at most one titan, and new fleets from the capital only bring a titan from turn 6.
 - **Detailed tank models.** All four tanks are painted sprites with tracks, skirts, engine decks, hatches and stowage, and each takes its owner's livery. The turret is drawn separately so it turns on the hull.
