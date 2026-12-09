@@ -61,7 +61,7 @@ window.GAME_DATA = {
     fleetMoves: 3,        // jumps each ship can make per turn before it is exhausted
     shipCapacity: 30,     // command points of units one ship can carry
     shipCost: 900,        // supply to commission a new ship at your HQ
-    maxShips: 6,
+    maxShips: 8,
     startShips: [         // starting ships and the units aboard
       { name: 'Vanguard', units: ['ph_g_rifle', 'ph_g_rifle', 'ph_g_buggy', 'sd_sentry'] },
       { name: 'Bastion',  units: ['ph_g_rifle', 'ph_g_buggy'] }

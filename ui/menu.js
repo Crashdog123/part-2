@@ -153,6 +153,14 @@ const held = (k, side = 'player') => C.nodes.filter(n => n.trait === k && n.own 
 const shipCost = () => held('yard').length ? Math.round(CP.shipCost * .6) : CP.shipCost;
 const shipYards = () => [0, ...held('yard').map(n => n.id)].filter(id => C.nodes[id].own === 'player');
 
+// cargo bays: each refit lets a ship carry more command. Refits happen at your Home World or a shipyard you hold
+const BAYS = [CP.shipCapacity, CP.shipCapacity + 10, CP.shipCapacity + 22, CP.shipCapacity + 36], BAYC = [0, 500, 800, 1200], BAYN = ['Standard bays', 'Cargo bays II', 'Cargo bays III', 'Cargo bays IV'];
+const capOf = f => BAYS[(f && f.bay) || 0];
+function upBtn(f, locked) {
+  const lv = f.bay || 0, nx = lv + 1; if (nx >= BAYS.length) return '<button class="btn" disabled>Bays at maximum</button>';
+  const here = shipYards().includes(f.at), ok = here && !locked && C.supply >= BAYC[nx];
+  return `<button class="btn" data-c="bay" ${ok ? '' : 'disabled'} title="${here ? `Refit to carry ${BAYS[nx]} command` : 'Refits need your Home World or a shipyard you hold'}">Upgrade bays → ${BAYS[nx]} cmd (${BAYC[nx]})</button>`;
+}
 // ---------- campaign helpers ----------
 const nbrs = id => C.links.filter(l => l.includes(id)).map(l => l[0] === id ? l[1] : l[0]);
 const cmdOf = list => list.reduce((a, r) => a + T[r.type].cmd, 0);
@@ -326,7 +334,7 @@ function showGalaxy() {
   <div class="gmain">
     <aside class="panel gside">
       <h3>Ships <span>${C.fleets.length} / ${CP.maxShips}</span></h3>
-      <div class="flist">${C.fleets.map(f => { const u = aboard(f.id); return `<button class="fcard${grp().includes(f) ? ' sel' : ''}" data-fleet="${f.id}" title="Shift-click to add to the group"><b>${esc(f.name)} ${swatch(shipLiv(f))}</b><span>${esc(C.nodes[f.at].name)}</span><span class="pips">${pips(f)}</span><small>${u.length} units · ${cmdOf(u)} / ${CP.shipCapacity} cmd${inCombat(f) ? ' · <span class="bad">in combat</span>' : f.moves ? '' : ' · exhausted'}</small></button>`; }).join('') || '<p class="dim">No ships left.</p>'}</div>
+      <div class="flist">${C.fleets.map(f => { const u = aboard(f.id); return `<button class="fcard${grp().includes(f) ? ' sel' : ''}" data-fleet="${f.id}" title="Shift-click to add to the group"><b>${esc(f.name)} ${swatch(shipLiv(f))}</b><span>${esc(C.nodes[f.at].name)}</span><span class="pips">${pips(f)}</span><small>${u.length} units · ${cmdOf(u)} / ${capOf(f)} cmd${inCombat(f) ? ' · <span class="bad">in combat</span>' : f.moves ? '' : ' · exhausted'}</small></button>`; }).join('') || '<p class="dim">No ships left.</p>'}</div>
       <p class="dim" style="margin:0">${grp().length > 1 ? `${grp().length} ships selected. ${movers().length} can move together from ${esc(C.nodes[sf.at].name)}.` : 'Shift-click ships to move several together.'}</p>
       <div class="acts"><button class="btn" data-c="allhere" ${sf && C.fleets.filter(f => f.at === sf.at).length > 1 ? '' : 'disabled'}>Select all ships here</button><button class="btn" data-c="manage" ${sf ? '' : 'disabled'}>Manage forces</button><button class="btn" data-c="commission" ${C.fleets.length < CP.maxShips && C.supply >= shipCost() && shipYards().length ? '' : 'disabled'} title="New ship at your Home World, or at a shipyard you hold (select the shipyard first)">Commission ship (${shipCost()})</button></div>
       <div class="pinfo">${pn ? `<h3>${esc(pn.name)}</h3><p>${pn.own === 'player' ? 'Held by you' : pn.own === 'enemy' ? '<span class="bad">Enemy held</span>' : 'Unclaimed'} · ${'★'.repeat(pn.stars)}${'☆'.repeat(3 - pn.stars)}${pn.hq ? ' · capital' : ''} · ${{ desert: 'Desert', urban: 'Urban', forest: 'Forest' }[planetMap(pn).biome]} world${(pn.ruins || []).length ? `, ${pn.ruins.length} ruins from earlier fighting` : ''}</p>${pn.trait ? `<p class="trait" style="border-color:${TRAITS[pn.trait].c}"><b style="color:${TRAITS[pn.trait].c}">${TRAITS[pn.trait].name}</b><br>Held by you: ${TRAITS[pn.trait].you}<br><span class="dim">Held by the enemy: ${TRAITS[pn.trait].foe}</span>${pn.own !== 'neutral' ? `<br>${pn.own === 'player' ? '<span class="good">Active for you.</span>' : '<span class="bad">Active for the enemy.</span>'}` : ''}</p>` : ''}<p>${pf.length ? 'Your ships: ' + pf.map(f => esc(f.name)).join(', ') : 'No ships of yours here.'}</p><p>${reserveAt(pn.id).length ? `Reserve here: ${reserveAt(pn.id).length} units` : 'No reserve here.'}</p><p>${pe ? `<span class="bad">Enemy fleet: ${pe.units.length} units</span>` : 'No enemy fleet.'}</p>` : `<p class="dim">Select a ship, then click a planet with a gold ring to move it. Each ship has ${CP.fleetMoves} jumps a turn. Moving onto a planet with an enemy fleet forces a battle.</p>`}</div>
@@ -426,7 +434,7 @@ function showShip() {
   const res = D.units.filter(t => t.theater === 'ground'), mine = aboard(f.id), resv = reserveAt(f.at);
   let s = null, r = null;
   if (sel) { if (sel.kind === 'res') s = T[sel.id]; else { r = C.units.find(x => x.id == sel.id); s = r && T[r.type]; } if (!s) sel = null; }
-  const fits = t => cmdOf(mine) + t.cmd <= CP.shipCapacity;
+  const fits = t => cmdOf(mine) + t.cmd <= capOf(f);
   const allRes = mine.concat(resv).reduce((a, u) => a + resup(u), 0), rc = r ? resup(r) : 0;
   const canBuy = sel && sel.kind === 'res' && tier(s) <= unlocked() && C.supply >= price(s) && !locked;
   const others = C.fleets.filter(o => o.id !== f.id && o.at === f.at);
@@ -440,8 +448,8 @@ function showShip() {
       <div class="acts"><button class="btn" data-c="recruit" ${canBuy ? '' : 'disabled'}>Recruit to reserve${sel && sel.kind === 'res' ? ' (' + price(s) + ')' : ''}</button><button class="btn" data-c="recruitship" ${canBuy && fits(s) ? '' : 'disabled'}>Recruit to ship</button></div></section>
     <section class="panel ccol" data-drop="resv"><h3>Reserve <span>at ${esc(pl.name)} · ${resv.length} units</span></h3><div class="ucards">${resv.map(x => card('resv', x.id, T[x.type], x)).join('') || '<span class="dim">No units in reserve here. Recruit units, or unload them from a ship. Ships at this planet share this reserve, so it is how units move between ships.</span>'}</div>
       <div class="acts">${locked ? '<span class="bad" style="font-size:13px;margin-right:auto">No transfers during combat.</span>' : ''}<button class="btn" data-c="dismiss" ${r ? '' : 'disabled'}>Dismiss</button><button class="btn" data-c="board" ${r && r.ship == null && !locked && fits(T[r.type]) ? '' : 'disabled'}>Load onto ship →</button></div></section>
-    <section class="panel ccol" data-drop="ship"><h3>${esc(f.name)}<span>${swatch(shipLiv(f))} ${cmdOf(mine)} / ${CP.shipCapacity} command</span></h3><div class="ucards">${mine.map(x => card('mine', x.id, T[x.type], x)).join('') || '<span class="dim">This ship is empty.</span>'}</div>
-      <div class="acts"><button class="btn" data-c="unload" ${r && r.ship == f.id && !locked ? '' : 'disabled'}>← Unload to reserve</button><button class="btn" data-c="resup" ${r && rc && C.supply >= rc ? '' : 'disabled'}>Resupply${r ? ` (${rc})` : ''}</button><button class="btn" data-c="resupall" ${allRes && C.supply >= allRes ? '' : 'disabled'}>Resupply all (${allRes})</button><button class="btn" data-c="cohorts" ${locked ? 'disabled' : ''} title="Bind the walkers aboard into cohorts: they deploy together and fight with a shared bonus">${mine.some(x => x.coh) ? 'Re-form cohorts' : 'Form cohorts'}</button>${mine.some(x => x.coh) ? `<button class="btn" data-c="nocohorts" ${locked ? 'disabled' : ''}>Stand down</button>` : ''}</div>
+    <section class="panel ccol" data-drop="ship"><h3>${esc(f.name)}<span>${swatch(shipLiv(f))} ${cmdOf(mine)} / ${capOf(f)} command · ${BAYN[f.bay || 0]}</span></h3><div class="ucards">${mine.map(x => card('mine', x.id, T[x.type], x)).join('') || '<span class="dim">This ship is empty.</span>'}</div>
+      <div class="acts"><button class="btn" data-c="unload" ${r && r.ship == f.id && !locked ? '' : 'disabled'}>← Unload to reserve</button><button class="btn" data-c="resup" ${r && rc && C.supply >= rc ? '' : 'disabled'}>Resupply${r ? ` (${rc})` : ''}</button><button class="btn" data-c="resupall" ${allRes && C.supply >= allRes ? '' : 'disabled'}>Resupply all (${allRes})</button>${upBtn(f, locked)}<button class="btn" data-c="cohorts" ${locked ? 'disabled' : ''} title="Bind the walkers aboard into cohorts: they deploy together and fight with a shared bonus">${mine.some(x => x.coh) ? 'Re-form cohorts' : 'Form cohorts'}</button>${mine.some(x => x.coh) ? `<button class="btn" data-c="nocohorts" ${locked ? 'disabled' : ''}>Stand down</button>` : ''}</div>
       ${cohortList(mine)}
       ${others.length ? `<p class="dim" style="margin:6px 0 0">Also at ${esc(pl.name)}: ${others.map(o => `<a href="#" data-tab="${o.id}">${esc(o.name)}</a>`).join(', ')}. Unload here, then load from the other ship's tab.</p>` : ''}</section>
   </div>
@@ -539,6 +547,7 @@ function doAction(c) {
       case 'menu': save(); return showFront('single');
       case 'endturn': return endTurn();
       case 'cohorts': banner = formShipCohorts(f); break;
+      case 'bay': { const lv = f.bay || 0, c = BAYC[lv + 1]; if (!c || C.supply < c || !shipYards().includes(f.at) || inCombat(f)) return; C.supply -= c; f.bay = lv + 1; banner = `${esc(f.name)} refitted with ${BAYN[f.bay]}: it now carries ${capOf(f)} command.`; break; }
       case 'nocohorts': aboard(f.id).forEach(u => delete u.coh); banner = 'Cohorts stood down.'; break;
       case 'refit': { const t = T[r.type]; return openLoadout(t, { fit: r.fit, title: 'Refit ' + t.name, okLabel: 'Apply refit', onOk: fit => { r.fit = fit; banner = `${esc(t.name)} refitted.`; save(); showShip(); } }); }
       case 'research': banner = ''; rsel = new Set(); return showResearch();
@@ -578,7 +587,7 @@ document.addEventListener('dragleave', e => { const z = e.target.closest && e.ta
 document.addEventListener('drop', e => {
   const z = e.target.closest && e.target.closest('[data-drop]'); if (!z || !dragCard) return; e.preventDefault();
   const act = dropAction(dragCard.kind, z.dataset.drop); if (!act) return;
-  const f = fleet(C.selF), locked = inCombat(f), fits = t => cmdOf(aboard(f.id)) + t.cmd <= CP.shipCapacity;
+  const f = fleet(C.selF), locked = inCombat(f), fits = t => cmdOf(aboard(f.id)) + t.cmd <= capOf(f);
   sel = { kind: dragCard.kind, id: dragCard.id };
   const t = dragCard.kind === 'res' ? T[dragCard.id] : T[(C.units.find(x => x.id == dragCard.id) || {}).type];
   let why = '';
