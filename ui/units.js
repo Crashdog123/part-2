@@ -1,0 +1,124 @@
+// =====================================================================
+//  GAME DATA  (edit this file to add your own units)
+//  ---------------------------------------------------------------------
+//  Every unit below is a PLACEHOLDER. Replace or add entries in `units`
+//  and the UI picks them up automatically: requisition list, unit panel,
+//  portraits, stats and ability grid.
+//
+//  Unit fields
+//    id        unique key, no spaces
+//    name      display name
+//    theater   'ground' or 'space'
+//    cls       silhouette used on the map and portrait:
+//              ground: infantry | vehicle | walker | artillery
+//              space:  fighter  | corvette | frigate | cruiser | carrier
+//    role      short role line shown in the unit panel
+//    cost      { credits, alloys, fuel }   (any can be 0)
+//    cmd       command points the unit uses (unit cap)
+//    build     seconds to arrive after you deploy it
+//    stats     hp, armor, pen (armor piercing), damage, reload (s),
+//              range (px), sight (px), speed (px/s), size (map radius),
+//              men (infantry / fighter wings only: models in the group)
+//    weapons   display text only
+//    abilities ids from `abilities` below (max 8 per unit)
+//
+//  Ability effects: speed | shield | heal | smoke | area | spawn
+// =====================================================================
+window.GAME_DATA = {
+  factions: {
+    player: { name: 'Placeholder Faction A', color: '#4fb8ff' },
+    enemy:  { name: 'Placeholder Faction B', color: '#ff5a4e' }
+  },
+
+  resources: [
+    { id: 'credits', name: 'Credits', start: 1500, base: 6, perPoint: 4, color: '#f0c75e' },
+    { id: 'alloys',  name: 'Alloys',  start: 400,  base: 2, perPoint: 2, color: '#a8c3d6' },
+    { id: 'fuel',    name: 'Fuel',    start: 300,  base: 1, perPoint: 2, color: '#7ed6a5' }
+  ],
+  commandCap: 40,
+
+  abilities: {
+    // Fixed orders (always in the top row of the grid)
+    move:   { name: 'Move',          icon: 'move',   order: true, target: 'point', desc: 'Move to a location. Right-click the map does the same.' },
+    attack: { name: 'Attack move',   icon: 'attack', order: true, target: 'point', desc: 'Move, engaging any enemy met on the way.' },
+    stop:   { name: 'Stop',          icon: 'stop',   order: true, desc: 'Cancel current orders.' },
+    hold:   { name: 'Hold position', icon: 'hold',   order: true, toggle: true, desc: 'Do not chase targets. Fire only at what is in range.' },
+
+    // Ground abilities (placeholders)
+    sprint:   { name: 'Sprint',          icon: 'speed',  effect: 'speed',  mult: 1.8, dur: 6,  cd: 25, desc: 'Move 80% faster for 6 s.' },
+    smoke:    { name: 'Smoke screen',    icon: 'smoke',  effect: 'smoke',  target: 'point', range: 320, radius: 90, dur: 15, cd: 40, desc: 'Smoke cloud that halves enemy accuracy inside it.' },
+    grenade:  { name: 'Grenade volley',  icon: 'area',   effect: 'area',   target: 'point', range: 180, radius: 55, dmg: 70, delay: 0.8, cd: 20, desc: 'Short-range area damage.' },
+    repair:   { name: 'Field repair',    icon: 'heal',   effect: 'heal',   amount: 0.35, cd: 45, desc: 'Restore 35% health.' },
+    hunker:   { name: 'Hunker down',     icon: 'shield', effect: 'shield', dur: 8, cd: 35, desc: 'Take half damage for 8 s.' },
+    barrage:  { name: 'Barrage',         icon: 'area',   effect: 'area',   target: 'point', range: 950, radius: 120, dmg: 110, delay: 2.5, cd: 50, desc: 'Long-range artillery strike after a 2.5 s delay.' },
+    overdrive:{ name: 'Overdrive',       icon: 'speed',  effect: 'speed',  mult: 1.5, dur: 5,  cd: 30, desc: 'Engine boost for 5 s.' },
+
+    // Space abilities (placeholders)
+    afterburner: { name: 'Afterburner',   icon: 'speed',  effect: 'speed',  mult: 2.2, dur: 4, cd: 20, desc: 'Burst of speed for 4 s.' },
+    deflector:   { name: 'Deflector',     icon: 'shield', effect: 'shield', dur: 10, cd: 40, desc: 'Take half damage for 10 s.' },
+    torpedo:     { name: 'Torpedo salvo', icon: 'area',   effect: 'area',   target: 'point', range: 520, radius: 70, dmg: 140, delay: 1.5, cd: 30, desc: 'Heavy area damage after 1.5 s.' },
+    emp:         { name: 'Ion pulse',     icon: 'emp',    effect: 'area',   target: 'point', range: 420, radius: 110, dmg: 25, slow: 0.4, delay: 0.5, cd: 45, desc: 'Light damage and slows enemies for 6 s.' },
+    damagectl:   { name: 'Damage control',icon: 'heal',   effect: 'heal',   amount: 0.3, cd: 50, desc: 'Restore 30% hull.' },
+    scramble:    { name: 'Launch wing',   icon: 'spawn',  effect: 'spawn',  spawn: 'ph_s_fighter', cd: 60, desc: 'Launch a free interceptor wing.' }
+  },
+
+  units: [
+    // ---------------- GROUND (placeholders) ----------------
+    { id: 'ph_g_rifle', name: 'PH Rifle Squad', theater: 'ground', cls: 'infantry', role: 'Line infantry',
+      cost: { credits: 120, alloys: 0, fuel: 0 }, cmd: 2, build: 4,
+      stats: { hp: 200, armor: 0, pen: 5, damage: 14, reload: 1.1, range: 170, sight: 260, speed: 38, size: 12, men: 6 },
+      weapons: ['Placeholder rifle ×6', 'Placeholder grenades'], abilities: ['sprint', 'grenade', 'smoke'] },
+    { id: 'ph_g_buggy', name: 'PH Recon Buggy', theater: 'ground', cls: 'vehicle', role: 'Fast scout',
+      cost: { credits: 160, alloys: 20, fuel: 30 }, cmd: 2, build: 5,
+      stats: { hp: 180, armor: 6, pen: 10, damage: 12, reload: 0.5, range: 190, sight: 380, speed: 95, size: 11 },
+      weapons: ['Placeholder light gun'], abilities: ['overdrive', 'smoke'] },
+    { id: 'ph_g_tank', name: 'PH Battle Tank', theater: 'ground', cls: 'vehicle', role: 'Main battle tank',
+      cost: { credits: 420, alloys: 120, fuel: 60 }, cmd: 6, build: 9,
+      stats: { hp: 650, armor: 40, pen: 55, damage: 80, reload: 3.2, range: 280, sight: 300, speed: 46, size: 17 },
+      weapons: ['Placeholder main cannon', 'Placeholder coax gun'], abilities: ['overdrive', 'smoke', 'repair'] },
+    { id: 'ph_g_walker', name: 'PH Assault Walker', theater: 'ground', cls: 'walker', role: 'Heavy assault',
+      cost: { credits: 380, alloys: 160, fuel: 40 }, cmd: 6, build: 10,
+      stats: { hp: 820, armor: 30, pen: 35, damage: 40, reload: 1.4, range: 230, sight: 280, speed: 32, size: 18 },
+      weapons: ['Placeholder twin autocannon'], abilities: ['hunker', 'grenade', 'repair'] },
+    { id: 'ph_g_arty', name: 'PH Field Artillery', theater: 'ground', cls: 'artillery', role: 'Indirect fire',
+      cost: { credits: 300, alloys: 80, fuel: 40 }, cmd: 4, build: 8,
+      stats: { hp: 260, armor: 8, pen: 30, damage: 60, reload: 4.5, range: 420, sight: 220, speed: 28, size: 15 },
+      weapons: ['Placeholder howitzer'], abilities: ['barrage', 'hunker'] },
+
+    // ---------------- SPACE (placeholders) ----------------
+    { id: 'ph_s_fighter', name: 'PH Interceptor Wing', theater: 'space', cls: 'fighter', role: 'Strike craft',
+      cost: { credits: 140, alloys: 20, fuel: 40 }, cmd: 2, build: 4,
+      stats: { hp: 160, armor: 0, pen: 8, damage: 10, reload: 0.4, range: 160, sight: 360, speed: 130, size: 12, men: 3 },
+      weapons: ['Placeholder pulse guns ×3'], abilities: ['afterburner'] },
+    { id: 'ph_s_corvette', name: 'PH Corvette', theater: 'space', cls: 'corvette', role: 'Escort',
+      cost: { credits: 220, alloys: 60, fuel: 40 }, cmd: 3, build: 6,
+      stats: { hp: 360, armor: 10, pen: 15, damage: 18, reload: 0.7, range: 220, sight: 340, speed: 85, size: 13 },
+      weapons: ['Placeholder flak battery'], abilities: ['afterburner', 'emp'] },
+    { id: 'ph_s_frigate', name: 'PH Frigate', theater: 'space', cls: 'frigate', role: 'Line ship',
+      cost: { credits: 400, alloys: 140, fuel: 60 }, cmd: 5, build: 9,
+      stats: { hp: 900, armor: 30, pen: 40, damage: 55, reload: 2.0, range: 320, sight: 360, speed: 52, size: 20 },
+      weapons: ['Placeholder rail battery', 'Placeholder point defence'], abilities: ['torpedo', 'deflector', 'damagectl'] },
+    { id: 'ph_s_cruiser', name: 'PH Heavy Cruiser', theater: 'space', cls: 'cruiser', role: 'Capital ship',
+      cost: { credits: 750, alloys: 300, fuel: 120 }, cmd: 9, build: 14,
+      stats: { hp: 1800, armor: 55, pen: 60, damage: 95, reload: 2.6, range: 380, sight: 400, speed: 34, size: 28 },
+      weapons: ['Placeholder heavy turret ×3', 'Placeholder torpedo tubes'], abilities: ['torpedo', 'deflector', 'emp', 'damagectl'] },
+    { id: 'ph_s_carrier', name: 'PH Carrier', theater: 'space', cls: 'carrier', role: 'Fleet carrier',
+      cost: { credits: 650, alloys: 220, fuel: 160 }, cmd: 8, build: 13,
+      stats: { hp: 1500, armor: 35, pen: 20, damage: 20, reload: 0.8, range: 240, sight: 460, speed: 30, size: 30 },
+      weapons: ['Placeholder point defence ×4', 'Hangar: interceptor wings'], abilities: ['scramble', 'deflector', 'damagectl'] }
+  ],
+
+  // Starting forces and enemy garrisons per theater (unit ids)
+  scenarios: {
+    ground: {
+      name: 'Surface theater', points: ['Ridge', 'Depot', 'Crossing', 'Relay', 'Quarry'],
+      player: ['ph_g_rifle', 'ph_g_rifle', 'ph_g_buggy', 'ph_g_tank'],
+      enemy:  ['ph_g_rifle', 'ph_g_rifle', 'ph_g_rifle', 'ph_g_tank', 'ph_g_walker', 'ph_g_buggy', 'ph_g_arty']
+    },
+    space: {
+      name: 'Orbital theater', points: ['Beacon', 'Gate', 'Belt', 'Station', 'Moon'],
+      player: ['ph_s_fighter', 'ph_s_corvette', 'ph_s_corvette', 'ph_s_frigate'],
+      enemy:  ['ph_s_fighter', 'ph_s_fighter', 'ph_s_corvette', 'ph_s_frigate', 'ph_s_frigate', 'ph_s_cruiser']
+    }
+  }
+};
