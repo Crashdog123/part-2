@@ -75,7 +75,7 @@ window.GAME_DATA = {
     attack: { name: 'Attack move',   icon: 'attack', order: true, target: 'point', desc: 'Move, engaging any enemy met on the way.' },
     stop:   { name: 'Stop',          icon: 'stop',   order: true, desc: 'Cancel current orders.' },
     hold:   { name: 'Hold position', icon: 'hold',   order: true, toggle: true, desc: 'Do not chase targets. Fire only at what is in range.' },
-    direct: { name: 'Direct control', icon: 'direct', desc: 'Take the controls of one walker or tank (also G). W/S drive, A/D turn, the mouse aims, left click fires the arms or main gun, right click fires carapace and shoulder weapons or the coaxial gun. G or Esc hands it back.' },
+    direct: { name: 'Direct control', icon: 'direct', desc: 'Take the controls of one walker or tank (also G). W/S drive, A/D turn, the mouse aims, left click fires the arms or main gun, right click fires carapace and shoulder weapons or the coaxial gun, number keys use abilities. G or Esc hands it back.' },
 
     // Ground abilities (placeholders)
     sprint:   { name: 'Sprint',          icon: 'speed',  effect: 'speed',  mult: 1.8, dur: 6,  cd: 25, desc: 'Move 80% faster for 6 s.' },

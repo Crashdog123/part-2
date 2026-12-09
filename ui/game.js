@@ -874,14 +874,16 @@ function drawDirect() {
   const inR = u.wp.some(m => Math.hypot(a.x - u.x, a.y - u.y) <= m.w.range[1] + 10), c = a.ok && inR ? '#7ed6a5' : '#ff5a4e', r = 10 / view.z * 1.5;
   g.strokeStyle = c; g.lineWidth = 2 / view.z * 1.5; g.beginPath(); g.arc(a.x, a.y, r, 0, 7); g.moveTo(a.x - r * 1.8, a.y); g.lineTo(a.x - r * .5, a.y); g.moveTo(a.x + r * .5, a.y); g.lineTo(a.x + r * 1.8, a.y); g.moveTo(a.x, a.y - r * 1.8); g.lineTo(a.x, a.y - r * .5); g.moveTo(a.x, a.y + r * .5); g.lineTo(a.x, a.y + r * 1.8); g.stroke();
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const abl = u.t.abilities.filter(a => AB[a] && !AB[a].order).map((a, i) => `${i + 1} ${AB[a].name}${u.cd[a] ? ' (' + Math.ceil(u.cd[a]) + ')' : ''}`).join('  ');
   const head = `DIRECT CONTROL · ${u.t.name}`, help = 'W/S drive · A/D turn · mouse aims · left click: ' + (u.t.cls === 'tank' ? 'main gun' : 'arms') + ' · right click: ' + (u.t.cls === 'tank' ? 'coaxial' : 'carapace and shoulders') + ' · G or Esc: release';
   g.font = '700 15px "Chakra Petch",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
   const bw = Math.max(520, g.measureText(help).width + 40);
-  g.fillStyle = '#0b1116dd'; g.fillRect(innerWidth / 2 - bw / 2, 62, bw, 70); g.strokeStyle = '#45c8d8'; g.lineWidth = 1; g.strokeRect(innerWidth / 2 - bw / 2 + .5, 62.5, bw, 70);
+  g.fillStyle = '#0b1116dd'; g.fillRect(innerWidth / 2 - bw / 2, 62, bw, 74); g.strokeStyle = '#45c8d8'; g.lineWidth = 1; g.strokeRect(innerWidth / 2 - bw / 2 + .5, 62.5, bw, 74);
   g.fillStyle = '#45c8d8'; g.fillText(head, innerWidth / 2, 78);
   g.font = '500 12px "Chakra Petch",sans-serif'; g.fillStyle = '#c9d2d8'; g.fillText(help, innerWidth / 2, 96);
   const ws = u.wp.map(m => `${m.w.name}${m.ammo > 0 ? ' (' + m.ammo + ')' : ''} ${m.ammo === 0 ? 'EMPTY' : u.quiet ? 'QUIET' : m.rl <= 0 ? 'READY' : m.rl.toFixed(1) + 's'}`);
-  g.font = '600 12px "Chakra Petch",sans-serif'; g.fillStyle = '#f0c75e'; g.fillText(ws.join('   ·   '), innerWidth / 2, 116);
+  g.font = '600 12px "Chakra Petch",sans-serif'; g.fillStyle = '#f0c75e'; g.fillText(ws.join('   ·   '), innerWidth / 2, 114);
+  g.font = '500 11px "Chakra Petch",sans-serif'; g.fillStyle = '#9fb0bd'; g.fillText(abl, innerWidth / 2, 127);
 }
 let hover = null;
 function render() {
@@ -1025,6 +1027,7 @@ function updateHUD() {
   $('pauseBtn').textContent = S.paused ? 'Resume' : 'Pause'; $('pauseBtn').classList.toggle('on', S.paused);
   document.querySelectorAll('[data-buy]').forEach(b => b.disabled = !canAfford(TYPES[b.dataset.buy]));
   $('queue').innerHTML = S.queue.length ? 'Inbound' + S.queue.map(q => `<div class="q"><span>${esc(TYPES[q.id].name)}</span><span>${Math.ceil(q.t)} s</span></div><div class="bar"><i style="width:${(1 - q.t / q.m) * 100}%"></i></div>`).join('') : '';
+  if (S.dc && !S.sel.includes(S.dc)) endDirect();
   const sig = selSig(); if (sig !== S.sig) { S.sig = sig; buildSel(); }
   $('info').innerHTML = infoHTML();
   document.querySelectorAll('#cards .card[data-u]').forEach(c => { const u = S.sel.find(x => x.id == c.dataset.u); if (u) { c.querySelector('.hp i').style.width = u.hp / u.t.stats.hp * 100 + '%'; c.querySelector('.n').textContent = u.t.stats.men ? aliveN(u) : ''; } });
@@ -1057,6 +1060,13 @@ function startDirect() {
   S.dc = u; S.sel = [u]; S.pri = u.t; S.insp = null; u.tx = null; u.tgt = null; u.pend = null; u.hold = false; endTargeting();
   if (view.z < 1.4) view.z = 1.6;
   document.body.classList.add('dc'); log(`Direct control: ${u.t.name}.`, 'good'); S.sig = '!';
+}
+// abilities under direct control: number keys; aimed ones land at the cursor
+function dcAbility(i) {
+  const u = S.dc, id = u.t.abilities.filter(a => AB[a] && !AB[a].order)[i]; if (!id) return;
+  const ab = AB[id]; if (u.cd[id]) return log(`${ab.name} is not ready.`, 'bad');
+  if (ab.target) { const P = toWorld(mouse.x, mouse.y); if (Math.hypot(P.x - u.x, P.y - u.y) > ab.range) return log(`${ab.name}: out of range.`, 'bad'); return exec(u, id, P.x, P.y); }
+  exec(u, id, u.x, u.y);
 }
 function endDirect() { if (S.dc) S.dc.dcAim = null; S.dc = null; mouse.l = mouse.r = false; for (const k of 'wasd') keys[k] = false; document.body.classList.remove('dc'); S.sig = '!'; }
 cv.addEventListener('pointerdown', e => {
@@ -1169,6 +1179,8 @@ addEventListener('keydown', e => {
   const lk = k.toLowerCase();
   if (lk === 'g' && !e.ctrlKey && !e.metaKey) { e.preventDefault(); return S.dc ? endDirect() : startDirect(); }
   if (S.dc && 'wasd'.includes(lk) && lk.length === 1) { keys[lk] = true; e.preventDefault(); return; }
+  if (S.dc && /^[1-8]$/.test(k)) { e.preventDefault(); return dcAbility(+k - 1); }
+  if (S.dc && KEYS.includes(k.toUpperCase())) return;
   if (k === ' ') { e.preventDefault(); S.paused = !S.paused; return; }
   if (/^[1-5]$/.test(k)) { if (e.ctrlKey || e.metaKey) { e.preventDefault(); S.groups[k] = S.sel.filter(u => u.team === 'player'); log(`Group ${k} set: ${S.groups[k].length} units.`); } else recall(k); return; }
   if (k === 'Tab') { e.preventDefault(); const ts = [...new Set(S.sel.map(u => u.t))]; if (ts.length > 1) S.pri = ts[(ts.indexOf(S.pri) + 1) % ts.length]; return; }
