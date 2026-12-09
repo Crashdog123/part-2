@@ -49,7 +49,7 @@ function showFront(sc = screen) {
       <button class="fbtn" data-act="newcamp"><b>Conquest (dynamic campaign)</b><span>Command a fleet of ships across a galaxy and take planets in land battles</span></button>
       <button class="fbtn" data-act="quick"><b>Quick battle</b><span>A single land battle</span></button></div>`,
     multi: note('Multiplayer', '<p>Not in this prototype yet. Lobbies and matchmaking will live here.</p>'),
-    extras: note('Extras', '<p>Unit codex, replays and editor tools will live here.</p>'),
+    extras: `<div class="sect">Unit codex</div><div class="codex">${D.units.filter(t => t.theater === 'ground').map(t => `<article class="panel cx"><div class="cxp">${A.portrait(t, 'player')}${t.id.startsWith('ph_') ? '<span class="phl">PLACEHOLDER</span>' : ''}</div><div class="cxb"><b>${esc(t.name)}</b><span class="dim">${esc(t.role)} · ⌘${t.cmd} · ${price(t)} supply</span><dl class="stats" style="grid-template-columns:auto 1fr auto 1fr;margin-top:6px"><dt>Health</dt><dd>${t.stats.hp}</dd><dt>Armor</dt><dd>${t.stats.armor}</dd><dt>Damage</dt><dd>${t.stats.damage}</dd><dt>Range</dt><dd>${t.stats.range}</dd></dl><ul class="weap">${t.weapons.map(w => `<li>${esc(w)}</li>`).join('')}</ul></div></article>`).join('')}</div>`,
     credits: note('Credits', '<p>Design: kk</p><p>Interface prototype built with Claude.</p><p>All units and factions are placeholders.</p>'),
     options: `<div class="panel menu" style="width:min(420px,100%)"><h2>Options</h2><div class="lbl">Game speed</div><div class="row">${[.5, 1, 2].map(v => `<button class="btn${A.speed === v ? ' on' : ''}" data-fs="${v}">${v}×</button>`).join('')}</div>
       ${[['hp', 'Always show health bars'], ['sight', 'Show sight ranges of selection'], ['grid', 'Map grid']].map(([k, n]) => `<label>${n} <input type="checkbox" data-fo="${k}" ${A.opt[k] ? 'checked' : ''}></label>`).join('')}
@@ -237,7 +237,7 @@ function card(kind, id, t, r) {
 }
 function crewFor(t, r) {
   if (t.stats.men) return Array.from({ length: t.stats.men }, (_, i) => `Trooper ${i + 1}${r && i >= Math.ceil(r.hp * t.stats.men) ? ' (casualty)' : ''}`);
-  return { vehicle: ['Commander', 'Driver', 'Gunner'], walker: ['Pilot', 'Gunner'], artillery: ['Section lead', 'Loader', 'Gunner'] }[t.cls] || ['Crew'];
+  return { vehicle: ['Commander', 'Driver', 'Gunner'], walker: ['Pilot', 'Gunner'], strider_l: ['Pilot', 'Sensor officer'], strider_m: ['Pilot', 'Gunner', 'Sensor officer'], strider_r: ['Pilot', 'Gunner', 'Missile officer'], warframe: ['Commander', 'Pilot', 'Gunner', 'Missile officer', 'Engineer'], artillery: ['Section lead', 'Loader', 'Gunner'] }[t.cls] || ['Crew'];
 }
 function showShip() {
   const f = fleet(C.selF); if (!f) return showGalaxy();

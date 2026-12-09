@@ -52,7 +52,7 @@ window.GAME_DATA = {
     shipCost: 900,        // supply to commission a new ship at your HQ
     maxShips: 6,
     startShips: [         // starting ships and the units aboard
-      { name: 'Vanguard', units: ['ph_g_rifle', 'ph_g_rifle', 'ph_g_buggy', 'ph_g_tank'] },
+      { name: 'Vanguard', units: ['ph_g_rifle', 'ph_g_rifle', 'ph_g_buggy', 'sd_sentry'] },
       { name: 'Bastion',  units: ['ph_g_rifle', 'ph_g_buggy'] }
     ],
     shipNames: ['Lance', 'Warden', 'Talon', 'Harrow', 'Aegis', 'Corsair', 'Sentinel', 'Halberd']
@@ -72,6 +72,7 @@ window.GAME_DATA = {
     repair:   { name: 'Field repair',    icon: 'heal',   effect: 'heal',   amount: 0.35, cd: 45, desc: 'Restore 35% health.' },
     hunker:   { name: 'Hunker down',     icon: 'shield', effect: 'shield', dur: 8, cd: 35, desc: 'Take half damage for 8 s.' },
     barrage:  { name: 'Barrage',         icon: 'area',   effect: 'area',   target: 'point', range: 950, radius: 120, dmg: 110, delay: 2.5, cd: 50, desc: 'Long-range artillery strike after a 2.5 s delay.' },
+    salvo:    { name: 'Missile salvo',   icon: 'area',   effect: 'area',   target: 'point', range: 620, radius: 90, dmg: 120, delay: 1.2, cd: 35, desc: 'Carapace missiles strike an area after 1.2 s.' },
     overdrive:{ name: 'Overdrive',       icon: 'speed',  effect: 'speed',  mult: 1.5, dur: 5,  cd: 30, desc: 'Engine boost for 5 s.' },
 
     // Space abilities (placeholders)
@@ -93,18 +94,30 @@ window.GAME_DATA = {
       cost: { credits: 160, alloys: 20, fuel: 30 }, cmd: 2, build: 5,
       stats: { hp: 180, armor: 6, pen: 10, damage: 12, reload: 0.5, range: 190, sight: 380, speed: 95, size: 11 },
       weapons: ['Placeholder light gun'], abilities: ['overdrive', 'smoke'] },
-    { id: 'ph_g_tank', name: 'PH Battle Tank', theater: 'ground', cls: 'vehicle', role: 'Main battle tank',
-      cost: { credits: 420, alloys: 120, fuel: 60 }, cmd: 6, build: 9,
-      stats: { hp: 650, armor: 40, pen: 55, damage: 80, reload: 3.2, range: 280, sight: 300, speed: 46, size: 17 },
-      weapons: ['Placeholder main cannon', 'Placeholder coax gun'], abilities: ['overdrive', 'smoke', 'repair'] },
-    { id: 'ph_g_walker', name: 'PH Assault Walker', theater: 'ground', cls: 'walker', role: 'Heavy assault',
-      cost: { credits: 380, alloys: 160, fuel: 40 }, cmd: 6, build: 10,
-      stats: { hp: 820, armor: 30, pen: 35, damage: 40, reload: 1.4, range: 230, sight: 280, speed: 32, size: 18 },
-      weapons: ['Placeholder twin autocannon'], abilities: ['hunker', 'grenade', 'repair'] },
     { id: 'ph_g_arty', name: 'PH Field Artillery', theater: 'ground', cls: 'artillery', role: 'Indirect fire',
       cost: { credits: 300, alloys: 80, fuel: 40 }, cmd: 4, build: 8,
       stats: { hp: 260, armor: 8, pen: 30, damage: 60, reload: 4.5, range: 420, sight: 220, speed: 28, size: 15 },
       weapons: ['Placeholder howitzer'], abilities: ['barrage', 'hunker'] },
+
+    // ---------------- STRIDER WAR-WALKERS (custom) ----------------
+    // Original bipedal walkers in four weight classes. Sprites: cls strider_l,
+    // strider_m, strider_r and warframe in game.js (parts function).
+    { id: 'sd_sentry', name: 'Sentry Strider', theater: 'ground', cls: 'strider_l', role: 'Light war-walker',
+      cost: { credits: 340, alloys: 100, fuel: 40 }, cmd: 5, build: 8,
+      stats: { hp: 700, armor: 25, pen: 40, damage: 30, reload: 0.9, range: 240, sight: 330, speed: 50, size: 16 },
+      weapons: ['Twin autocannon arm', 'Shock blade arm', 'Carapace sensor mast'], abilities: ['overdrive', 'smoke', 'repair'] },
+    { id: 'sd_bulwark', name: 'Bulwark Strider', theater: 'ground', cls: 'strider_m', role: 'Line war-walker',
+      cost: { credits: 520, alloys: 180, fuel: 60 }, cmd: 7, build: 11,
+      stats: { hp: 1150, armor: 40, pen: 60, damage: 70, reload: 2.2, range: 300, sight: 300, speed: 36, size: 19 },
+      weapons: ['Siege cannon arm', 'Rotary cannon arm', 'Twin carapace stubbers'], abilities: ['hunker', 'smoke', 'repair'] },
+    { id: 'sd_tempest', name: 'Tempest Strider', theater: 'ground', cls: 'strider_r', role: 'Missile war-walker',
+      cost: { credits: 600, alloys: 220, fuel: 80 }, cmd: 8, build: 12,
+      stats: { hp: 1050, armor: 35, pen: 45, damage: 55, reload: 1.6, range: 340, sight: 330, speed: 36, size: 19 },
+      weapons: ['Siege cannon arm', 'Rotary cannon arm', 'Six-cell carapace missile rack'], abilities: ['salvo', 'hunker', 'repair'] },
+    { id: 'sd_warframe', name: 'Colossus Warframe', theater: 'ground', cls: 'warframe', role: 'Super-heavy war-walker',
+      cost: { credits: 1200, alloys: 500, fuel: 200 }, cmd: 14, build: 18,
+      stats: { hp: 2800, armor: 60, pen: 80, damage: 130, reload: 3.0, range: 420, sight: 380, speed: 22, size: 30 },
+      weapons: ['Fusion cannon arm', 'Twin heavy rotary arm', 'Nine-cell apex missile pod'], abilities: ['salvo', 'barrage', 'hunker', 'repair'] },
 
     // ---------------- SPACE (placeholders, not used right now) ----------------
     // All battles are land battles for now, so these never appear in game.
@@ -135,8 +148,8 @@ window.GAME_DATA = {
   scenarios: {
     ground: {
       name: 'Surface theater', points: ['Ridge', 'Depot', 'Crossing', 'Relay', 'Quarry'],
-      player: ['ph_g_rifle', 'ph_g_rifle', 'ph_g_buggy', 'ph_g_tank'],
-      enemy:  ['ph_g_rifle', 'ph_g_rifle', 'ph_g_rifle', 'ph_g_tank', 'ph_g_walker', 'ph_g_buggy', 'ph_g_arty']
+      player: ['ph_g_rifle', 'ph_g_rifle', 'ph_g_buggy', 'sd_sentry'],
+      enemy:  ['ph_g_rifle', 'ph_g_rifle', 'ph_g_rifle', 'sd_sentry', 'sd_bulwark', 'ph_g_buggy', 'ph_g_arty']
     },
     space: {
       name: 'Orbital theater', points: ['Beacon', 'Gate', 'Belt', 'Station', 'Moon'],

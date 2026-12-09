@@ -25,6 +25,10 @@ A playable RTS interface shell. Open `ui/index.html` in a browser (no build step
 - **Pause menu (Esc):** resume, settings (speed, health bars, sight ranges, grid), controls, restart, change theater.
 - Capture points A–E for income. Smoke, area strikes, boosts, shields, repairs and carrier launches all work.
 
+### Custom units
+
+The Strider war-walker line is the first set of custom units: **Sentry Strider** (light), **Bulwark Strider** (line), **Tempest Strider** (carapace missile rack) and **Colossus Warframe** (super-heavy). They are original top-down sprites drawn in `game.js` (`parts()`), and their stats live in `units.js`. You can view them all in Extras → Unit codex. Rifle squad, recon buggy and field artillery are still placeholders.
+
 ### Adding your own units
 
 All units are placeholders (`PH ...`). Edit **`ui/units.js`**: each entry sets name, theater, silhouette class, cost, command points, stats, weapons and abilities. The UI picks new entries up automatically. Abilities are defined in the same file.

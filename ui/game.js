@@ -7,7 +7,7 @@ const cv = $('cv'), g = cv.getContext('2d'), mm = $('mm'), mg = mm.getContext('2
 const W = 2400, H = 1600;
 const KEYS = ['Q','W','E','R','A','S','D','F','Z','X','C','V'];
 const ORDERS = ['move','attack','stop','hold'];
-const COL = { player: D.factions.player.color, enemy: D.factions.enemy.color, k: '#141b21', h: '#e8f1f7', g: '#ffd27a' };
+const COL = { player: D.factions.player.color, enemy: D.factions.enemy.color, k: '#141b21', h: '#e8f1f7', g: '#ffd27a', m: '#7b848c', r: '#ff8a3d' };
 const opt = { hp: false, sight: false, grid: true };
 const view = { x: 0, y: 0, z: 1 };
 const keys = {}, mouse = { x: 0, y: 0 };
@@ -36,6 +36,43 @@ function parts(cls, n) {
     case 'frigate': return [['M12 0L6 -3.5H-9L-11 -2V2L-9 3.5H6Z','t'],['M-2 -3.5H2V3.5H-2Z','k'],[circ(5, 0, 1.5),'k'],['M-12.5 -1.5H-11V1.5H-12.5Z','g']];
     case 'cruiser': return [['M12 0L7 -4H-6L-11 -3V3L-6 4H7Z','t'],[circ(4, 0, 1.6) + circ(0, 0, 1.6) + circ(-4, 0, 1.6),'k'],['M-8 -1.5H-6V1.5H-8Z','h'],['M-12.5 -2H-11V2H-12.5Z','g']];
     case 'carrier': return [['M-10 -5H9L11 -3V3L9 5H-10Z','t'],['M-8 -1.5H9V1.5H-8Z','k'],['M-3 -5H1V-3H-3Z','h'],['M-11.5 -3H-10V3H-11.5Z','g']];
+    // ---- Strider war-walkers (original designs, top-down, facing +x) ----
+    case 'strider_l': return [
+      ['M2 -8.5h6.5v3h-6.5zM-8.5 5.5h6.5v3h-6.5z','k'],                         // feet mid-stride
+      [circ(0, 0, 3.6),'m'],                                                      // hip ring
+      ['M5 -4L3.5 -8.5L-3.5 -9.5L-6.5 -5.5V5.5L-3.5 9.5L3.5 8.5L5 4Z','t'],       // flared carapace
+      ['M-6.5 -5.5h1.2v11h-1.2zM-3.5 -9.5l1 0 -1 4h-1z','h'],                     // rear trim
+      ['M4.5 -2.6L8.5 -1.6V1.6L4.5 2.6Z','k'],                                    // cockpit
+      [circ(7.4, 0, .7),'g'],                                                     // sensor eye
+      ['M-1 5.6H11.5V7.6H-1ZM11.5 6H13.5V7.2H11.5Z','m'],                         // autocannon arm
+      ['M-1 -7.8H9L10.5 -6.7L9 -5.6H-1Z','k'],                                    // shock blade arm
+      ['M1 -6.9H9V-6.5H1Z','r']];
+    case 'strider_m': case 'strider_r': {
+      const a = [
+      ['M3 -10.5h7v3.2h-7zM-10 7.3h7v3.2h-7z','k'],
+      [circ(0, 0, 4.2),'m'],
+      ['M6 -4L4.5 -7.5L1.5 -11.5L-5 -11.5L-7.5 -6.5V6.5L-5 11.5L1.5 11.5L4.5 7.5L6 4Z','t'],
+      ['M1.5 -11.5L-5 -11.5L-5.6 -10.3H1Z M1.5 11.5L-5 11.5L-5.6 10.3H1Z','h'],     // shoulder plate edges
+      ['M3.5 -4.2H-5.5V4.2H3.5L5.6 0Z','m'],                                        // armoured spine
+      ['M5.2 -2.6L9 -1.6V1.6L5.2 2.6Z','k'],
+      [circ(8, 0, .8),'g'],
+      ['M-1 6.8H11V10.2H-1Z','m'], ['M11 7.2H14.5V7.9H11ZM11 8.5H14.5V9.2H11ZM11 9.6H13.8V10H11Z','k'],   // rotary arm
+      ['M-1 -10.4H8V-6.8H-1Z','m'], ['M8 -9.2H15V-8H8Z','k']];                                      // siege cannon arm
+      if (cls === 'strider_r') a.push(['M-6 -3.6H1.4V3.6H-6Z','k'], [circ(-4.4, -1.8, .9) + circ(-1.8, -1.8, .9) + circ(-4.4, 1.8, .9) + circ(-1.8, 1.8, .9) + circ(.6, -1.8, .7) + circ(.6, 1.8, .7),'r']);
+      else a.push(['M-5 -2.4h3v1h-3zM-5 1.4h3v1h-3z','h']);
+      return a; }
+    case 'warframe': return [
+      ['M3 -11.5h8.5v4.2h-8.5zM-11.5 7.3h8.5v4.2h-8.5z','k'],
+      [circ(0, 0, 5),'m'],
+      ['M7.5 0C7.5 -6 3.5 -9.2 -2 -9.2C-7.2 -9.2 -9.6 -5 -9.6 0C-9.6 5 -7.2 9.2 -2 9.2C3.5 9.2 7.5 6 7.5 0Z','t'],
+      ['M-4.5 -13L3 -13L4.2 -9.6L-5.6 -9.6ZM-4.5 13L3 13L4.2 9.6L-5.6 9.6Z','t'],                 // pauldrons
+      ['M-4.5 -13L3 -13L3.3 -12.2L-4.8 -12.2ZM-4.5 13L3 13L3.3 12.2L-4.8 12.2Z','h'],
+      ['M4.4 -3.4L9.6 -2V2L4.4 3.4Z','k'], [circ(8.4, -.9, .7) + circ(8.4, .9, .7),'g'],
+      ['M-.5 -12.2H13V-8.4H-.5ZM-.5 8.4H13V12.2H-.5Z','m'],                                        // weapon arms
+      ['M13 -11.6H16.5V-10.9H13ZM13 -10.3H16.5V-9.6H13ZM13 -9.1H16V-8.6H13Z','k'],                 // rotary barrels
+      ['M13 9.2H17.5V11.4H13Z','k'], [circ(17.2, 10.3, .8),'g'],                                    // fusion cannon
+      ['M-7 -4.2H.5V4.2H-7Z','k'],                                                                   // apex missile pod
+      [[[-5.4, -2.4], [-3, -2.4], [-.6, -2.4], [-5.4, 0], [-3, 0], [-.6, 0], [-5.4, 2.4], [-3, 2.4], [-.6, 2.4]].map(([x, y]) => circ(x, y, .8)).join(''),'r']];
     default: return [[circ(0, 0, 8),'t']];
   }
 }
