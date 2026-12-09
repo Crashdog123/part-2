@@ -40,6 +40,8 @@ window.WEAPON_DATA = {
     rotary_cannon:   { name: 'Rotary cannon', range: [120, 260], acc: [.1, -.15], shots: 6, dmg: 8, pen: 35, reload: 1.4, heat: 1, traits: { storm: 1 }, fx: 'bullet' },
     stubbers:        { name: 'Twin carapace stubbers', range: [90, 200], acc: [.05, -.1], shots: 4, dmg: 5, pen: 10, reload: .8, heat: 0, traits: {}, fx: 'bullet' },
     missile_rack:    { name: 'Six-cell missile rack', range: [150, 380], acc: [0, 0], shots: 2, dmg: 40, pen: 50, reload: 3, heat: 2, traits: { blast: 18, breaker: 1, limited: 10 }, fx: 'missile' },
+    tank_cannon:     { name: 'Tank cannon', range: [150, 340], acc: [.05, -.05], shots: 1, dmg: 85, pen: 80, reload: 3, heat: 0, traits: { blast: 14 }, fx: 'shell' },
+    coax_mg:         { name: 'Coaxial machine gun', range: [60, 220], acc: [.1, -.1], shots: 5, dmg: 6, pen: 8, reload: .9, heat: 0, traits: { storm: 1 }, fx: 'bullet' },
     rail_rifle:      { name: 'Rail rifle', range: [200, 380], acc: [.15, .1], shots: 1, dmg: 70, pen: 90, reload: 2.6, heat: 4, traits: { precise: 1 }, fx: 'beam' },
     chain_cleaver:   { name: 'Chain cleaver', range: [0, 36], acc: [.25, .25], shots: 2, dmg: 90, pen: 80, reload: 1.5, heat: 0, traits: { melee: 1, shred: 1 }, fx: 'blade' },
     thermal_lance:   { name: 'Thermal lance', range: [90, 200], acc: [.15, 0], shots: 1, dmg: 110, pen: 85, reload: 2.2, heat: 6, traits: { sear: 1 }, fx: 'beam' },

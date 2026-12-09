@@ -277,6 +277,12 @@ body.targeting canvas#cv{cursor:crosshair}
 .loo b{display:block;font-size:12.5px}.loo small{display:block;font-size:10.5px;color:#9aa6ae;line-height:1.35;margin-top:2px}
 .loo.sel{border:2px solid #45c8d8;background:#16262b}.loo.locked{opacity:.5;cursor:not-allowed}
 .lopv{width:100%;aspect-ratio:1;background:#2c3727;transform:rotate(-90deg);border:1px solid #ffffff14}
+body.dc #cv { cursor: crosshair; }
+.chip.mor { gap: 6px; }
+.chip.mor .mb { width: 46px; height: 6px; background: #0008; display: inline-block; position: relative; }
+.chip.mor .mb i { position: absolute; top: 0; left: 0; height: 6px; transform: none; background: var(--acc, #45c8d8); width: 100%; }
+.chip.mor .mb.foe i { background: var(--foe, #ff5a4e); left: auto; right: 0; }
+.chip.mor b { font-size: 13px; }
 </style>
 </head>
 <body>
@@ -342,7 +348,10 @@ body.targeting canvas#cv{cursor:crosshair}
     <dl>
       <dt>Left click / drag</dt><dd>Select / box select (Shift adds)</dd>
       <dt>Double click</dt><dd>Select all of that type on screen</dd>
-      <dt>Right click</dt><dd>Move, or attack an enemy</dd>
+      <dt>Right click</dt><dd>Move in formation, or attack an enemy</dd>
+      <dt>Right drag</dt><dd>Line formation, facing away from your units</dd>
+      <dt>Ctrl + right click</dt><dd>Attack-move, or fire on a building</dd>
+      <dt>G</dt><dd>Direct control of a walker or tank: W/S drive, A/D turn, mouse aims, left click arms or main gun, right click carapace or coaxial</dd>
       <dt>Q W E R …</dt><dd>Ability grid hotkeys</dd>
       <dt>Ctrl + 1–5</dt><dd>Assign group, 1–5 to recall</dd>
       <dt>Arrows / middle drag</dt><dd>Pan camera, wheel zooms</dd>
@@ -358,6 +367,7 @@ body.targeting canvas#cv{cursor:crosshair}
 <script src="units.js"></script>
 <script src="weapons.js"></script>
 <script src="sprites.js"></script>
+<script src="terrain.js"></script>
 <script src="game.js"></script>
 <script src="menu.js"></script>
 </body>

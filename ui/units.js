@@ -75,6 +75,7 @@ window.GAME_DATA = {
     attack: { name: 'Attack move',   icon: 'attack', order: true, target: 'point', desc: 'Move, engaging any enemy met on the way.' },
     stop:   { name: 'Stop',          icon: 'stop',   order: true, desc: 'Cancel current orders.' },
     hold:   { name: 'Hold position', icon: 'hold',   order: true, toggle: true, desc: 'Do not chase targets. Fire only at what is in range.' },
+    direct: { name: 'Direct control', icon: 'direct', desc: 'Take the controls of one walker or tank (also G). W/S drive, A/D turn, the mouse aims, left click fires the arms or main gun, right click fires carapace and shoulder weapons or the coaxial gun. G or Esc hands it back.' },
 
     // Ground abilities (placeholders)
     sprint:   { name: 'Sprint',          icon: 'speed',  effect: 'speed',  mult: 1.8, dur: 6,  cd: 25, desc: 'Move 80% faster for 6 s.' },
@@ -106,6 +107,11 @@ window.GAME_DATA = {
       cost: { credits: 160, alloys: 20, fuel: 30 }, cmd: 2, build: 5,
       stats: { hp: 180, armor: 6, pen: 10, damage: 12, reload: 0.5, range: 190, sight: 380, speed: 95, size: 7 },
       weapons: ['Placeholder light gun'], abilities: ['overdrive', 'smoke'] },
+    { id: 'ph_g_tank', name: 'PH Battle Tank', theater: 'ground', cls: 'tank', role: 'Main battle tank',
+      cost: { credits: 420, alloys: 140, fuel: 90 }, cmd: 5, build: 10,
+      stats: { hp: 1300, armor: 45, pen: 80, damage: 85, reload: 3, range: 340, sight: 320, speed: 44, size: 11 },
+      guns: ['tank_cannon', 'coax_mg'],
+      weapons: ['Placeholder tank cannon', 'Placeholder coaxial machine gun'], abilities: ['overdrive', 'smoke', 'repair'] },
     { id: 'ph_g_arty', name: 'PH Field Artillery', theater: 'ground', cls: 'artillery', role: 'Indirect fire',
       cost: { credits: 300, alloys: 80, fuel: 40 }, cmd: 4, build: 8,
       stats: { hp: 260, armor: 8, pen: 30, damage: 60, reload: 4.5, range: 420, sight: 220, speed: 28, size: 8 },
