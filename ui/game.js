@@ -107,6 +107,9 @@ function parts(cls, n) {
     case 'fighter': return FORM3.slice(0, n).map(([x, y]) => [`M${x + 4.5} ${y}L${x - 3} ${y - 3.5}L${x - 1.5} ${y}L${x - 3} ${y + 3.5}Z`, 't']);
     case 'vehicle': return [['M-10.5 -7.5H9V-5.5H-10.5ZM-10.5 5.5H9V7.5H-10.5Z','k'],['M-10 -6.5H8L10 -4.5V4.5L8 6.5H-10Z','t'],[circ(-1, 0, 3.6),'k'],['M1 -1H13V1H1Z','k']];
     case 'tank': return [['M-11 -7.5H11V-4.5H-11ZM-11 4.5H11V7.5H-11Z','k'],['M-10 -5H9L11 -3V3L9 5H-10Z','t'],['M-5 -4H2L4 -2V2L2 4H-5L-6 0Z','t'],['M-5 -4H2L3 -2.6H-4.6Z','w'],['M3 -.8H16V.8H3Z','k'],['M15 -1.3H17V1.3H15Z','k']];
+    case 'tank_td': return [['M-11 -7.5H11V-4.5H-11ZM-11 4.5H11V7.5H-11Z','k'],['M-10 -5H8L11 -2.5V2.5L8 5H-10Z','t'],['M-7 -3.6H4L7 -1.6V1.6L4 3.6H-7Z','t'],['M-7 -3.6H4L5 -2.4H-6.6Z','w'],['M6 -.7H20V.7H6Z','k'],['M19 -1.2H21V1.2H19Z','k']];
+    case 'tank_heavy': return [['M-12 -8.5H12V-5H-12ZM-12 5H12V8.5H-12Z','k'],['M-11 -5.6H10L12 -3.4V3.4L10 5.6H-11Z','t'],['M-6 -4.6H3L5 -2.4V2.4L3 4.6H-6L-7 0Z','t'],['M-6 -4.6H3L4 -3.2H-5.6Z','w'],['M4 -1H17V1H4Z','k'],['M16 -1.6H18.4V1.6H16Z','k'],['M-9 -3H-7V3H-9Z','k']];
+    case 'tank_msl': return [['M-10.5 -7H10.5V-4.3H-10.5ZM-10.5 4.3H10.5V7H-10.5Z','k'],['M-9.6 -4.8H8.6L10.4 -3V3L8.6 4.8H-9.6Z','t'],['M-6 -3.6H3V3.6H-6Z','k'],['M-5.4 -3H2.4V-.4H-5.4ZM-5.4 .4H2.4V3H-5.4Z','w']];
     case 'walker': return [['M-3 -3L-8 -10L-6 -11L0 -4ZM-3 3L-8 10L-6 11L0 4ZM3 -3L7 -10L9 -9L4 -2ZM3 3L7 10L9 9L4 2Z','k'],['M-6 -6H4L8 0L4 6H-6L-8 0Z','t'],['M3 -4H12V-2H3ZM3 2H12V4H3Z','k']];
     case 'artillery': return [['M-8 -4L-14 -8L-13 -9.5L-7 -6ZM-8 4L-14 8L-13 9.5L-7 6Z','k'],['M-8 -5H5V5H-8Z','t'],['M0 -1.3H17V1.3H0Z','k'],['M2 -6H4V6H2Z','k']];
     case 'corvette': return [['M11 0L-8 -6L-5 0L-8 6Z','t'],['M2 -1H6V1H2Z','k'],[circ(-6, 0, 1.6),'g']];
@@ -122,6 +125,7 @@ function parts(cls, n) {
   }
 }
 const pathCache = {};
+const pcls = t => t.look ? t.cls + '_' + t.look : t.cls;
 function paths(cls, n) { const k = cls + n; return pathCache[k] || (pathCache[k] = parts(cls, n).map(([d, r]) => [new Path2D(d), r])); }
 const fullN = t => t.stats.men || 1;
 const aliveN = u => u.t.stats.men ? Math.max(1, Math.ceil(u.hp / u.t.stats.hp * u.t.stats.men)) : 1;
@@ -129,7 +133,7 @@ const aliveN = u => u.t.stats.men ? Math.max(1, Math.ceil(u.hp / u.t.stats.hp * 
 function shapeSVG(t, team, rot, paint) {
   if (window.Sprites && Sprites.has(t.cls)) return `<g transform="rotate(${rot})"><image href="${Sprites.url(t.cls, COL[team], paint)}" x="-17" y="-17" width="34" height="34"/></g>`;
   const k = /strider|warframe/.test(t.cls) ? (t.cls === 'warframe' ? .72 : .8) : 1;
-  return `<g transform="rotate(${rot}) scale(${k})">` + parts(t.cls, fullN(t)).map(([d, r]) => `<path d="${d}" fill="${r === 't' ? (isWalker(t.cls) ? paint(COL[team]) : COL[team]) : COL[r]}"/>`).join('') + '</g>';
+  return `<g transform="rotate(${rot}) scale(${k})">` + parts(pcls(t), fullN(t)).map(([d, r]) => `<path d="${d}" fill="${r === 't' ? (isWalker(t.cls) ? paint(COL[team]) : COL[team]) : COL[r]}"/>`).join('') + '</g>';
 }
 function portrait(t, team, paint) {
   const sp = t.theater === 'space';
@@ -210,14 +214,23 @@ function arm(u, fit) {
   u.fit = fit || null;
   u.wp = fitOf(u.t, fit).map(m => ({ ...m, rl: Math.random() * m.w.reload, ammo: m.w.traits.limited || -1 }));
   u.range = Math.max(...u.wp.map(m => m.w.range[1]));
+  u.melee = Math.max(0, ...u.wp.filter(m => m.w.traits.melee).map(m => m.w.range[1]));
   const d = u.t.def;
   u.sh = d ? d.shield.max : 0; u.shT = 99; u.heat = 0; u.quiet = 0; u.zd = { head: 0, body: 0, legs: 0 }; u.crit = {};
+}
+// hostile walkers: about half swap an arm for a close-combat weapon
+function brawlFit(t) {
+  if (!t.def || Math.random() > .5) return null;
+  const arms = t.def.slots.filter(sl => (sl.options || []).some(o => WD.WEAPONS[o] && WD.WEAPONS[o].traits.melee) && !(WD.WEAPONS[sl.fit] && WD.WEAPONS[sl.fit].traits.melee));
+  if (!arms.length || t.def.slots.some(sl => WD.WEAPONS[sl.fit] && WD.WEAPONS[sl.fit].traits.melee)) return null;
+  const sl = arms[Math.floor(Math.random() * arms.length)], m = sl.options.filter(o => WD.WEAPONS[o].traits.melee);
+  return { ...Object.fromEntries(t.def.slots.map(x => [x.id, x.fit])), [sl.id]: m[m.length - 1] };
 }
 function mk(id, team, x, y) {
   const t = TYPES[id]; if (!t) return null;
   const u = { id: uid++, t, team, x: clamp(x, 20, W - 20), y: clamp(y, 20, H - 20), a: team === 'player' ? -.7 : 2.4, ta: team === 'player' ? -.7 : 2.4, scanAt: 0, aiT: Math.random() * .5, hp: t.stats.hp, tx: null, ty: null, tgt: null, am: false, hold: false, rl: Math.random() * t.stats.reload, cd: {}, bf: {}, pend: null, kills: 0, vis: team === 'player', home: null, last: null };
-  arm(u);
-  const L = S.liv && S.liv[team]; if (L) u.paint = { ...L, pat: L.pats[Math.floor(Math.random() * L.pats.length)], seed: 1 + Math.floor(Math.random() * 1e6) };
+  const rf = team === 'enemy' ? brawlFit(t) : null; arm(u, rf);
+  const L = S.liv && S.liv[team]; if (L) u.paint = { ...L, pat: L.pats[Math.floor(Math.random() * L.pats.length)], seed: 1 + Math.floor(Math.random() * 1e6), ...(rf ? { fit: rf } : {}) };
   S.units.push(u); return u;
 }
 // a random battle livery: shared colours per side, each unit rolls its own pattern
@@ -248,10 +261,16 @@ function start(th, o = {}) {
   S.ai = { enemy: aiState('enemy', o.aiMult || .85), player: aiState('player', 1) };
   S.liv = { player: o.livery || battleLivery('player', r), enemy: battleLivery('enemy', r) };
   if (!S.liv.player.pats) S.liv.player.pats = (D.liveries || {}).patterns || ['plain'];
-  const mine = o.roster || sc.player.map(id => ({ type: id }));
-  mine.forEach((rr, i) => { const u = mk(rr.type, 'player', S.hq.x + 90 + (i % 4) * 50, S.hq.y - 90 - Math.floor(i / 4) * 50); if (u) { u.ref = rr.id || null; if (rr.paint) u.paint = rr.paint; if (rr.fit) { arm(u, rr.fit); u.paint = { ...(u.paint || { p: COL.player }), fit: rr.fit }; } if (rr.hp != null) u.hp = Math.max(1, rr.hp * u.t.stats.hp); u.kills = rr.kills || 0; u.home = { x: u.x, y: u.y }; } });
+  const all = o.roster || sc.player.map(id => ({ type: id }));
+  // campaign battles: what the ships brought is all there is. Forces beyond the command cap wait in orbit
+  // and are called down as room frees up; nothing new can be bought mid-battle.
+  S.orbit = []; S.eorbit = [];
+  const mine = S.camp ? splitOrbit(all, S.orbit) : all;
+  mine.forEach((rr, i) => { const u = mk(rr.type, 'player', S.hq.x + 90 + (i % 4) * 50, S.hq.y - 90 - Math.floor(i / 4) * 50); if (u) { applyRR(u, rr); u.home = { x: u.x, y: u.y }; } });
   const anchors = [S.points[2], S.points[3], S.points[1], S.ehq];
-  (o.enemy || sc.enemy).forEach((id, i) => { const a = anchors[i % 4], u = mk(id, 'enemy', a.x + (r() - .5) * 120, a.y + (r() - .5) * 120); if (u) u.home = { x: u.x, y: u.y }; });
+  let eList = o.enemy || sc.enemy;
+  if (S.camp) { let used = 0; eList = eList.filter(id => { const c = TYPES[id] ? TYPES[id].cmd : 0; if (used + c <= D.commandCap) { used += c; return true; } S.eorbit.push(id); return false; }); }
+  eList.forEach((id, i) => { const a = anchors[i % 4], u = mk(id, 'enemy', a.x + (r() - .5) * 120, a.y + (r() - .5) * 120); if (u) u.home = { x: u.x, y: u.y }; });
   // cohorts carried over from the campaign deploy together
   const byCoh = {}; mine.forEach(rr => { if (rr.coh) { const u = S.units.find(x => x.team === 'player' && x.ref === (rr.id || null) && x.t.id === rr.type && !x.coTmp); if (u) { u.coTmp = 1; (byCoh[rr.coh.id] = byCoh[rr.coh.id] || { tpl: rr.coh.tpl, us: [] }).us.push(u); } } });
   Object.values(byCoh).forEach((g, k) => { const lead = g.us.reduce((b, u) => u.t.stats.size > b.t.stats.size ? u : b); g.us.forEach((u, i) => { if (u !== lead) { u.x = lead.x + 40 + (i % 2) * 40; u.y = lead.y + 30 + Math.floor(i / 2) * 40; } }); const co = formCohort(g.us, g.tpl, true); if (co) co.key = Object.keys(byCoh)[k]; });
@@ -266,6 +285,27 @@ function start(th, o = {}) {
   log(`${o.title || sc.name} online. ${S.sel.length} units ready.`, 'good');
   if (S.map && S.wx !== 'clear') log(`Weather: ${TM.WEATHER[S.wx].name}. Visibility and accuracy reduced.`);
   S.sig = '!';
+}
+// a campaign unit's record: health, kills, paint and weapons carry into battle
+function applyRR(u, rr) { u.ref = rr.id || null; if (rr.paint) u.paint = rr.paint; if (rr.fit) { arm(u, rr.fit); u.paint = { ...(u.paint || { p: COL.player }), fit: rr.fit }; } if (rr.hp != null) u.hp = Math.max(1, rr.hp * u.t.stats.hp); u.kills = rr.kills || 0; }
+// deploy cohorts and units in roster order up to the command cap; the rest go to orbit, cohorts kept whole
+function splitOrbit(list, orbit) {
+  const blocks = [], by = {};
+  list.forEach(rr => { if (!TYPES[rr.type]) return; if (rr.coh) { if (!by[rr.coh.id]) blocks.push(by[rr.coh.id] = { coh: rr.coh, us: [] }); by[rr.coh.id].us.push(rr); } else blocks.push({ coh: null, us: [rr] }); });
+  let used = 0; const out = [];
+  for (const b of blocks) { const c = b.us.reduce((a, rr) => a + TYPES[rr.type].cmd, 0); if (used + c <= D.commandCap) { used += c; out.push(...b.us); } else orbit.push(b); }
+  return out;
+}
+const orbCmd = b => b.us.reduce((a, rr) => a + TYPES[rr.type].cmd, 0);
+const orbDrop = b => Math.round(Math.min(30, 8 + Math.max(...b.us.map(rr => TYPES[rr.type].build)) * .5));
+function callOrbit(i) {
+  const b = S.orbit[i]; if (!b) return;
+  if (cmdUsed() + orbCmd(b) > D.commandCap) return log('Command limit reached. Lose or withdraw units first.', 'bad');
+  S.orbit.splice(i, 1);
+  const t = orbDrop(b), key = b.coh ? b.coh.id + '_' + b.coh.tpl : null;
+  b.us.forEach(rr => S.queue.push({ id: rr.type, t, m: t, rr, pk: key, orb: 1 }));
+  log(`${b.coh && COT[b.coh.tpl] ? COT[b.coh.tpl].name : TYPES[b.us[0].type].name} dropping from orbit. Landing in ${t} s.`);
+  buildReq();
 }
 // move a unit out of anything solid it was placed inside
 function unstick(u) { if (!S.map || big(u)) return; for (let i = 0; i < 12 && TM.blocked(S.map, u.x, u.y); i++) { u.x += (Math.random() - .5) * 40; u.y += (Math.random() - .5) * 40; } collide(u, 0); }
@@ -380,18 +420,27 @@ function critical(e, z) {
   if (e.team === 'player' || e.vis) log(`${e.team === 'player' ? '' : 'Hostile '}${e.t.name}: ${(e.t.cls === 'tank' ? CRITT : CRIT)[z]}.`, e.team === 'player' ? 'bad' : 'good');
 }
 // one hit landing on a unit: shield first, then a zone of armour
+// battle pace: weapons hit for less, points take longer to turn and morale wears down slowly,
+// so fights last and position (cover, flanks, rear shots) decides more of them
+const PACE = { loss: 1.1, dmg: .5, cap: 11, drain: .035, drainAfter: 90, rear: 1.3, cover: 1.25 };
 function hitUnit(e, w, dmg, src, d) {
   e.shT = 0; e.last = src; e.hitT = S.time;
-  if (e.sh > 0) {
-    e.sh -= dmg * (w.traits.breaker ? 3 : 1); e.shHit = S.time;
+  if (e.sh > 0 && !w.traits.melee) {
+    e.sh -= dmg * PACE.dmg * (w.traits.breaker ? 3 : 1); e.shHit = S.time;
     if (e.sh <= 0) { e.sh = 0; S.fx.push({ k: 'ring', x: e.x, y: e.y, r: e.t.stats.size * 1.3 + 6, c: '#7fd7ff', t: .6, m: .6 }); if (e.team === 'player') log(`${e.t.name}: ward shield down.`, 'bad'); }
     return;
   }
   const def = e.t.def, z = def ? pickZone(w.traits.precise) : e.t.cls === 'tank' ? pickZone(false) : 'body', armr = def ? def.zones[z] : e.t.stats.armor;
   const pen = w.pen * (w.traits.sear && d <= w.range[0] ? 2 : 1), mult = armr ? clamp(pen / armr, .15, 1) : 1;
-  const dealt = dmg * mult * (buff(e, 'shield') ? .5 : 1) * (1 + .1 * vet(src)) * (coB(e, 'bastion') && e.tx == null && !e.tgo && e !== S.dc ? .8 : 1);
+  const dealt = dmg * mult * (buff(e, 'shield') ? .5 : 1) * (1 + .1 * vet(src)) * (coB(e, 'bastion') && e.tx == null && !e.tgo && e !== S.dc ? .8 : 1) * (S.o.fort === e.team ? .8 : 1) * PACE.dmg * rearHit(e, src);
   e.hp -= dealt;
   if ((def || e.t.cls === 'tank') && e.hp > 0) { e.zd[z] += dealt; if (e.zd[z] > e.t.stats.hp * WR.zoneShare[z] * .5 || (w.traits.shred && mult > .5 && Math.random() < .25)) critical(e, z); }
+}
+// shots into the back of a walker or tank find thinner armour
+function rearHit(e, src) {
+  if (!src || src.x == null || !(e.t.def || e.t.cls === 'tank')) return 1;
+  let da = Math.atan2(e.y - src.y, e.x - src.x) - e.a; da = Math.atan2(Math.sin(da), Math.cos(da));
+  return Math.abs(da) < .9 ? PACE.rear : 1;
 }
 // ---- terrain damage ----
 function hitObj(o, w, src, mult = 1) {
@@ -444,7 +493,7 @@ function fireWeapon(u, m, e, bonus = 0) {
     // cover near a small target can soak the hit
     if (hits && M && e.t.stats.size < 15 && !w.traits.melee) {
       const cv = TM.coverFor(M, e.x, e.y, e.t.stats.size, u.x, u.y);
-      if (cv && Math.random() < cv.cover * (e.t.stats.size > 10 ? .5 : 1) * (w.traits.blast ? .5 : 1)) { hits = 0; tx = cv.r ? cv.x : clamp(e.x, cv.x - cv.w / 2, cv.x + cv.w / 2); ty = cv.r ? cv.y : clamp(e.y, cv.y - cv.h / 2, cv.y + cv.h / 2); hitObj(cv, w, u); S.fx.push({ k: 'puff', x: tx, y: ty, r: 4, t: .5, m: .5, c: '#b9b2a4' }); }
+      if (cv && Math.random() < Math.min(.85, cv.cover * PACE.cover) * (e.t.stats.size > 10 ? .5 : 1) * (w.traits.blast ? .5 : 1)) { hits = 0; tx = cv.r ? cv.x : clamp(e.x, cv.x - cv.w / 2, cv.x + cv.w / 2); ty = cv.r ? cv.y : clamp(e.y, cv.y - cv.h / 2, cv.y + cv.h / 2); hitObj(cv, w, u); S.fx.push({ k: 'puff', x: tx, y: ty, r: 4, t: .5, m: .5, c: '#b9b2a4' }); }
     }
     if (i < 4) S.fx.push({ k: 'tr', x1: u.x, y1: u.y, x2: tx, y2: ty, c: col, t: heavy ? .25 : .1, m: heavy ? .25 : .1, w: w.fx === 'beam' ? 1.5 + w.dmg / 90 : heavy ? 2.5 : 1.1 });
     for (let h = 0; h < hits; h++) hitUnit(e, w, w.dmg * (coT && coB(u, 'lance') ? 1.15 : 1), u, d);
@@ -541,7 +590,11 @@ function moveTo(u, mx, my, dt) {
   return Math.atan2(dy, dx);
 }
 function turn(u, face, dt, rate = 5) { let da = face - u.a; da = Math.atan2(Math.sin(da), Math.cos(da)); u.a += clamp(da, -rate * dt, rate * dt); }
-function turret(u, face, dt) { let da = face - u.ta; da = Math.atan2(Math.sin(da), Math.cos(da)); u.ta += clamp(da, -2.2 * dt, 2.2 * dt); return Math.abs(da) < .12; }
+function turret(u, face, dt) {
+  let da = face - u.ta; da = Math.atan2(Math.sin(da), Math.cos(da)); u.ta += clamp(da, -2.2 * dt, 2.2 * dt) * (u.t.look === 'heavy' ? .6 : 1);
+  if (u.t.casemate) { let rel = u.ta - u.a; rel = Math.atan2(Math.sin(rel), Math.cos(rel)); u.ta = u.a + clamp(rel, -.3, .3); da = face - u.ta; da = Math.atan2(Math.sin(da), Math.cos(da)); }
+  return Math.abs(da) < .12;
+}
 const turnRate = u => big(u) ? 1.4 : u.t.cls === 'tank' ? 2.2 : 5;
 // ---- direct control (player, one large unit): WASD drives, the mouse aims, buttons fire ----
 const ARC = 1.25; // walkers can swing their guns about 70 degrees either side of the hull
@@ -589,7 +642,9 @@ function stepUnit(u, dt) {
   // a building in the way: units with orders (and the AI) work round it instead of shooting the wall
   const flank = fireAt && u.losBlk && !u.hold && (tg || u.am || u.team === 'enemy' || S.o.auto) && !u.wp.some(m => arcs(m.w));
   let mx = null, my = null;
-  if (flank) { mx = fireAt.x; my = fireAt.y; }
+  const brawl = u.melee && fireAt && !u.hold && !u.retreat && (fireAt.t.def || fireAt.t.cls === 'tank') && (u.team === 'enemy' || S.o.auto || u.am || tg === fireAt || u.tx == null) && dist(u, fireAt) - fireAt.t.stats.size < (big(u) ? 380 : 260);
+  if (brawl && dist(u, fireAt) - fireAt.t.stats.size > u.melee * .7) { mx = fireAt.x; my = fireAt.y; }
+  else if (flank) { mx = fireAt.x; my = fireAt.y; }
   else if (tg && tgD > u.range * .9 && !u.hold) { mx = tg.x; my = tg.y; }
   else if (!tg && u.tx != null && !(u.am && near) && !u.hold) { mx = u.tx; my = u.ty; }
   else if (!tg && u.tx != null && u.hold && !u.pend) { mx = u.tx; my = u.ty; }
@@ -597,7 +652,7 @@ function stepUnit(u, dt) {
   if (mx != null) face = moveTo(u, mx, my, dt);
   else if (u.face != null && !fireAt) face = u.face;
   const aim = fireAt ? Math.atan2(fireAt.y - u.y, fireAt.x - u.x) : null;
-  if (u.t.cls === 'tank') { if (face != null) turn(u, face, dt, turnRate(u)); turret(u, aim ?? u.a, dt); }
+  if (u.t.cls === 'tank') { if (u.t.casemate && aim != null && mx == null) face = aim; if (face != null) turn(u, face, dt, turnRate(u)); turret(u, aim ?? u.a, dt); }
   else { if (aim != null) face = aim; if (face != null) turn(u, face, dt, turnRate(u)); }
   if (fireAt && !u.quiet && !flank) {
     const fd = dist(u, fireAt) - fireAt.t.stats.size;
@@ -690,7 +745,7 @@ function deployPkg(i) {
   log(`${COT[pk.tpl].name} requested. Arriving in ${t} s.`);
 }
 // ---------- AI (used by the enemy; also by the player side in test autoplay) ----------
-function aiState(team, mult) { return { team, mult, wave: 55 + Math.random() * 20, buy: 20, res: Object.fromEntries(D.resources.map(x => [x.id, x.start * .6 * mult])), think: 0 }; }
+function aiState(team, mult) { return { team, mult, wave: 28 + Math.random() * 10, buy: 20, res: Object.fromEntries(D.resources.map(x => [x.id, x.start * .6 * mult])), think: 0 }; }
 const hqOf = team => team === 'enemy' ? S.ehq : S.hq;
 const foeOf = team => team === 'enemy' ? 'player' : 'enemy';
 const visibleTo = (team, e) => team === 'player' ? e.vis : e.seen;
@@ -722,7 +777,7 @@ function aiThink(team, dt) {
   // income and reinforcements, bought against what the other side fields
   const own = S.points.filter(p => p.own === team).length;
   D.resources.forEach(x => A.res[x.id] += (x.base + x.perPoint * own) * dt * A.mult);
-  if ((A.buy -= dt) <= 0) { A.buy = 14 + Math.random() * 8; aiBuy(team, mine, foes); }
+  if ((A.buy -= dt) <= 0) { A.buy = 14 + Math.random() * 8; if (S.camp) aiOrbit(team, mine); else aiBuy(team, mine, foes); }
   for (const u of mine) {
     if (u === S.dc || (u.aiT -= dt) > 0) continue;
     u.aiT = .5 + Math.random() * .3;
@@ -735,11 +790,11 @@ function aiThink(team, dt) {
       continue;
     }
     if (u.retreat) { if (hpF > .85) { u.retreat = false; u.tx = null; } else continue; }
-    if (u.tgt || u.pend) { if (u.home && Math.hypot(u.x - u.home.x, u.y - u.home.y) > 700) { u.tgt = null; u.tx = u.home.x; u.ty = u.home.y; } continue; }
+    if (u.tgt || u.pend) { if (u.home && Math.hypot(u.x - u.home.x, u.y - u.home.y) > 1000) { u.tgt = null; u.tx = u.home.x; u.ty = u.home.y; } continue; }
     if (u.tx != null) continue;
     // chase what we can see, focusing on targets already under fire
     let best = null, bs = -1e9;
-    for (const f of foes) { if (!visibleTo(team, f)) continue; const d = dist(u, f); if (d > sightOf(u) * 1.1) continue; const sc = -d / 300 + (S.focus.get(f) || 0) * .4 + (1 - f.hp / f.t.stats.hp); if (sc > bs) { bs = sc; best = f; } }
+    for (const f of foes) { if (!visibleTo(team, f)) continue; const d = dist(u, f); if (d > sightOf(u) * 1.5) continue; const sc = -d / 300 + (S.focus.get(f) || 0) * .4 + (1 - f.hp / f.t.stats.hp); if (sc > bs) { bs = sc; best = f; } }
     if (best && u.t.cls !== 'artillery') {
       if (dist(u, best) - best.t.stats.size > u.range) { u.tgt = best; continue; }
       // in range: infantry and light units step into nearby cover
@@ -763,10 +818,12 @@ function aiThink(team, dt) {
   }
   // attack waves at the weakest point the other side holds or contests
   if ((A.wave -= dt) <= 0) {
-    A.wave = 55 + Math.random() * 30;
+    A.wave = 38 + Math.random() * 14;
     const pow = (x, y, t) => S.units.filter(u => u.team === t && Math.hypot(u.x - x, u.y - y) < 320).reduce((a, u) => a + u.hp, 0);
     const goal = S.points.filter(p => p.own !== team).sort((a, b) => (dist(a, home) / 3 + pow(a.x, a.y, foe)) - (dist(b, home) / 3 + pow(b.x, b.y, foe)))[0];
-    let grp = mine.filter(u => !u.retreat && !u.tgt && u !== S.dc && u.t.cls !== 'artillery').sort((a, b) => dist(a, goal || home) - dist(b, goal || home)).slice(0, 6);
+    // everyone not already fighting joins, bar one defender left on each point we hold
+    const guards = new Set(S.points.filter(p => p.own === team).map(p => mine.filter(u => !u.retreat && u.t.cls !== 'artillery' && dist(u, p) < 220).sort((a, b) => dist(a, p) - dist(b, p))[0]).filter(Boolean));
+    let grp = mine.filter(u => !u.retreat && !u.tgt && u !== S.dc && u.t.cls !== 'artillery' && !guards.has(u)).sort((a, b) => dist(a, goal || home) - dist(b, goal || home)).slice(0, 10);
     grp = [...new Set(grp.flatMap(u => u.co ? u.co.members.filter(m => !m.retreat && m !== S.dc) : [u]))];
     if (goal && grp.length >= 2) {
       grp.forEach(u => u.home = { x: goal.x + (Math.random() - .5) * 90, y: goal.y + (Math.random() - .5) * 90 });
@@ -776,6 +833,20 @@ function aiThink(team, dt) {
       if (team === 'enemy') log(`Hostile movement towards ${goal.name}.`, 'bad');
     }
   }
+}
+// campaign battles: drop in what is waiting in orbit as command frees up
+function aiOrbit(team, mine) {
+  const used = mine.reduce((a, u) => a + u.t.cmd, 0) + (team === 'player' ? S.queue.reduce((a, q) => a + TYPES[q.id].cmd, 0) : 0);
+  if (team === 'player') { const i = S.orbit.findIndex(b => used + orbCmd(b) <= D.commandCap); if (i >= 0) callOrbit(i); return; }
+  const i = S.eorbit.findIndex(id => used + TYPES[id].cmd <= D.commandCap); if (i < 0) return;
+  const id = S.eorbit.splice(i, 1)[0]; aiSpawn(team, TYPES[id]);
+}
+function aiSpawn(team, t) {
+  const h = hqOf(team), u = mk(t.id, team, h.x + (team === 'enemy' ? -70 : 70) + (Math.random() - .5) * 30, h.y + (team === 'enemy' ? 70 : -70) + (Math.random() - .5) * 30);
+  if (!u) return; unstick(u);
+  const tgt = S.points.filter(p => p.own === team).sort((a, b) => dist(a, h) - dist(b, h))[0] || S.points[1];
+  u.home = { x: tgt.x + (Math.random() - .5) * 100, y: tgt.y + (Math.random() - .5) * 100 }; u.tx = u.home.x; u.ty = u.home.y; u.am = true;
+  if (team === 'enemy' && big(u)) log(`Enemy ${t.name} detected entering the field.`, 'bad');
 }
 // pick a reinforcement: anti-armour when the other side fields armour, anti-infantry against infantry
 function aiBuy(team, mine, foes) {
@@ -788,11 +859,7 @@ function aiBuy(team, mine, foes) {
   const score = t => { const ws = fitOf(t), at = Math.max(...ws.map(m => m.w.pen)) / 100, soft = ws.reduce((a, m) => a + m.w.shots * (m.w.traits.blast ? 2 : 1), 0) / 8; return ((at * armour + soft * (1 - armour) * .6) * t.stats.hp / 400 + .3) / Math.sqrt(t.cost.credits + 50) * (.7 + Math.random() * .6); };
   const t = pool.sort((a, b) => score(b) - score(a))[0];
   D.resources.forEach(r => A.res[r.id] -= t.cost[r.id] || 0);
-  const h = hqOf(team), u = mk(t.id, team, h.x + (team === 'enemy' ? -70 : 70) + (Math.random() - .5) * 30, h.y + (team === 'enemy' ? 70 : -70) + (Math.random() - .5) * 30);
-  if (!u) return; unstick(u);
-  const tgt = S.points.filter(p => p.own === team).sort((a, b) => dist(a, h) - dist(b, h))[0] || S.points[1];
-  u.home = { x: tgt.x + (Math.random() - .5) * 100, y: tgt.y + (Math.random() - .5) * 100 }; u.tx = u.home.x; u.ty = u.home.y; u.am = true;
-  if (team === 'enemy' && big(u)) log(`Enemy ${t.name} detected entering the field.`, 'bad');
+  aiSpawn(team, t);
 }
 function update(dt) {
   S.time += dt;
@@ -803,10 +870,10 @@ function update(dt) {
   S.queue = S.queue.filter(q => {
     if (q.t > 0) return true;
     const u = mk(q.id, 'player', S.hq.x + (Math.random() - .5) * 60, S.hq.y + (Math.random() - .5) * 60);
-    if (u) { unstick(u); u.tx = S.hq.x + 160 + Math.random() * 80; u.ty = S.hq.y - 160 - Math.random() * 80; if (q.pk) (pks[q.pk] = pks[q.pk] || []).push(u); else log(`${u.t.name} has arrived.`, 'good'); }
+    if (u) { if (q.rr) applyRR(u, q.rr); unstick(u); u.tx = S.hq.x + 160 + Math.random() * 80; u.ty = S.hq.y - 160 - Math.random() * 80; if (q.pk) { (pks[q.pk] = pks[q.pk] || []).push(u); if (q.orb) pks[q.pk].orb = 1; } else log(`${u.t.name} has ${q.orb ? 'landed' : 'arrived'}.`, 'good'); }
     return false;
   });
-  for (const k in pks) { const us = pks[k], co = formCohort(us, k.split('_')[1], true); if (co) { log(`${co.tpl.name} has arrived.`, 'good'); orderMove(us, S.hq.x + 220, S.hq.y - 220); const g = [1, 2, 3, 4, 5].find(n => !(S.groups[n] || []).length); if (g) { S.groups[g] = us.slice(); log(`${co.tpl.name} set as group ${g}.`); } } }
+  for (const k in pks) { const us = pks[k], co = formCohort(us, k.split('_')[1], true); if (co && us.orb) co.key = k.split('_')[0]; if (co) { log(`${co.tpl.name} has arrived.`, 'good'); orderMove(us, S.hq.x + 220, S.hq.y - 220); const g = [1, 2, 3, 4, 5].find(n => !(S.groups[n] || []).length); if (g) { S.groups[g] = us.slice(); log(`${co.tpl.name} set as group ${g}.`); } } }
   // weather can turn during a long battle
   if (S.map && S.time > S.wxNext) { S.wxNext = S.time + 240 + Math.random() * 240; const n = TM.rollWeather(S.map.biome); if (n !== S.wx) { S.wx = n; log(`The weather turns: ${TM.WEATHER[n].name}.`); $('thName').textContent = (S.o.title || D.scenarios[S.th].name) + ` · ${S.map.name} · ${TM.WEATHER[n].name}`; } }
   // who can see whom (weather shortens sight)
@@ -832,7 +899,7 @@ function update(dt) {
     if (S.map && u.t.cls !== 'infantry') { TM.crater(S.map.ground.getContext('2d'), u.x, u.y, u.t.stats.size * .8); }
     if (u.last && u.last.hp > 0) u.last.kills++;
     if (u.team === 'player') { S.lost.push(u.t.name); log(`${u.t.name} lost.`, 'bad'); } else S.killed++;
-    S.mor[u.team] = Math.max(0, S.mor[u.team] - u.t.cmd * 1.6);
+    S.mor[u.team] = Math.max(0, S.mor[u.team] - u.t.cmd * PACE.loss);
     if (u.team !== 'player' && u.vis) log(`Hostile ${u.t.name} destroyed.`, 'good');
     if (u === S.dc) endDirect();
   }
@@ -845,7 +912,7 @@ function update(dt) {
   for (const p of S.points) {
     let a = 0, b = 0;
     for (const u of S.units) if (dist(u, p) < p.r) u.team === 'player' ? a++ : b++;
-    if (a && !b) p.v = Math.min(1, p.v + dt / 7); else if (b && !a) p.v = Math.max(-1, p.v - dt / 7);
+    if (a && !b) p.v = Math.min(1, p.v + dt / PACE.cap); else if (b && !a) p.v = Math.max(-1, p.v - dt / PACE.cap);
     const was = p.own;
     if (p.v >= 1) p.own = 'player'; else if (p.v <= -1) p.own = 'enemy'; else if ((p.own === 'player' && p.v <= 0) || (p.own === 'enemy' && p.v >= 0)) p.own = null;
     if (was !== p.own) log(p.own === 'player' ? `${p.name} captured.` : p.own === 'enemy' ? `${p.name} taken by the enemy.` : `${p.name} neutralised.`, p.own === 'player' ? 'good' : 'bad');
@@ -853,10 +920,10 @@ function update(dt) {
   S.smokes = S.smokes.filter(s => s.until > S.time);
   // morale: holding more of the field wears the other side down; losses cost morale too
   const lead = S.points.filter(p => p.own === 'player').length - S.points.filter(p => p.own === 'enemy').length;
-  if (lead && S.time > 60) S.mor[lead > 0 ? 'enemy' : 'player'] = Math.max(0, S.mor[lead > 0 ? 'enemy' : 'player'] - Math.abs(lead) * .06 * dt);
+  if (lead && S.time > PACE.drainAfter) S.mor[lead > 0 ? 'enemy' : 'player'] = Math.max(0, S.mor[lead > 0 ? 'enemy' : 'player'] - Math.abs(lead) * PACE.drain * dt);
   if (!S.over && S.time > 2) {
-    if (!S.units.some(u => u.team === 'enemy') || S.mor.enemy <= 0) endBattle('win');
-    else if ((!S.units.some(u => u.team === 'player') && !S.queue.length) || S.mor.player <= 0) endBattle('loss');
+    if ((!S.units.some(u => u.team === 'enemy') && !S.eorbit.length) || S.mor.enemy <= 0) endBattle('win');
+    else if ((!S.units.some(u => u.team === 'player') && !S.queue.length && !S.orbit.length) || S.mor.player <= 0) endBattle('loss');
   }
 }
 // units on the same side spread out instead of stacking; the heavy shoulder the light aside
@@ -876,8 +943,10 @@ function endBattle(kind) {
   if (S.dc) endDirect();
   S.over = true; endTargeting(); menuOpen = false; $('pauseOv').hidden = true;
   const surv = S.units.filter(u => u.team === 'player').map(u => ({ ref: u.ref || null, type: u.t.id, hp: u.hp / u.t.stats.hp, kills: u.kills, paint: u.paint, coh: u.co ? { id: u.co.key || 'b' + u.co.id, tpl: u.co.tpl.id } : null }));
-  S.queue.forEach(q => surv.push({ ref: null, type: q.id, hp: 1, kills: 0 }));
-  S.result = { kind, th: S.th, time: S.time, surv, map: S.map ? { seed: S.map.seed, biome: S.map.biome, ruins: S.map.objs.filter(o => o.dead && o.id <= S.map.baseN).map(o => o.id) } : null, esurv: S.units.filter(u => u.team === 'enemy').map(u => u.t.id), lost: S.lost.slice(), killed: S.killed };
+  const fromRR = rr => ({ ref: rr.id || null, type: rr.type, hp: rr.hp ?? 1, kills: rr.kills || 0, paint: rr.paint, coh: rr.coh || null });
+  S.queue.forEach(q => surv.push(q.rr ? fromRR(q.rr) : { ref: null, type: q.id, hp: 1, kills: 0 }));
+  S.orbit.forEach(b => b.us.forEach(rr => surv.push(fromRR(rr))));
+  S.result = { kind, th: S.th, time: S.time, surv, map: S.map ? { seed: S.map.seed, biome: S.map.biome, ruins: S.map.objs.filter(o => o.dead && o.id <= S.map.baseN).map(o => o.id) } : null, esurv: S.units.filter(u => u.team === 'enemy').map(u => u.t.id).concat(S.eorbit), lost: S.lost.slice(), killed: S.killed };
   const head = { win: 'Victory', loss: 'Defeat', retreat: 'Withdrawn' }[kind];
   $('resultOv').innerHTML = `<div class="panel menu"><h2 class="${kind === 'win' ? 'good' : 'bad'}">${head}</h2>
   <dl><dt>Duration</dt><dd>${fmtT(S.time)}</dd><dt>Hostiles destroyed</dt><dd>${S.killed}</dd><dt>Morale</dt><dd>${Math.ceil(S.mor.player)} vs ${Math.ceil(S.mor.enemy)}</dd><dt>Units lost</dt><dd>${S.lost.length ? esc(S.lost.join(', ')) : 'None'}</dd><dt>Survivors</dt><dd>${surv.length}</dd></dl>
@@ -907,9 +976,9 @@ function drawUnit(u, sel) {
     for (const [x, y] of men) { g.fillStyle = '#0006'; g.beginPath(); g.arc(x + .5, y + .7, 1.3, 0, 7); g.fill(); }
     for (const [x, y] of men) { g.fillStyle = COL.k; g.fillRect(x, y - .3, 2.4, .6); g.fillStyle = COL[u.team]; g.beginPath(); g.arc(x, y, 1.3, 0, 7); g.fill(); }
   } else {
-    if (S.th === 'ground') { g.save(); g.translate(1.2, 1.6); g.globalAlpha = .35; for (const [p] of paths(u.t.cls, aliveN(u))) { g.fillStyle = '#000'; g.fill(p); } g.restore(); }
+    if (S.th === 'ground') { g.save(); g.translate(1.2, 1.6); g.globalAlpha = .35; for (const [p] of paths(pcls(u.t), aliveN(u))) { g.fillStyle = '#000'; g.fill(p); } g.restore(); }
     const tc = isWalker(u.t.cls) ? paint(COL[u.team]) : COL[u.team];
-    for (const [p, r] of paths(u.t.cls, aliveN(u))) { g.fillStyle = r === 't' ? tc : COL[r]; g.fill(p); }
+    for (const [p, r] of paths(pcls(u.t), aliveN(u))) { g.fillStyle = r === 't' ? tc : COL[r]; g.fill(p); }
   }
   g.restore();
   if (sel || opt.hp || u.hp < s.hp && u === hover) {
@@ -934,6 +1003,19 @@ function drawTank(u) {
   g.fillStyle = '#0006'; for (let y = -3.4; y < 3.6; y += 1.2) g.fillRect(-8.6, y, 3, .5);
   if (u.paint && u.paint.s) { g.fillStyle = u.paint.s; g.fillRect(4.5, -4.6, 1, 9.2); }
   g.rotate((u.ta ?? u.a) - u.a);
+  const lk = u.t.look;
+  if (lk === 'td') { // low casemate with a long fixed gun
+    g.fillStyle = '#0005'; g.fillRect(-6.4, -3.4, 12, 7.6);
+    g.fillStyle = dk; g.fillRect(5, -.7, 14.5, 1.4); g.fillRect(18.4, -1.2, 2.2, 2.4);
+    g.fillStyle = tc; g.beginPath(); g.moveTo(-7, -3.8); g.lineTo(4, -3.8); g.lineTo(7, -1.6); g.lineTo(7, 1.6); g.lineTo(4, 3.8); g.lineTo(-7, 3.8); g.closePath(); g.fill();
+    g.fillStyle = '#ffffff26'; g.fillRect(-6.8, -3.6, 10.5, 1.1); g.fillStyle = dk; g.beginPath(); g.arc(-3.5, 1.4, .9, 0, 7); g.fill(); return;
+  }
+  if (lk === 'msl') { // armoured missile box with cells
+    g.fillStyle = '#0005'; g.fillRect(-6, -3.2, 10, 7.4);
+    g.fillStyle = tc; g.fillRect(-6.6, -4, 10, 8); g.fillStyle = dk; for (let i = 0; i < 2; i++) for (let j = 0; j < 3; j++) { g.beginPath(); g.arc(-4.6 + j * 3, -1.8 + i * 3.6, 1.1, 0, 7); g.fill(); }
+    g.fillStyle = '#ffffff22'; g.fillRect(-6.6, -4, 10, 1); return;
+  }
+  if (lk === 'heavy') g.scale(1.18, 1.18);
   g.fillStyle = '#0005'; g.beginPath(); g.arc(-.6, .5, 4.6, 0, 7); g.fill();
   g.fillStyle = dk; g.fillRect(2.5, -.75, 12.5, 1.5); g.fillRect(13.6, -1.1, 1.8, 2.2);
   g.fillStyle = tc; g.beginPath(); g.moveTo(-5, -3.6); g.lineTo(2, -3.8); g.lineTo(4, -2); g.lineTo(4, 2); g.lineTo(2, 3.8); g.lineTo(-5, 3.6); g.lineTo(-5.8, 0); g.closePath(); g.fill();
@@ -1072,13 +1154,20 @@ function renderMinimap() {
 function log(msg, cls = '') { const d = document.createElement('div'); d.className = cls; d.textContent = msg; const l = $('log'); l.prepend(d); while (l.children.length > 6) l.lastChild.remove(); setTimeout(() => d.remove(), 7000); }
 const cmdUsed = () => S.units.filter(u => u.team === 'player').reduce((a, u) => a + u.t.cmd, 0) + S.queue.reduce((a, q) => a + TYPES[q.id].cmd, 0);
 function buildRes() {
-  $('res').innerHTML = D.resources.map(r => `<div class="chip" data-tip="res:${esc(r.id)}"><i style="background:${esc(r.color)}"></i><b id="r_${esc(r.id)}">0</b><small id="i_${esc(r.id)}"></small></div>`).join('') +
+  $('res').innerHTML = (S.camp ? [] : D.resources).map(r => `<div class="chip" data-tip="res:${esc(r.id)}"><i style="background:${esc(r.color)}"></i><b id="r_${esc(r.id)}">0</b><small id="i_${esc(r.id)}"></small></div>`).join('') +
     `<div class="chip" data-tip="res:cmd"><i style="background:#45c8d8"></i><b id="r_cmd">0</b></div>` +
     `<div class="chip mor" data-tip="res:mor"><span class="mb"><i id="m_p"></i></span><b id="m_t">100 · 100</b><span class="mb foe"><i id="m_e"></i></span></div>`;
 }
 const costHTML = c => D.resources.filter(r => c[r.id]).map(r => `<span style="color:${esc(r.color)}">${c[r.id]}</span>`).join('');
 const canAfford = t => D.resources.every(r => S.res[r.id] >= (t.cost[r.id] || 0)) && cmdUsed() + t.cmd <= D.commandCap;
 function buildReq() {
+  $('reqHead').firstChild.textContent = S.camp ? 'In orbit ' : 'Requisition ';
+  if (S.camp) {
+    $('reqList').innerHTML = S.orbit.length ? `<div class="rsec">Call down</div>` + S.orbit.map((b, i) => { const tp = b.coh && COT[b.coh.tpl], hp = Math.round(b.us.reduce((a, rr) => a + (rr.hp ?? 1), 0) / b.us.length * 100);
+      return `<button class="ru${tp ? ' pk' : ''}" data-orb="${i}" data-tip="orb:${i}">${tp ? `<span class="pkp">${b.us.map(rr => portrait(TYPES[rr.type], 'player', rr.paint)).join('')}</span>` : portrait(TYPES[b.us[0].type], 'player', b.us[0].paint)}<span><span class="n">${esc(tp ? tp.name : TYPES[b.us[0].type].name)}</span><span class="c"><span>${hp}%</span><span>${orbDrop(b)} s</span><span>⌘${orbCmd(b)}</span></span></span></button>`; }).join('')
+      : `<p class="dim orbn">Your whole force is on the ground. In a conquest you fight with what your ships brought: units over the command cap of ${D.commandCap} wait in orbit here and drop in as losses free up command.</p>`;
+    return;
+  }
   const pk = S.th === 'ground' && CO.packages.length ? `<div class="rsec">Cohorts</div>` + CO.packages.map((p, i) => { const tp = COT[p.tpl]; return `<button class="ru pk" data-pkg="${i}" data-tip="pkg:${i}"><span class="pkp">${p.units.map(id => portrait(TYPES[id], 'player')).join('')}</span><span><span class="n">${esc(tp.name)}</span><span class="c">${costHTML(pkgCost(p))}<span>⌘${pkgCmd(p)}</span></span></span></button>`; }).join('') + `<div class="rsec">Units</div>` : '';
   $('reqList').innerHTML = pk + D.units.filter(t => t.theater === S.th).map(t => `<button class="ru" data-buy="${esc(t.id)}" data-tip="unit:${esc(t.id)}">${portrait(t, 'player')}<span><span class="n">${esc(t.name)}</span><span class="c">${costHTML(t.cost)}<span>⌘${t.cmd}</span></span></span></button>`).join('');
 }
@@ -1131,12 +1220,13 @@ function infoHTML() {
   ${t.def || t.guns ? wpnHTML(focus[0]) : `<dl class="stats"><dt>Armor</dt><dd>${s.armor}</dd><dt>Penetration</dt><dd>${s.pen}</dd><dt>Damage</dt><dd>${s.damage}${s.men ? ' ×' + s.men : ''}</dd><dt>Reload</dt><dd>${s.reload} s</dd><dt>Range</dt><dd>${s.range}</dd><dt>Speed</dt><dd>${s.speed}</dd><dt>Sight</dt><dd>${s.sight}</dd><dt>Kills</dt><dd>${focus.reduce((a, u) => a + u.kills, 0)}</dd></dl>`}`;
 }
 function updateHUD() {
-  D.resources.forEach(r => { $('r_' + r.id).textContent = Math.floor(S.res[r.id]); $('i_' + r.id).textContent = '+' + (r.base + r.perPoint * S.points.filter(p => p.own === 'player').length) * 60 + '/m'; });
+  if (!S.camp) D.resources.forEach(r => { $('r_' + r.id).textContent = Math.floor(S.res[r.id]); $('i_' + r.id).textContent = '+' + (r.base + r.perPoint * S.points.filter(p => p.own === 'player').length) * 60 + '/m'; });
   $('r_cmd').textContent = cmdUsed() + ' / ' + D.commandCap;
   $('m_p').style.width = S.mor.player + '%'; $('m_e').style.width = S.mor.enemy + '%'; $('m_t').textContent = Math.ceil(S.mor.player) + ' · ' + Math.ceil(S.mor.enemy);
   $('clock').textContent = fmtT(S.time);
   $('pauseBtn').textContent = S.paused ? 'Resume' : 'Pause'; $('pauseBtn').classList.toggle('on', S.paused);
   document.querySelectorAll('[data-buy]').forEach(b => b.disabled = !canAfford(TYPES[b.dataset.buy]));
+  document.querySelectorAll('[data-orb]').forEach(b => { const o = S.orbit[b.dataset.orb]; b.disabled = !o || cmdUsed() + orbCmd(o) > D.commandCap; });
   document.querySelectorAll('[data-pkg]').forEach(b => { const p = CO.packages[b.dataset.pkg], c = pkgCost(p); b.disabled = !(D.resources.every(r => S.res[r.id] >= (c[r.id] || 0)) && cmdUsed() + pkgCmd(p) <= D.commandCap); });
   $('queue').innerHTML = S.queue.length ? 'Inbound' + S.queue.map(q => `<div class="q"><span>${esc(TYPES[q.id].name)}</span><span>${Math.ceil(q.t)} s</span></div><div class="bar"><i style="width:${(1 - q.t / q.m) * 100}%"></i></div>`).join('') : '';
   if (S.dc && !S.sel.includes(S.dc)) endDirect();
@@ -1155,6 +1245,7 @@ function tipHTML(key) {
   if (kind === 'ab') { const ab = AB[id], i = slots().indexOf(id); return `<b>${esc(ab.name)} <small>[${KEYS[i] || ''}]</small></b>${esc(ab.desc || '')}${ab.cd ? `<br><small>Cooldown ${ab.cd} s${ab.range ? ` · range ${ab.range}` : ''}</small>` : ''}`; }
   if (kind === 'unit') { const t = TYPES[id], s = t.stats; return `<b>${esc(t.name)}</b>${esc(t.role)}<br><small>HP ${s.hp} · armor ${s.armor} · dmg ${s.damage} · range ${s.range}<br>Command ${t.cmd} · arrives in ${t.build} s</small>`; }
   if (kind === 'pkg') { const p = CO.packages[id], tp = COT[p.tpl]; return `<b>${esc(tp.name)}</b>${p.units.map(u => esc(TYPES[u].name)).join(', ')}, arriving together and already bound.<br><b style="margin-top:4px">${esc(tp.bonusName)}</b>${esc(tp.desc)}<br><small>${Math.round((1 - CO.discount) * 100)}% cheaper than buying them one by one · arrives in ${pkgBuild(p)} s · links within ${CO.linkRange} px of the leader</small>`; }
+  if (kind === 'orb') { const b = S.orbit[id]; if (!b) return ''; const tp = b.coh && COT[b.coh.tpl]; return `<b>${esc(tp ? tp.name : TYPES[b.us[0].type].name)}</b>${tp ? b.us.map(rr => esc(TYPES[rr.type].name)).join(', ') + ', landing together and already bound.<br>' : ''}<small>From your ships in orbit. Costs no supply: it needs ${orbCmd(b)} free command and lands in ${orbDrop(b)} s.</small>`; }
   if (kind === 'res' && id === 'mor') return `<b>Morale</b>Yours, then the enemy's. Holding more capture points than the other side wears their morale down, and every unit lost costs morale. A side at zero morale, or with no units left, loses the battle.`;
   if (kind === 'res') { if (id === 'cmd') return `<b>Command</b>Units in the field and inbound, against your cap.`; const r = D.resources.find(x => x.id === id); return `<b>${esc(r.name)}</b><small>${r.base * 60}/min base, +${r.perPoint * 60}/min per captured point</small>`; }
   return '';
@@ -1257,6 +1348,7 @@ document.addEventListener('click', e => {
   if (!S || S.over) return;
   if (t.dataset.buy) return deploy(t.dataset.buy);
   if (t.dataset.pkg) return deployPkg(+t.dataset.pkg);
+  if (t.dataset.orb) return callOrbit(+t.dataset.orb);
   if (t.dataset.i != null) return useSlot(+t.dataset.i);
   if (t.dataset.u) { const u = S.sel.find(x => x.id == t.dataset.u); if (!u) return; if (e.shiftKey) S.sel = S.sel.filter(x => x !== u); else if (S.pri !== u.t && S.sel.length > 1) S.pri = u.t; else { S.sel = [u]; S.pri = u.t; } return; }
   if (t.dataset.g) return recall(t.dataset.g);
@@ -1325,6 +1417,6 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 resize(); requestAnimationFrame(frame);
-const API = window.GameAPI = { get S() { return S; }, start, step: (dt, n = 1) => { for (let i = 0; i < n && S && !S.over; i++) update(dt); }, startDirect, endDirect, keys, mouse, toWorld, planCohorts, COT, coMin, portrait, TYPES, opt, onEnd: null, onQuit: null, get speed() { return speed; }, set speed(v) { speed = v; markSpeed(); } };
+const API = window.GameAPI = { get S() { return S; }, start, step: (dt, n = 1) => { for (let i = 0; i < n && S && !S.over; i++) update(dt); }, startDirect, endDirect, keys, mouse, toWorld, centerOn, view, planCohorts, COT, coMin, portrait, TYPES, opt, onEnd: null, onQuit: null, get speed() { return speed; }, set speed(v) { speed = v; markSpeed(); } };
 window.__game = API;
 }

@@ -132,7 +132,8 @@ function armDraw(p, id, y, k) {
     case 'flame_projector': case 'inferno_gun': return W.flamer(p, y, k);
     case 'plasma_scourge': return W.fusion(p, y, '#7fd7ff');
     case 'fusion_cannon': return W.fusion(p, y);
-    case 'breach_fist': return W.fist(p, y);
+    case 'breach_fist': case 'crusher_claw': return W.fist(p, y);
+    case 'ripper_claw': return W.cleaver(p, y);
   }
 }
 // small shoulder weapons, drawn on top of a pauldron centred at (x, y)

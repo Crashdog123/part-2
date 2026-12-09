@@ -41,6 +41,9 @@ window.WEAPON_DATA = {
     stubbers:        { name: 'Twin carapace stubbers', range: [90, 200], acc: [.05, -.1], shots: 4, dmg: 5, pen: 10, reload: .8, heat: 0, traits: {}, fx: 'bullet' },
     missile_rack:    { name: 'Six-cell missile rack', range: [150, 380], acc: [0, 0], shots: 2, dmg: 40, pen: 50, reload: 3, heat: 2, traits: { blast: 18, breaker: 1, limited: 10 }, fx: 'missile' },
     tank_cannon:     { name: 'Tank cannon', range: [150, 340], acc: [.05, -.05], shots: 1, dmg: 85, pen: 80, reload: 3, heat: 0, traits: { blast: 14 }, fx: 'shell' },
+    lance_gun:       { name: 'Long lance gun', range: [200, 460], acc: [.15, .1], shots: 1, dmg: 260, pen: 150, reload: 5, heat: 0, traits: { precise: 1 }, fx: 'shell' },
+    breaker_cannon:  { name: 'Breaker cannon', range: [160, 400], acc: [.05, -.05], shots: 1, dmg: 190, pen: 135, reload: 4, heat: 0, traits: { blast: 20 }, fx: 'shell' },
+    hunter_missiles: { name: 'Hunter missiles', range: [220, 520], acc: [.1, .05], shots: 2, dmg: 120, pen: 120, reload: 6, heat: 0, traits: { breaker: 1, limited: 12 }, fx: 'missile' },
     coax_mg:         { name: 'Coaxial machine gun', range: [60, 220], acc: [.1, -.1], shots: 5, dmg: 6, pen: 8, reload: .9, heat: 0, traits: { storm: 1 }, fx: 'bullet' },
     rail_rifle:      { name: 'Rail rifle', range: [200, 380], acc: [.15, .1], shots: 1, dmg: 70, pen: 90, reload: 2.6, heat: 4, traits: { precise: 1 }, fx: 'beam' },
     chain_cleaver:   { name: 'Chain cleaver', range: [0, 36], acc: [.25, .25], shots: 2, dmg: 90, pen: 80, reload: 1.5, heat: 0, traits: { melee: 1, shred: 1 }, fx: 'blade' },
@@ -57,6 +60,8 @@ window.WEAPON_DATA = {
     fusion_cannon:   { name: 'Fusion cannon', range: [160, 460], acc: [.05, -.05], shots: 1, dmg: 420, pen: 160, reload: 4.5, heat: 30, traits: { blast: 30 }, fx: 'beam' },
     twin_heavy_rotary:{ name: 'Twin heavy rotary', range: [160, 360], acc: [.1, -.1], shots: 12, dmg: 14, pen: 55, reload: 1.8, heat: 5, traits: { storm: 1 }, fx: 'bullet' },
     quake_mortar:    { name: 'Quake mortar', range: [220, 560], acc: [-.05, -.15], shots: 1, dmg: 180, pen: 70, reload: 5, heat: 10, traits: { blast: 55 }, fx: 'shell' },
+    ripper_claw:     { name: 'Ripper claw', range: [0, 50], acc: [.25, .25], shots: 2, dmg: 170, pen: 130, reload: 1.8, heat: 2, traits: { melee: 1, shred: 1 }, fx: 'blade' },
+    crusher_claw:    { name: 'Crusher claw', range: [0, 58], acc: [.25, .25], shots: 1, dmg: 440, pen: 180, reload: 2.6, heat: 4, traits: { melee: 1, shred: 1 }, fx: 'blade' },
     breach_fist:     { name: 'Breach fist', range: [0, 60], acc: [.25, .25], shots: 1, dmg: 650, pen: 200, reload: 3.2, heat: 6, traits: { melee: 1, shred: 1 }, fx: 'blade' },
     apex_missiles:   { name: 'Nine-cell apex missile pod', range: [200, 540], acc: [0, 0], shots: 3, dmg: 80, pen: 70, reload: 5, heat: 6, traits: { blast: 30, breaker: 1, limited: 8 }, fx: 'missile' },
     spinal_lance:    { name: 'Carapace spinal lance', range: [200, 600], acc: [.15, .1], shots: 1, dmg: 300, pen: 150, reload: 5.5, heat: 22, traits: { precise: 1, sear: 1 }, fx: 'beam' },
@@ -100,14 +105,14 @@ window.WEAPON_DATA = {
     sd_jackal: {
       shield: { max: 600, regen: 70, delay: 5 }, zones: { head: 40, body: 50, legs: 45 }, reactor: { max: 80, vent: 10 },
       slots: [
-        { id: 'right', name: 'Right arm', fit: 'heavy_rotary', options: ['heavy_rotary', 'arc_lance', 'inferno_gun', 'plasma_scourge'] },
-        { id: 'left', name: 'Left arm', fit: 'arc_lance', options: ['arc_lance', 'heavy_rotary', 'inferno_gun', 'plasma_scourge'] }]
+        { id: 'right', name: 'Right arm', fit: 'heavy_rotary', options: ['heavy_rotary', 'arc_lance', 'inferno_gun', 'plasma_scourge', 'ripper_claw'] },
+        { id: 'left', name: 'Left arm', fit: 'ripper_claw', options: ['ripper_claw', 'arc_lance', 'heavy_rotary', 'inferno_gun', 'plasma_scourge'] }]
     },
     sd_warden: {
       shield: { max: 1000, regen: 90, delay: 5 }, zones: { head: 55, body: 70, legs: 62 }, reactor: { max: 100, vent: 12 },
       slots: [
-        { id: 'right', name: 'Right arm', fit: 'heavy_rotary', options: ['heavy_rotary', 'heavy_arc_lance', 'plasma_scourge', 'inferno_gun', 'quake_mortar'] },
-        { id: 'left', name: 'Left arm', fit: 'heavy_arc_lance', options: ['heavy_arc_lance', 'heavy_rotary', 'plasma_scourge', 'inferno_gun', 'quake_mortar'] },
+        { id: 'right', name: 'Right arm', fit: 'heavy_rotary', options: ['heavy_rotary', 'heavy_arc_lance', 'plasma_scourge', 'inferno_gun', 'quake_mortar', 'crusher_claw'] },
+        { id: 'left', name: 'Left arm', fit: 'heavy_arc_lance', options: ['heavy_arc_lance', 'heavy_rotary', 'plasma_scourge', 'inferno_gun', 'quake_mortar', 'crusher_claw'] },
         { id: 'top', name: 'Carapace', fit: 'las_turret', options: ['las_turret', 'flak_battery', 'apex_missiles'] },
         { id: 'lp', name: 'Left pauldron', fit: null, needs: 'pauldron_mounts', options: ['shoulder_autocannon', 'shoulder_missiles', 'shoulder_las'] },
         { id: 'rp', name: 'Right pauldron', fit: null, needs: 'pauldron_mounts', options: ['shoulder_autocannon', 'shoulder_missiles', 'shoulder_las'] }]
@@ -115,8 +120,8 @@ window.WEAPON_DATA = {
     sd_citadel: {
       shield: { max: 1300, regen: 100, delay: 6 }, zones: { head: 60, body: 82, legs: 70 }, reactor: { max: 120, vent: 12 },
       slots: [
-        { id: 'left', name: 'Left arm', fit: 'plasma_scourge', options: ['plasma_scourge', 'heavy_rotary', 'heavy_arc_lance', 'quake_mortar', 'inferno_gun'] },
-        { id: 'right', name: 'Right arm', fit: 'heavy_rotary', options: ['heavy_rotary', 'plasma_scourge', 'heavy_arc_lance', 'quake_mortar', 'inferno_gun'] },
+        { id: 'left', name: 'Left arm', fit: 'plasma_scourge', options: ['plasma_scourge', 'heavy_rotary', 'heavy_arc_lance', 'quake_mortar', 'inferno_gun', 'crusher_claw'] },
+        { id: 'right', name: 'Right arm', fit: 'heavy_rotary', options: ['heavy_rotary', 'plasma_scourge', 'heavy_arc_lance', 'quake_mortar', 'inferno_gun', 'crusher_claw'] },
         { id: 'top', name: 'Carapace', fit: 'grand_bombard', options: ['grand_bombard', 'apex_missiles'] },
         { id: 'lp', name: 'Left pauldron', fit: null, needs: 'pauldron_mounts', options: ['shoulder_autocannon', 'shoulder_missiles', 'shoulder_las'] },
         { id: 'rp', name: 'Right pauldron', fit: null, needs: 'pauldron_mounts', options: ['shoulder_autocannon', 'shoulder_missiles', 'shoulder_las'] }]
