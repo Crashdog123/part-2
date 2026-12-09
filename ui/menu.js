@@ -7,7 +7,7 @@ const rng = seed => () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967
 const FAC = D.factionList;
 const SAVE = 'cmdui.campaign.v1';
 const DIFF = ['Easy', 'Normal', 'Hard', 'Brutal'], ECON = ['Low', 'Medium', 'High', 'Very high'], SIZE = ['Small', 'Medium', 'Large', 'Very large'];
-const REGIONS = [['ground', 'Surface', 'Planetary ground war'], ['space', 'Orbital', 'Fleet actions in orbit'], ['mixed', 'Combined', 'Surface and orbital sectors']];
+const REGIONS = [['ground', 'Surface', 'Planetary ground war'], ['mixed', 'Combined', 'Surface and orbital sectors']];
 const thName = t => t === 'ground' ? 'Surface' : 'Orbital';
 const price = t => (t.cost.credits || 0) + (t.cost.alloys || 0) + (t.cost.fuel || 0);
 const tier = t => t.cmd <= 3 ? 0 : t.cmd <= 6 ? 1 : 2;
@@ -71,7 +71,7 @@ function showForm() {
   <div class="form">
     <label for="cName">Name</label><input type="text" id="cName" maxlength="40" value="${esc(f.name)}">
     <label>Faction</label><div class="pick"><button class="arr" data-fac="f" data-d="-1" aria-label="Previous">◀</button><b style="color:${FAC[f.f].color}">${esc(FAC[f.f].name)}</b><button class="arr" data-fac="f" data-d="1" aria-label="Next">▶</button></div>
-    <label>Region</label><div class="opts three">${REGIONS.map(([k, n, d]) => `<button class="opt${f.region === k ? ' on' : ''}" data-reg="${k}" title="${d}">${regionArt(k)}${n}</button>`).join('')}</div>
+    <label>Region</label><div class="opts two">${REGIONS.map(([k, n, d]) => `<button class="opt${f.region === k ? ' on' : ''}" data-reg="${k}" title="${d}">${regionArt(k)}${n}</button>`).join('')}</div>
     <label>Enemy</label><div class="pick"><button class="arr" data-fac="e" data-d="-1" aria-label="Previous">◀</button><b style="color:${FAC[f.e].color}">${esc(FAC[f.e].name)}</b><button class="arr" data-fac="e" data-d="1" aria-label="Next">▶</button></div>
     ${row('Difficulty', DIFF, 'diff')}${row('Economy', ECON, 'econ')}${row('Campaign size', SIZE, 'size')}
     <label>Advanced</label><label style="display:flex;gap:8px;align-items:center;font:15px Barlow;color:var(--ink)"><input type="checkbox" id="cFog" ${f.fog ? 'checked' : ''} style="width:20px;height:20px;accent-color:var(--acc)"> Fog of war in battles</label>

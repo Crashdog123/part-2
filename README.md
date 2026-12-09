@@ -10,7 +10,7 @@ A playable RTS interface shell. Open `ui/index.html` in a browser (no build step
 
 - **Main menu:** Home, Singleplayer, Multiplayer, Extras, Credits, Options, Exit over a star-chart table.
 - **Singleplayer:** Continue conquest, Conquest (dynamic campaign), Quick battle.
-- **Create conquest:** name, faction and enemy pickers, region (surface, orbital or combined), difficulty, economy, campaign size, fog of war.
+- **Create conquest:** name, faction and enemy pickers, region (surface or combined), difficulty, economy, campaign size, fog of war.
 - **Operation map:** sector graph between two HQs with threat stars. Attack any sector next to one you hold. Taking the enemy HQ wins.
 - **Army management:** operation day, front-line bar, Reinforcements / Veterans / Deployed card grids, crew list, preview and specifications, with Recruit, Resupply, Dismiss, Deploy and Withdraw. Heavier units unlock as you win battles.
 - Battles use the deployed units for that sector's theater. Survivors keep their damage and kills. Losses are permanent. Progress saves in the browser.
