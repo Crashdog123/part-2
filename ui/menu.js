@@ -233,7 +233,7 @@ function endTurn() {
 function card(kind, id, t, r) {
   const lock = kind === 'res' && tier(t) > unlocked();
   const foot = r ? `<span>${t.stats.men ? Math.max(1, Math.ceil(r.hp * t.stats.men)) + ' men' : Math.round(r.hp * 100) + '%'}</span><span class="v">${'▲'.repeat(vet(r.kills))}</span>` : `<span>${price(t)}</span><span>⌘${t.cmd}</span>`;
-  return `<button class="uc${sel && sel.kind === kind && sel.id == id ? ' sel' : ''}${lock ? ' lock' : ''}" data-card="${kind}" data-id="${esc(id)}" title="${esc(t.name)}">${A.portrait(t, 'player')}<span class="nm">${esc(t.name)}</span>${r ? `<span class="hb"><i style="width:${r.hp * 100}%"></i></span>` : ''}<span class="ft">${foot}</span></button>`;
+  return `<button class="uc${sel && sel.kind === kind && sel.id == id ? ' sel' : ''}${lock ? ' lock' : ''}" ${lock ? '' : 'draggable="true"'} data-card="${kind}" data-id="${esc(id)}" title="${esc(t.name)}">${A.portrait(t, 'player')}<span class="nm">${esc(t.name)}</span>${r ? `<span class="hb"><i style="width:${r.hp * 100}%"></i></span>` : ''}<span class="ft">${foot}</span></button>`;
 }
 function crewFor(t, r) {
   if (t.stats.men) return Array.from({ length: t.stats.men }, (_, i) => `Trooper ${i + 1}${r && i >= Math.ceil(r.hp * t.stats.men) ? ' (casualty)' : ''}`);
@@ -255,11 +255,11 @@ function showShip() {
     <div><small>Supply ${C.supply}</small></div></div>
   ${banner ? `<div class="banner">${banner}</div>` : ''}
   <div class="cmain">
-    <section class="panel ccol"><h3>Reinforcements <span>Supply ${C.supply}</span></h3><div class="ucards">${res.map(t => card('res', t.id, t)).join('')}</div>
+    <section class="panel ccol"><h3>Reinforcements <span>Supply ${C.supply} · drag a card to recruit</span></h3><div class="ucards">${res.map(t => card('res', t.id, t)).join('')}</div>
       <div class="acts"><button class="btn" data-c="recruit" ${canBuy ? '' : 'disabled'}>Recruit to reserve${sel && sel.kind === 'res' ? ' (' + price(s) + ')' : ''}</button><button class="btn" data-c="recruitship" ${canBuy && fits(s) ? '' : 'disabled'}>Recruit to ship</button></div></section>
-    <section class="panel ccol"><h3>Reserve <span>at ${esc(pl.name)} · ${resv.length} units</span></h3><div class="ucards">${resv.map(x => card('resv', x.id, T[x.type], x)).join('') || '<span class="dim">No units in reserve here. Recruit units, or unload them from a ship. Ships at this planet share this reserve, so it is how units move between ships.</span>'}</div>
+    <section class="panel ccol" data-drop="resv"><h3>Reserve <span>at ${esc(pl.name)} · ${resv.length} units</span></h3><div class="ucards">${resv.map(x => card('resv', x.id, T[x.type], x)).join('') || '<span class="dim">No units in reserve here. Recruit units, or unload them from a ship. Ships at this planet share this reserve, so it is how units move between ships.</span>'}</div>
       <div class="acts">${locked ? '<span class="bad" style="font-size:13px;margin-right:auto">No transfers during combat.</span>' : ''}<button class="btn" data-c="dismiss" ${r ? '' : 'disabled'}>Dismiss</button><button class="btn" data-c="board" ${r && r.ship == null && !locked && fits(T[r.type]) ? '' : 'disabled'}>Load onto ship →</button></div></section>
-    <section class="panel ccol"><h3>${esc(f.name)} <span>${cmdOf(mine)} / ${CP.shipCapacity} command</span></h3><div class="ucards">${mine.map(x => card('mine', x.id, T[x.type], x)).join('') || '<span class="dim">This ship is empty.</span>'}</div>
+    <section class="panel ccol" data-drop="ship"><h3>${esc(f.name)} <span>${cmdOf(mine)} / ${CP.shipCapacity} command</span></h3><div class="ucards">${mine.map(x => card('mine', x.id, T[x.type], x)).join('') || '<span class="dim">This ship is empty.</span>'}</div>
       <div class="acts"><button class="btn" data-c="unload" ${r && r.ship == f.id && !locked ? '' : 'disabled'}>← Unload to reserve</button><button class="btn" data-c="resup" ${r && rc && C.supply >= rc ? '' : 'disabled'}>Resupply${r ? ` (${rc})` : ''}</button><button class="btn" data-c="resupall" ${allRes && C.supply >= allRes ? '' : 'disabled'}>Resupply all (${allRes})</button></div>
       ${others.length ? `<p class="dim" style="margin:6px 0 0">Also at ${esc(pl.name)}: ${others.map(o => `<a href="#" data-tab="${o.id}">${esc(o.name)}</a>`).join(', ')}. Unload here, then load from the other ship's tab.</p>` : ''}</section>
   </div>
@@ -339,9 +339,12 @@ document.addEventListener('click', e => {
   if (d.planet != null) { const id = +d.planet, f = fleet(C.selF); if (f && b.classList.contains('go')) return moveGroup(id); mapPick = id; return showGalaxy(); }
   if (d.tab) { C.selF = +d.tab; C.group = [C.selF]; sel = null; banner = ''; return showShip(); }
   if (d.card) { sel = { kind: d.card, id: d.id }; return showShip(); }
-  if (d.c) {
+  if (d.c) return doAction(d.c);
+});
+function doAction(c) {
+  {
     const f = fleet(C.selF), r = sel && sel.kind !== 'res' ? C.units.find(x => x.id == sel.id) : null;
-    switch (d.c) {
+    switch (c) {
       case 'menu': save(); return showFront('single');
       case 'endturn': return endTurn();
       case 'fight': return startBattle();
@@ -363,6 +366,28 @@ document.addEventListener('click', e => {
     }
     save(); return showShip();
   }
+}
+// ---------- drag and drop on the ship forces screen ----------
+let dragCard = null;
+document.addEventListener('dragstart', e => { const c = e.target.closest && e.target.closest('.uc[data-card]'); if (!c) return; dragCard = { kind: c.dataset.card, id: c.dataset.id }; e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', c.dataset.id); } catch (x) {} c.classList.add('dragging'); document.body.classList.add('dnd'); });
+document.addEventListener('dragend', () => { dragCard = null; document.body.classList.remove('dnd'); document.querySelectorAll('.dropok,.dragging').forEach(x => x.classList.remove('dropok', 'dragging')); });
+const dropAction = (from, zone) => ({ 'res>resv': 'recruit', 'res>ship': 'recruitship', 'resv>ship': 'board', 'mine>resv': 'unload' })[from + '>' + zone];
+document.addEventListener('dragover', e => { const z = e.target.closest && e.target.closest('[data-drop]'); if (!z || !dragCard || !dropAction(dragCard.kind, z.dataset.drop)) return; e.preventDefault(); z.classList.add('dropok'); });
+document.addEventListener('dragleave', e => { const z = e.target.closest && e.target.closest('[data-drop]'); if (z && !z.contains(e.relatedTarget)) z.classList.remove('dropok'); });
+document.addEventListener('drop', e => {
+  const z = e.target.closest && e.target.closest('[data-drop]'); if (!z || !dragCard) return; e.preventDefault();
+  const act = dropAction(dragCard.kind, z.dataset.drop); if (!act) return;
+  const f = fleet(C.selF), locked = inCombat(f), fits = t => cmdOf(aboard(f.id)) + t.cmd <= CP.shipCapacity;
+  sel = { kind: dragCard.kind, id: dragCard.id };
+  const t = dragCard.kind === 'res' ? T[dragCard.id] : T[(C.units.find(x => x.id == dragCard.id) || {}).type];
+  let why = '';
+  if (!t) return;
+  if (locked) why = 'No transfers during combat.';
+  else if (dragCard.kind === 'res' && tier(t) > unlocked()) why = `${esc(t.name)} is still locked.`;
+  else if (dragCard.kind === 'res' && C.supply < price(t)) why = 'Not enough supply.';
+  else if ((act === 'recruitship' || act === 'board') && !fits(t)) why = `${esc(f.name)} has no room for that unit.`;
+  if (why) { banner = `<span class="bad">${why}</span>`; return showShip(); }
+  doAction(act);
 });
 addEventListener('keydown', e => { if (e.key === 'Escape' && !$('dlg').hidden) $('dlg').hidden = true; });
 showFront('home');
