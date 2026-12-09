@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Command UI Prototype</title>
-<meta name="claude:search" content="A playable real-time strategy interface prototype for a space and ground warfare game. Players pick a surface or orbital theater, select placeholder units, give move and attack orders, use abilities from a hotkey grid, capture points for income and deploy reinforcements. It has a top resource bar, minimap, unit panel with portrait and stats, squad bar and pause menu in a dark sci-fi military style, like a classic RTS HUD.">
+<meta name="claude:search" content="A playable real-time strategy interface prototype for a space and ground warfare game. Players start from a main menu, set up a conquest campaign across a sector map, manage their army of reinforcements and veterans, then fight battles on a surface or orbital theater, select placeholder units, give move and attack orders, use abilities from a hotkey grid, capture points for income and deploy reinforcements. It has a top resource bar, minimap, unit panel with portrait and stats, squad bar and pause menu in a dark sci-fi military style, like a classic RTS HUD.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -36,6 +36,8 @@ body.targeting canvas#cv{cursor:crosshair}
 .btn{background:#0d1317;border:1px solid var(--edge2);padding:6px 12px;cursor:pointer;font-weight:600;min-height:32px}
 .btn:hover{border-color:var(--acc);color:#fff}
 .btn:focus-visible,.slot:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.btn:disabled{opacity:.4;cursor:not-allowed;border-color:var(--edge)}
+.ucards>span{grid-column:1/-1}
 .btn.on{border-color:var(--acc);color:var(--acc)}
 /* log */
 .log{top:58px;left:12px;width:280px;display:flex;flex-direction:column;gap:4px;pointer-events:none}
@@ -123,6 +125,85 @@ body.targeting canvas#cv{cursor:crosshair}
 .th svg{width:100%;height:150px;display:block}
 .th div{padding:12px 14px}
 .th b{font:700 18px "Chakra Petch";display:block}.th span{color:var(--dim);font-size:13px}
+
+/* ---------- front end and campaign ---------- */
+.scr{position:fixed;inset:0;z-index:20;background:#090c0f;overflow:hidden;display:flex;flex-direction:column}
+.scr[hidden]{display:none}
+.bgart{position:absolute;inset:0;pointer-events:none}
+.bgart svg{width:100%;height:100%;display:block}
+.bgart::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 50% 40%,transparent 30%,#05070acc 100%)}
+.fnav{position:relative;display:flex;justify-content:center;gap:clamp(6px,2.4vw,40px);padding:18px 16px 0;border-bottom:1px solid #ffffff14;flex-wrap:wrap}
+.fnav button{background:none;border:0;border-bottom:2px solid transparent;color:#aab6c0;font:500 clamp(16px,1.6vw,22px) "Chakra Petch";padding:6px 10px 10px;cursor:pointer;min-height:44px}
+.fnav button:hover{color:#fff}.fnav button.on{color:#fff;border-color:var(--acc)}
+.fmain{position:relative;flex:1;overflow:auto;padding:clamp(18px,3vw,40px)}
+.home{height:100%;display:grid;place-items:center;text-align:center;align-content:center;gap:10px}
+.home h1{font:700 clamp(40px,6vw,76px)/1 "Chakra Petch";margin:0}
+.home p{color:var(--dim);margin:0}
+.sect{font:600 14px "Chakra Petch";color:var(--dim);padding:6px 12px;background:linear-gradient(90deg,#ffffff10,transparent);margin-bottom:18px;max-width:1040px}
+.fbtns{display:flex;flex-direction:column;gap:14px;max-width:1040px}
+.fbtn{background:#0d1216d9;border:1px solid #6b5f45;color:var(--ink);padding:20px;text-align:center;cursor:pointer;display:block;width:100%}
+.fbtn:hover,.fbtn:focus-visible{border-color:var(--acc);background:#111a20e6;outline:none}
+.fbtn b{display:block;font:700 22px "Chakra Petch"}.fbtn span{color:var(--dim)}
+.note{max-width:620px;padding:22px}.note h2{margin:0 0 6px;font:700 22px "Chakra Petch"}.note p{color:var(--dim);margin:4px 0}
+.dlg{width:min(860px,100%);padding:24px 28px;max-height:100%;overflow:auto}
+.dlg header{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--edge);padding-bottom:10px;margin-bottom:16px;font:600 15px "Chakra Petch";color:var(--dim)}
+.x{background:none;border:0;color:var(--ink);font-size:24px;cursor:pointer;min-width:44px;min-height:44px}
+.form{display:grid;grid-template-columns:150px minmax(0,1fr);gap:14px 20px;align-items:center}
+.form>label{font:600 14px "Chakra Petch";color:var(--dim)}
+.form input[type=text]{font:16px Barlow;background:#0a0e11;border:1px solid var(--edge2);color:var(--ink);padding:8px 10px;width:100%}
+.pick{display:flex;align-items:center;gap:10px}
+.pick b{flex:1;text-align:center;font:700 clamp(18px,2.4vw,28px) "Chakra Petch"}
+.arr{background:none;border:0;color:var(--acc);font-size:20px;cursor:pointer;min-width:44px;min-height:44px}
+.opts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.opts.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.opt{background:#0c1115;border:1px solid var(--edge);padding:8px 6px;cursor:pointer;min-height:40px;font:500 14px Barlow}
+.opt.on{border-color:var(--gold);color:#fff;box-shadow:inset 3px 0 0 var(--gold)}
+.opt svg{width:100%;height:46px;display:block;margin-bottom:4px}
+.dlg footer{display:flex;justify-content:flex-end;margin-top:20px}
+.primary{border-color:var(--acc);color:var(--acc);font-size:17px;padding:10px 22px}
+.primary:disabled{opacity:.4;cursor:not-allowed}
+/* campaign hub */
+.camp{padding:10px;gap:8px}
+.ctop{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:16px;align-items:center;padding:8px 14px}
+.ctop b{font:700 16px "Chakra Petch";display:block}.ctop small{color:var(--dim)}
+.fbar{height:22px;background:#5a1d1a;position:relative;border:1px solid var(--edge)}
+.fbar i{position:absolute;inset:0 auto 0 0;background:#34506a;border-right:2px solid #fff}
+.fbar>span{position:absolute;inset:0;display:flex;justify-content:space-between;padding:0 8px;font:600 12px/20px "Chakra Petch"}
+.cmain{flex:1;min-height:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.ccol{display:flex;flex-direction:column;min-height:0;padding:8px}
+.ccol h3{margin:0 0 6px;font:600 14px "Chakra Petch";display:flex;justify-content:space-between;gap:8px}.ccol h3 span{color:var(--dim);font-weight:500}
+.ucards{flex:1;min-height:0;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:6px;align-content:start;padding:2px}
+.uc{position:relative;background:#0c1115;border:1px solid var(--edge);padding:0;cursor:pointer;text-align:left;color:var(--ink)}
+.uc:hover{border-color:var(--edge2)}.uc.sel{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
+.uc svg{width:100%;aspect-ratio:1/.8;display:block}
+.uc .nm{position:absolute;top:2px;left:4px;right:4px;font:600 11px/1.2 "Chakra Petch";text-shadow:0 1px 2px #000}
+.uc .ft{display:flex;justify-content:space-between;padding:2px 5px;font-size:11px;color:var(--dim)}
+.uc .ft .v{color:var(--gold)}
+.uc .hb{display:block;height:3px;background:#0008}.uc .hb i{display:block;height:100%;background:var(--ok)}
+.uc.lock{opacity:.45}.uc.lock::after{content:"Locked";position:absolute;inset:42% 0 auto 0;text-align:center;font:600 11px "Chakra Petch";color:var(--gold);background:#000a}
+.uc .th{position:absolute;right:4px;bottom:22px;font-size:10px;color:var(--dim);background:#000a;padding:0 4px;border:0}
+.acts{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap;margin-top:6px}
+.acts .btn{min-height:36px;padding:4px 10px;font-size:13px}
+.cdet{height:clamp(170px,26vh,240px);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr) minmax(0,1fr);gap:8px}
+.cdet>section{padding:10px;overflow:auto}
+.cdet h3{margin:0 0 6px;font:600 14px "Chakra Petch";color:var(--dim)}
+.crew{list-style:none;margin:0;padding:0;font-size:13px}.crew li{padding:3px 0;border-bottom:1px solid #ffffff0c}
+.prev{position:relative;padding:0!important;overflow:hidden}.prev svg{position:absolute;inset:0;width:100%;height:100%}
+.prev .cap{position:absolute;left:12px;bottom:10px;font:700 20px "Chakra Petch";text-shadow:0 1px 4px #000}
+.cfoot{display:flex;gap:10px;align-items:center;padding:6px 12px;flex-wrap:wrap}
+.cfoot .loc{margin-left:auto;color:var(--dim)}.cfoot .loc b{color:var(--ink);font-family:"Chakra Petch"}
+.banner{padding:6px 12px;border-left:3px solid var(--acc);background:#0d1317;font-size:14px}
+/* operation map */
+.opmap{width:min(1100px,100%);padding:16px 20px}
+.opmap .mapw{position:relative;aspect-ratio:5/3;border:1px solid var(--edge);background:#0a0d10;overflow:hidden}
+.opmap svg{position:absolute;inset:0;width:100%;height:100%}
+.node{cursor:pointer}.node.off{cursor:default}
+.opmap .bar{display:flex;align-items:center;gap:12px;margin-top:12px;flex-wrap:wrap}.opmap .bar span{flex:1;color:var(--dim)}
+.phl{position:absolute;right:10px;top:10px;background:#000b;color:var(--gold);font:600 11px "Chakra Petch";padding:2px 8px}
+#dlg,#resultOv{z-index:30}
+.good{color:var(--ok)}.bad{color:var(--foe)}
+#resultOv dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:0 0 10px;font-size:14px}#resultOv dt{color:var(--dim)}#resultOv dd{margin:0}
+@media(max-width:900px){.cmain{grid-template-columns:1fr;overflow:auto}.ccol{min-height:220px}.cdet{grid-template-columns:1fr 1fr}.cdet .crew{display:none}.form{grid-template-columns:1fr}.opts{grid-template-columns:repeat(2,minmax(0,1fr))}.camp{overflow:auto}}
 @media(max-width:900px){.bottom{grid-template-columns:minmax(0,1fr) 200px}.mm{display:none}.info{grid-template-columns:80px minmax(0,1fr)}.stats{display:none}.res .chip{min-width:0}.chip small{display:none}.log{display:none}.req{width:200px}}
 @media(max-width:600px){.emb .t{display:none}.top{gap:6px;padding:0 6px}.chip{padding:4px 6px}.bottom{grid-template-columns:1fr}.grid{height:auto;grid-template-columns:repeat(6,1fr)}.slot{height:44px}.info{height:auto}.req{display:none}}
 @media(prefers-reduced-motion:reduce){.log div{animation:none}}
@@ -162,22 +243,10 @@ body.targeting canvas#cv{cursor:crosshair}
 </div>
 <div class="panel tip" id="tip"></div>
 
-<div class="ov" id="startOv">
-  <div class="panel start">
-    <h1>Choose a theater</h1>
-    <p>Interface shell for a long-term space and land warfare game. Every unit here is a placeholder, edited in units.js, ready to be swapped for your own.</p>
-    <div class="ths">
-      <button class="th" data-th="ground">
-        <svg viewBox="0 0 300 150" preserveAspectRatio="xMidYMid slice"><rect width="300" height="150" fill="#3b4a34"/><path d="M0 95 70 70 140 88 220 60 300 80V150H0z" fill="#2f3d2b"/><path d="M0 120 300 100" stroke="#6b6450" stroke-width="10"/><g fill="#24311f"><circle cx="60" cy="40" r="18"/><circle cx="80" cy="30" r="14"/><circle cx="240" cy="120" r="20"/></g><rect x="180" y="30" width="26" height="18" fill="#5b5f5e"/><g fill="#4fb8ff"><rect x="120" y="105" width="22" height="13" rx="2"/><circle cx="160" cy="120" r="3"/><circle cx="167" cy="116" r="3"/><circle cx="172" cy="123" r="3"/></g><g fill="#ff5a4e"><rect x="214" y="70" width="22" height="13" rx="2"/></g></svg>
-        <div><b>Surface command</b><span>Infantry, armour, walkers and artillery over open terrain.</span></div>
-      </button>
-      <button class="th" data-th="space">
-        <svg viewBox="0 0 300 150" preserveAspectRatio="xMidYMid slice"><rect width="300" height="150" fill="#070b14"/><circle cx="250" cy="130" r="70" fill="#22344d"/><circle cx="235" cy="118" r="70" fill="#2e4766" opacity=".5"/><g fill="#fff" opacity=".7"><circle cx="20" cy="20" r="1"/><circle cx="90" cy="40" r="1.3"/><circle cx="150" cy="15" r="1"/><circle cx="60" cy="110" r="1"/><circle cx="200" cy="30" r="1.2"/></g><g fill="#5f5a55"><circle cx="110" cy="80" r="6"/><circle cx="125" cy="90" r="4"/><circle cx="98" cy="95" r="3"/></g><path d="M40 70 75 62 75 78z" fill="#4fb8ff"/><path d="M190 60 160 54 160 66z" fill="#ff5a4e"/></svg>
-        <div><b>Orbital command</b><span>Strike craft, escorts and capital ships around a contested world.</span></div>
-      </button>
-    </div>
-  </div>
-</div>
+<div class="scr" id="front"><div class="bgart" id="frontBg"></div><nav class="fnav" id="fnav"></nav><main class="fmain" id="fmain"></main></div>
+<div class="scr camp" id="camp" hidden></div>
+<div class="ov" id="dlg" hidden></div>
+<div class="ov" id="resultOv" hidden></div>
 
 <div class="ov" id="pauseOv" hidden>
   <div class="panel menu" id="menuMain">
@@ -185,8 +254,9 @@ body.targeting canvas#cv{cursor:crosshair}
     <button class="btn" data-m="resume">Resume</button>
     <button class="btn" data-m="settings">Settings</button>
     <button class="btn" data-m="controls">Controls</button>
-    <button class="btn" data-m="restart">Restart scenario</button>
-    <button class="btn" data-m="theater">Change theater</button>
+    <button class="btn" data-m="restart">Restart battle</button>
+    <button class="btn" data-m="retreat" id="retreatBtn">Retreat (end battle, keep survivors)</button>
+    <button class="btn" data-m="quit">Quit to main menu</button>
   </div>
   <div class="panel menu" id="menuSettings" hidden>
     <h2>Settings</h2>
@@ -217,5 +287,6 @@ body.targeting canvas#cv{cursor:crosshair}
 
 <script src="units.js"></script>
 <script src="game.js"></script>
+<script src="menu.js"></script>
 </body>
 </html>

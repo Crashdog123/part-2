@@ -30,6 +30,14 @@ window.GAME_DATA = {
     enemy:  { name: 'Placeholder Faction B', color: '#ff5a4e' }
   },
 
+  // Factions offered in the campaign setup (placeholders: rename and recolour freely)
+  factionList: [
+    { name: 'Placeholder Faction A', color: '#4fb8ff' },
+    { name: 'Placeholder Faction B', color: '#ff5a4e' },
+    { name: 'Placeholder Faction C', color: '#b48cff' },
+    { name: 'Placeholder Faction D', color: '#f0a04e' }
+  ],
+
   resources: [
     { id: 'credits', name: 'Credits', start: 1500, base: 6, perPoint: 4, color: '#f0c75e' },
     { id: 'alloys',  name: 'Alloys',  start: 400,  base: 2, perPoint: 2, color: '#a8c3d6' },

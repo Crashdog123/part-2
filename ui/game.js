@@ -113,22 +113,24 @@ function mk(id, team, x, y) {
   const u = { id: uid++, t, team, x: clamp(x, 20, W - 20), y: clamp(y, 20, H - 20), a: team === 'player' ? -.7 : 2.4, hp: t.stats.hp, tx: null, ty: null, tgt: null, am: false, hold: false, rl: Math.random() * t.stats.reload, cd: {}, bf: {}, pend: null, kills: 0, vis: team === 'player', home: null, last: null };
   S.units.push(u); return u;
 }
-function start(th) {
+function start(th, o = {}) {
   uid = 1;
-  const r = rng(th === 'ground' ? 1337 : 4242), sc = D.scenarios[th];
-  S = { th, time: 0, units: [], fx: [], smokes: [], later: [], queue: [], sel: [], insp: null, groups: {}, targeting: null, paused: false, res: {}, inc: 0, wave: 70, reinf: 50, sig: '', pri: null, ter: th === 'ground' ? genGround(r) : genSpace(r), hq: { x: 170, y: H - 170 }, ehq: { x: W - 170, y: 170 } };
-  D.resources.forEach(x => S.res[x.id] = x.start);
+  const r = rng(o.seed || (th === 'ground' ? 1337 : 4242)), sc = D.scenarios[th];
+  if (o.colors) Object.assign(COL, o.colors); else { COL.player = D.factions.player.color; COL.enemy = D.factions.enemy.color; }
+  S = { th, o, camp: !!o.camp, fog: o.fog !== false, over: false, lost: [], killed: 0, time: 0, units: [], fx: [], smokes: [], later: [], queue: [], sel: [], insp: null, groups: {}, targeting: null, paused: false, res: {}, inc: 0, wave: 70, reinf: 50, sig: '', pri: null, ter: th === 'ground' ? genGround(r) : genSpace(r), hq: { x: 170, y: H - 170 }, ehq: { x: W - 170, y: 170 } };
+  D.resources.forEach(x => S.res[x.id] = Math.round(x.start * (o.resMult || 1)));
   const P = [[.27, .62], [.5, .48], [.74, .36], [.36, .22], [.64, .8]];
   S.points = sc.points.map((n, i) => ({ name: n, tag: 'ABCDE'[i], x: P[i][0] * W, y: P[i][1] * H, r: 75, v: i === 0 ? 1 : i === 2 || i === 3 ? -1 : 0, own: i === 0 ? 'player' : i === 2 || i === 3 ? 'enemy' : null }));
-  sc.player.forEach((id, i) => { const u = mk(id, 'player', S.hq.x + 90 + (i % 3) * 50, S.hq.y - 90 - Math.floor(i / 3) * 50); });
+  const mine = o.roster || sc.player.map(id => ({ type: id }));
+  mine.forEach((rr, i) => { const u = mk(rr.type, 'player', S.hq.x + 90 + (i % 4) * 50, S.hq.y - 90 - Math.floor(i / 4) * 50); if (u) { u.ref = rr.id || null; if (rr.hp != null) u.hp = Math.max(1, rr.hp * u.t.stats.hp); u.kills = rr.kills || 0; } });
   const anchors = [S.points[2], S.points[3], S.points[1], S.ehq];
-  sc.enemy.forEach((id, i) => { const a = anchors[i % 4], u = mk(id, 'enemy', a.x + (r() - .5) * 120, a.y + (r() - .5) * 120); if (u) u.home = { x: u.x, y: u.y }; });
+  (o.enemy || sc.enemy).forEach((id, i) => { const a = anchors[i % 4], u = mk(id, 'enemy', a.x + (r() - .5) * 120, a.y + (r() - .5) * 120); if (u) u.home = { x: u.x, y: u.y }; });
   S.sel = S.units.filter(u => u.team === 'player');
-  $('thName').textContent = sc.name;
+  $('thName').textContent = o.title || sc.name;
   view.z = 1; centerOn(S.hq.x + 350, S.hq.y - 250);
   buildRes(); buildReq(); $('log').innerHTML = '';
-  menuOpen = false; $('startOv').hidden = true; $('pauseOv').hidden = true;
-  log(`${sc.name} online. ${S.sel.length} units ready.`, 'good');
+  menuOpen = false; $('pauseOv').hidden = true; $('resultOv').hidden = true; $('retreatBtn').hidden = !S.camp;
+  log(`${o.title || sc.name} online. ${S.sel.length} units ready.`, 'good');
   S.sig = '!';
 }
 
@@ -265,7 +267,7 @@ function update(dt) {
     if (u) { u.tx = S.hq.x + 160 + Math.random() * 80; u.ty = S.hq.y - 160 - Math.random() * 80; log(`${u.t.name} has arrived.`, 'good'); }
     return false;
   });
-  for (const e of S.units) if (e.team === 'enemy') e.vis = S.units.some(p => p.team === 'player' && dist(p, e) <= p.t.stats.sight) || S.points.some(p => p.own === 'player' && dist(p, e) < 220);
+  for (const e of S.units) if (e.team === 'enemy') e.vis = !S.fog || S.units.some(p => p.team === 'player' && dist(p, e) <= p.t.stats.sight) || S.points.some(p => p.own === 'player' && dist(p, e) < 220);
   enemyThink(dt);
   for (const u of S.units) stepUnit(u, dt);
   S.later = S.later.filter(l => (l.t -= dt) > 0 || (l.fn(), false));
@@ -273,7 +275,8 @@ function update(dt) {
   for (const u of dead) {
     S.fx.push({ k: 'boom', x: u.x, y: u.y, r: u.t.stats.size * 2.2, t: .9, m: .9 });
     if (u.last && u.last.hp > 0) u.last.kills++;
-    if (u.team === 'player') log(`${u.t.name} lost.`, 'bad'); else if (u.vis) log(`Hostile ${u.t.name} destroyed.`, 'good');
+    if (u.team === 'player') { S.lost.push(u.t.name); log(`${u.t.name} lost.`, 'bad'); } else S.killed++;
+    if (u.team !== 'player' && u.vis) log(`Hostile ${u.t.name} destroyed.`, 'good');
   }
   if (dead.length) {
     S.units = S.units.filter(u => u.hp > 0);
@@ -290,6 +293,21 @@ function update(dt) {
     if (was !== p.own) log(p.own === 'player' ? `${p.name} captured.` : p.own === 'enemy' ? `${p.name} taken by the enemy.` : `${p.name} neutralised.`, p.own === 'player' ? 'good' : 'bad');
   }
   S.smokes = S.smokes.filter(s => s.until > S.time);
+  if (!S.over && S.time > 2) {
+    if (!S.units.some(u => u.team === 'enemy')) endBattle('win');
+    else if (!S.units.some(u => u.team === 'player') && !S.queue.length) endBattle('loss');
+  }
+}
+function endBattle(kind) {
+  S.over = true; endTargeting(); menuOpen = false; $('pauseOv').hidden = true;
+  const surv = S.units.filter(u => u.team === 'player').map(u => ({ ref: u.ref || null, type: u.t.id, hp: u.hp / u.t.stats.hp, kills: u.kills }));
+  S.queue.forEach(q => surv.push({ ref: null, type: q.id, hp: 1, kills: 0 }));
+  S.result = { kind, th: S.th, time: S.time, surv, lost: S.lost.slice(), killed: S.killed };
+  const head = { win: 'Victory', loss: 'Defeat', retreat: 'Withdrawn' }[kind];
+  $('resultOv').innerHTML = `<div class="panel menu"><h2 class="${kind === 'win' ? 'good' : 'bad'}">${head}</h2>
+  <dl><dt>Duration</dt><dd>${fmtT(S.time)}</dd><dt>Hostiles destroyed</dt><dd>${S.killed}</dd><dt>Units lost</dt><dd>${S.lost.length ? esc(S.lost.join(', ')) : 'None'}</dd><dt>Survivors</dt><dd>${surv.length}</dd></dl>
+  <button class="btn" data-res="ok">${S.camp ? 'Return to campaign' : 'Return to menu'}</button></div>`;
+  $('resultOv').hidden = false;
 }
 
 // ---------- rendering ----------
@@ -514,8 +532,8 @@ mm.addEventListener('contextmenu', e => e.preventDefault());
 
 document.addEventListener('click', e => {
   const t = e.target.closest('button'); if (!t) return;
-  if (t.dataset.th) return start(t.dataset.th);
-  if (!S) return;
+  if (t.dataset.res && S) { const res = S.result; $('resultOv').hidden = true; S = null; return API.onEnd && API.onEnd(res); }
+  if (!S || S.over) return;
   if (t.dataset.buy) return deploy(t.dataset.buy);
   if (t.dataset.i != null) return useSlot(+t.dataset.i);
   if (t.dataset.u) { const u = S.sel.find(x => x.id == t.dataset.u); if (!u) return; if (e.shiftKey) S.sel = S.sel.filter(x => x !== u); else if (S.pri !== u.t && S.sel.length > 1) S.pri = u.t; else { S.sel = [u]; S.pri = u.t; } return; }
@@ -541,11 +559,12 @@ function menu(m) {
   else if (m === 'settings') { show('menuSettings'); markSpeed(); }
   else if (m === 'controls') show('menuControls');
   else if (m === 'back') { show('menuMain'); $('menuMain').querySelector('.btn').focus(); }
-  else if (m === 'restart') start(S.th);
-  else if (m === 'theater') { menuOpen = false; $('pauseOv').hidden = true; $('startOv').hidden = false; S = null; }
+  else if (m === 'restart') start(S.th, S.o);
+  else if (m === 'retreat') endBattle('retreat');
+  else if (m === 'quit') { menuOpen = false; $('pauseOv').hidden = true; S = null; API.onQuit && API.onQuit(); }
 }
 addEventListener('keydown', e => {
-  if (!S) return;
+  if (!S || S.over) return;
   const k = e.key;
   if (k === 'Escape') { e.preventDefault(); if (S.targeting) return endTargeting(); return menuOpen ? menu('resume') : openMenu(); }
   if (menuOpen) return;
@@ -569,7 +588,7 @@ function frame(now) {
     const p = 700 * dt / view.z;
     if (keys.ArrowLeft) view.x -= p; if (keys.ArrowRight) view.x += p; if (keys.ArrowUp) view.y -= p; if (keys.ArrowDown) view.y += p;
     if (keys.ArrowLeft || keys.ArrowRight || keys.ArrowUp || keys.ArrowDown) clampView();
-    if (!S.paused && !menuOpen) update(dt * speed);
+    if (!S.paused && !menuOpen && !S.over) update(dt * speed);
     S.fx = S.fx.filter(f => (f.t -= dt) > 0);
     if ((hudT -= dt) <= 0) { hudT = .15; updateHUD(); }
     if ((mmT -= dt) <= 0) { mmT = .1; renderMinimap(); }
@@ -578,5 +597,6 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 resize(); requestAnimationFrame(frame);
-window.__game = { get S() { return S; }, start };
+const API = window.GameAPI = { get S() { return S; }, start, portrait, TYPES, opt, onEnd: null, onQuit: null, get speed() { return speed; }, set speed(v) { speed = v; markSpeed(); } };
+window.__game = API;
 }
