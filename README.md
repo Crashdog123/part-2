@@ -9,11 +9,11 @@ A playable RTS interface shell. Open `ui/index.html` in a browser (no build step
 ### Menus and campaign (`ui/menu.js`)
 
 - **Main menu:** Home, Singleplayer, Multiplayer, Extras, Credits, Options, Exit over a star-chart table.
-- **Singleplayer:** Continue conquest, Conquest (dynamic campaign), Quick battle.
-- **Create conquest:** name, faction and enemy pickers, region (surface or combined), difficulty, economy, campaign size, fog of war.
-- **Operation map:** sector graph between two HQs with threat stars. Attack any sector next to one you hold. Taking the enemy HQ wins.
+- **Singleplayer:** Continue conquest, Conquest (dynamic campaign), Quick battle (land).
+- **Create conquest:** name, faction and enemy pickers, difficulty, economy, campaign size, fog of war.
+- **Operation map:** planets connected by routes between two HQs. Your battlegroup moves one planet per day. Moving onto an enemy planet starts a land battle. Enemy battlegroups advance too, and when one reaches your battlegroup or HQ you fight a defensive battle. Taking the enemy HQ wins, losing your HQ loses.
 - **Army management:** operation day, front-line bar, Reinforcements / Veterans / Deployed card grids, crew list, preview and specifications, with Recruit, Resupply, Dismiss, Deploy and Withdraw. Heavier units unlock as you win battles.
-- Battles use the deployed units for that sector's theater. Survivors keep their damage and kills. Losses are permanent. Progress saves in the browser.
+- Every battle is a land battle using your deployed units. Survivors keep their damage and kills. Losses are permanent. Progress saves in the browser.
 
 ### Battle UI (`ui/game.js`)
 

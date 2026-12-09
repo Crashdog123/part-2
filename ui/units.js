@@ -93,7 +93,9 @@ window.GAME_DATA = {
       stats: { hp: 260, armor: 8, pen: 30, damage: 60, reload: 4.5, range: 420, sight: 220, speed: 28, size: 15 },
       weapons: ['Placeholder howitzer'], abilities: ['barrage', 'hunker'] },
 
-    // ---------------- SPACE (placeholders) ----------------
+    // ---------------- SPACE (placeholders, not used right now) ----------------
+    // All battles are land battles for now, so these never appear in game.
+    // Keep or delete them; they are here in case orbital play returns.
     { id: 'ph_s_fighter', name: 'PH Interceptor Wing', theater: 'space', cls: 'fighter', role: 'Strike craft',
       cost: { credits: 140, alloys: 20, fuel: 40 }, cmd: 2, build: 4,
       stats: { hp: 160, armor: 0, pen: 8, damage: 10, reload: 0.4, range: 160, sight: 360, speed: 130, size: 12, men: 3 },
