@@ -210,7 +210,7 @@ function start(th, o = {}) {
   (o.enemy || sc.enemy).forEach((id, i) => { const a = anchors[i % 4], u = mk(id, 'enemy', a.x + (r() - .5) * 120, a.y + (r() - .5) * 120); if (u) u.home = { x: u.x, y: u.y }; });
   S.sel = S.units.filter(u => u.team === 'player');
   $('thName').textContent = o.title || sc.name;
-  view.z = 1; centerOn(S.hq.x + 350, S.hq.y - 250);
+  view.z = 1.5; centerOn(S.hq.x + 350, S.hq.y - 250);
   buildRes(); buildReq(); $('log').innerHTML = '';
   menuOpen = false; $('pauseOv').hidden = true; $('resultOv').hidden = true; $('retreatBtn').hidden = !S.camp;
   log(`${o.title || sc.name} online. ${S.sel.length} units ready.`, 'good');
@@ -397,7 +397,7 @@ function endBattle(kind) {
 function drawUnit(u, sel) {
   const s = u.t.stats, k = s.size / 10;
   g.save(); g.translate(u.x, u.y);
-  if (sel) { g.strokeStyle = '#45c8d8'; g.lineWidth = 1.5; g.beginPath(); g.ellipse(0, 0, s.size + 6, s.size + 6, 0, 0, 7); g.stroke(); }
+  if (sel) { g.strokeStyle = '#45c8d8'; g.lineWidth = 1.5; g.beginPath(); g.ellipse(0, 0, s.size + 4, s.size + 4, 0, 0, 7); g.stroke(); }
   if (buff(u, 'shield')) { g.strokeStyle = '#7fd7ff88'; g.lineWidth = 3; g.beginPath(); g.arc(0, 0, s.size + 3, 0, 7); g.stroke(); }
   g.rotate(u.a); g.scale(k, k);
   if (window.Sprites && Sprites.has(u.t.cls)) {
@@ -405,6 +405,13 @@ function drawUnit(u, sel) {
     const sp = Sprites.get(u.t.cls, COL[u.team], s.size > 40 ? 512 : 256), h = SPR / 2;
     g.save(); g.translate(1.4, 2); g.globalAlpha = .4; g.drawImage(sp.shadow, -h, -h, SPR, SPR); g.restore();
     g.drawImage(sp.img, -h, -h, SPR, SPR);
+  } else if (u.t.cls === 'infantry') {
+    // soldiers are drawn at true scale (about 0.8 m, 2.6 px across); only the spacing scales with size
+    g.scale(1 / k, 1 / k);
+    g.fillStyle = COL[u.team] + '22'; g.beginPath(); g.arc(0, 0, s.size, 0, 7); g.fill();
+    const men = FORM.slice(0, aliveN(u)).map(([x, y]) => [x * k * 1.1, y * k * 1.1]);
+    for (const [x, y] of men) { g.fillStyle = '#0006'; g.beginPath(); g.arc(x + .5, y + .7, 1.3, 0, 7); g.fill(); }
+    for (const [x, y] of men) { g.fillStyle = COL.k; g.fillRect(x, y - .3, 2.4, .6); g.fillStyle = COL[u.team]; g.beginPath(); g.arc(x, y, 1.3, 0, 7); g.fill(); }
   } else {
     if (S.th === 'ground') { g.save(); g.translate(1.2, 1.6); g.globalAlpha = .35; for (const [p] of paths(u.t.cls, aliveN(u))) { g.fillStyle = '#000'; g.fill(p); } g.restore(); }
     const tc = isWalker(u.t.cls) ? paint(COL[u.team]) : COL[u.team];
@@ -412,7 +419,7 @@ function drawUnit(u, sel) {
   }
   g.restore();
   if (sel || opt.hp || u.hp < s.hp && u === hover) {
-    const w = s.size * 2, f = u.hp / s.hp;
+    const w = Math.max(18, s.size * 2), f = u.hp / s.hp;
     g.fillStyle = '#000a'; g.fillRect(u.x - w / 2 - 1, u.y - s.size - 11, w + 2, 5);
     g.fillStyle = f > .5 ? '#7ed6a5' : f > .25 ? '#f0c75e' : '#ff5a4e'; g.fillRect(u.x - w / 2, u.y - s.size - 10, w * f, 3);
   }
@@ -611,7 +618,7 @@ cv.addEventListener('dblclick', e => {
 cv.addEventListener('contextmenu', e => e.preventDefault());
 cv.addEventListener('wheel', e => {
   e.preventDefault(); const w = toWorld(e.clientX, e.clientY);
-  view.z = clamp(view.z * (e.deltaY < 0 ? 1.12 : 1 / 1.12), .45, 1.8);
+  view.z = clamp(view.z * (e.deltaY < 0 ? 1.12 : 1 / 1.12), .45, 4);
   view.x = w.x - e.clientX / view.z; view.y = w.y - e.clientY / view.z; clampView();
 }, { passive: false });
 let mmDrag = false;
