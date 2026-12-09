@@ -13,7 +13,7 @@ function paintSet(hex, liv) {
   const base = mix(rgb(liv && liv.p || hex), GUN, liv && liv.p ? .2 : .38);
   const out = { base: css(base), lite: css(mix(base, [255, 255, 255], .28)), dark: css(mix(base, [0, 0, 0], .45)), deep: css(mix(base, [0, 0, 0], .65)) };
   if (liv && liv.s) { const sc = mix(rgb(liv.s), GUN, .12); out.sec = css(sc); out.secD = css(mix(sc, [0, 0, 0], .35)); }
-  out.pat = liv && liv.pat || 'plain'; out.seed = liv && liv.seed || 1;
+  out.pat = liv && liv.pat || 'plain'; out.seed = liv && liv.seed || 1; out.fit = liv && liv.fit || null;
   return out;
 }
 
@@ -151,6 +151,15 @@ const W = {
     for (const bx of [8.6, 10.2, 11.8, 13.4]) p.solid(() => p.rrect(bx, y - 1.35 * k, .9, 2.7 * k, .3), p.steel(0, y - 1.3, 0, y + 1.3), { bev: .15, line: .14 });
     const { c } = p, g = c.createRadialGradient(17.4, y, 0, 17.4, y, 1.6 * k); g.addColorStop(0, '#e8fbff'); g.addColorStop(.4, '#7fd7ff'); g.addColorStop(1, 'rgba(60,160,255,0)');
     p.circ(17.4, y, 1.6 * k); c.fillStyle = g; c.fill();
+  },
+  fist(p, y) {
+    armHousing(p, -1, y - 3, 10, 6);
+    p.vent(1.5, y - 2, 3, 4, 4);
+    p.solid(() => p.rrect(8.6, y - 3.4, 5.4, 6.8, 1), p.darkSteel(8.6, y - 3, 14, y + 3), { bev: .5 });
+    p.rivets([[9.4, y - 2.7], [13.2, y - 2.7], [9.4, y + 2.7], [13.2, y + 2.7]], .22);
+    for (const f of [-2.3, 0, 2.3]) p.solid(() => p.poly([[13.6, y + f - .9], [17, y + f - .6], [18.2, y + f], [17, y + f + .6], [13.6, y + f + .9]]), p.steel(13.6, y + f - 1, 18, y + f + 1), { bev: .25, line: .16 });
+    const { c } = p, g = c.createRadialGradient(16, y, .5, 16, y, 5); g.addColorStop(0, 'rgba(150,220,255,.45)'); g.addColorStop(1, 'rgba(150,220,255,0)');
+    p.circ(16, y, 5); c.fillStyle = g; c.fill();
   },
   fusion(p, y) {
     armHousing(p, -1, y - 3.1, 13, 6.2);
@@ -371,8 +380,10 @@ function drawWarframe(p, P, rng) {
   const { c } = p;
   leg(p, P, -9.5, 10.5, 1, true); leg(p, P, 8.2, -10.5, -1, true);
   p.solid(() => p.circ(0, 0, 6), p.steel(-6, -6, 6, 6), { bev: 1 });
-  W.fusion(p, -11.6);
-  W.rotary(p, 11.4, 7.5, 1.35);
+  const fit = P.fit || {};
+  const armW = (id, y) => id === 'twin_heavy_rotary' ? W.rotary(p, y, 7.5, 1.35) : id === 'quake_mortar' ? W.cannon(p, y, 8, 1.45) : id === 'breach_fist' ? W.fist(p, y) : W.fusion(p, y);
+  armW(fit.left || 'fusion_cannon', -11.6);
+  armW(fit.right || 'twin_heavy_rotary', 11.4);
   const hull = [[8, 0], [7, -5.5], [3.5, -9], [-3, -10], [-9, -8], [-11, -3], [-11, 3], [-9, 8], [-3, 10], [3.5, 9], [7, 5.5]];
   const fill = p.lin(-8, -10, 6, 10, [[0, P.lite], [.5, P.base], [1, P.dark]]);
   p.solid(() => p.poly(hull), fill, { bev: 1.2 });
@@ -406,14 +417,18 @@ function drawWarframe(p, P, rng) {
   p.vent(-1.2, -3.4, 3, 6.8, 7);
   p.rivetLine(-1.6, -5.6, 5.8, -3.6, 5, .2); p.rivetLine(-1.6, 5.6, 5.8, 3.6, 5, .2);
   p.cable([[-3, -6.4], [-.5, -7.4], [2, -7.6], [4.4, -7.4]], .9); p.cable([[-3, 6.4], [-.5, 7.4], [2, 7.6], [4.4, 7.4]], .9);
-  c.save(); c.translate(-2.4, 0); spine(p, P, { rack: 9 }); c.restore();
+  const top = fit.top || 'apex_missiles';
+  if (top === 'apex_missiles') { c.save(); c.translate(-2.4, 0); spine(p, P, { rack: 9 }); c.restore(); }
+  else if (top === 'flak_battery') for (const sy of [-3, 3]) { p.solid(() => p.circ(-6, sy, 2.3), p.darkSteel(-8, sy - 2, -4, sy + 2), { bev: .4 }); for (const b of [-.9, -.3, .3, .9]) p.barrel(-5, sy + b, 4.2, .24); p.rivets([[-7.4, sy], [-6, sy - 1.6], [-6, sy + 1.6]], .17); }
+  else { p.solid(() => p.rrect(-10.5, -2.6, 7, 5.2, .6), p.darkSteel(-10, -2, -3, 2), { bev: .5 }); p.vent(-9.8, -1.8, 2.6, 3.6, 5); }
   for (const s of [-1, 1]) { p.solid(() => p.rrect(-13.4, s * 2 - 1.3, 2.6, 2.6, .5), p.darkSteel(-13, s * 2 - 1, -11, s * 2 + 1)); p.circ(-12.1, s * 2, .7); c.fillStyle = '#050505'; c.fill(); }
   head(p, P, 6.4, 1.1, false);
+  if (top === 'spinal_lance') { p.barrel(-4, 0, 21, .85, { bands: [2, 7, 12, 17] }); const g = c.createRadialGradient(17, 0, 0, 17, 0, 1.8); g.addColorStop(0, '#e8fbff'); g.addColorStop(.4, '#7fd7ff'); g.addColorStop(1, 'rgba(60,160,255,0)'); p.circ(17, 0, 1.8); c.fillStyle = g; c.fill(); }
   p.holes([[-6, -6.6], [2, 7.2], [-8.6, 2.2], [4.2, -7]]);
 }
 
 function render(cls, color, px, liv) {
-  const key = cls + color + px + (liv ? [liv.p, liv.s, liv.t, liv.pat, liv.seed].join() : ''); if (cache[key]) return cache[key];
+  const key = cls + color + px + (liv ? [liv.p, liv.s, liv.t, liv.pat, liv.seed, liv.fit && JSON.stringify(liv.fit)].join() : ''); if (cache[key]) return cache[key];
   TRIM = liv && liv.t || '#c3ccd3';
   const cv = document.createElement('canvas'); cv.width = cv.height = px;
   const c = cv.getContext('2d'); c.translate(px / 2, px / 2); c.scale(px / 40, px / 40);
@@ -429,6 +444,6 @@ window.Sprites = {
   has: cls => /^(strider_l|strider_m|strider_r|warframe|huntframe|battleframe)$/.test(cls),
   PATTERNS,
   get: (cls, color, px = 320, liv) => render(cls, color, px, liv),
-  url(cls, color, liv) { const k = cls + color + (liv ? [liv.p, liv.s, liv.t, liv.pat, liv.seed].join() : ''); if (!urls[k]) { const cv = render(cls, color, 384, liv).img; let u = ''; try { u = cv.toDataURL('image/webp', .9); } catch (e) {} urls[k] = u.startsWith('data:image/webp') ? u : cv.toDataURL(); } return urls[k]; }
+  url(cls, color, liv) { const k = cls + color + (liv ? [liv.p, liv.s, liv.t, liv.pat, liv.seed, liv.fit && JSON.stringify(liv.fit)].join() : ''); if (!urls[k]) { const cv = render(cls, color, 384, liv).img; let u = ''; try { u = cv.toDataURL('image/webp', .9); } catch (e) {} urls[k] = u.startsWith('data:image/webp') ? u : cv.toDataURL(); } return urls[k]; }
 };
 }

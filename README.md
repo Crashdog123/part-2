@@ -33,6 +33,13 @@ Unit scale is true to size at about 3.2 px per metre: a soldier is drawn about 0
 
 Paint schemes: every ship has its own livery (primary, secondary and trim colours from `liveries` in `units.js`). Each unit rolls a pattern when recruited (plain, stripe, chevrons, quartered, checks, hazard bands, splinter camo or centre band), takes the livery of the first ship it serves on, and keeps both for good, even after moving ships. New ships get a fresh livery. The paint shows in battle, on the ship forces screen (with swatches) and as samples in the codex.
 
+Weapons and damage rules live in `ui/weapons.js` (original rules, inspired by tabletop titan games but translated to real time):
+- **Ward shields** soak every hit until they collapse, then recharge after a few seconds without being hit. Wardbreaker weapons do triple damage to them.
+- **Armour zones** (head, body, legs) each have their own armour. Damage builds up per zone into criticals: sensors hit (worse accuracy), reactor breached (more heat, slower venting) or actuators hit (slower).
+- **Reactor heat** builds as heavy weapons fire. Above 75% the walker strains (slower reloads); at 100% it overloads, takes damage and its guns go quiet. The new Vent reactor ability dumps all heat but drops the shield.
+- **Weapons** have short and long range bands with their own accuracy, shots per volley, damage, penetration, heat and traits (Storm, Blast, Searing, Wardbreaker, Precise, Shred, Limited, Melee).
+- **Loadouts** are fixed when a walker is bought, except the Colossus Warframe, which can be refitted on the ship forces screen out of combat (arm: fusion cannon, twin heavy rotary, quake mortar or breach fist; carapace: apex missiles, spinal lance or flak battery). The refit shows on its sprite.
+
 ### Adding your own units
 
 All units are placeholders (`PH ...`). Edit **`ui/units.js`**: each entry sets name, theater, silhouette class, cost, command points, stats, weapons and abilities. The UI picks new entries up automatically. Abilities are defined in the same file.

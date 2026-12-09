@@ -231,6 +231,27 @@ body.targeting canvas#cv{cursor:crosshair}
 .sws i{width:9px;height:9px;border-radius:2px;border:1px solid #0008;display:inline-block}
 .cxl{display:flex;gap:4px;margin-top:6px}
 .cxl img{width:48px;height:48px;background:#2c3727;border-radius:3px;transform:rotate(-90deg)}
+.sysb{display:grid;grid-template-columns:auto 1fr;gap:3px 8px;align-items:center;font-size:12px;margin-top:6px}
+.sysb label{color:var(--dim,#8a96a0)}
+.sb{position:relative;height:12px;background:#0008;border:1px solid #ffffff14}
+.sb i{position:absolute;inset:0 auto 0 0;background:#7fd7ff}
+.sb.rx i{background:#ffb347}.sb.rx.hot i{background:#ff5a4e}
+.sb span{position:absolute;left:4px;top:0;font-size:10px;line-height:12px;color:#fff;text-shadow:0 1px 1px #000}
+.zones{display:flex;gap:4px;margin-top:5px;flex-wrap:wrap}
+.zn{font-size:11px;padding:1px 6px;border:1px solid #ffffff22;color:#cfd8de}
+.zn.dmg{border-color:#f0c75e;color:#f0c75e}.zn.crit{border-color:#ff5a4e;color:#ff8a7e}
+.wtab{border-collapse:collapse;font-size:11.5px;width:100%;align-self:start}
+.wtab th{font-weight:500;color:#8a96a0;text-align:right;padding:1px 4px}
+.wtab th:first-child,.wtab td:first-child{text-align:left}
+.wtab td{text-align:right;padding:2px 4px;border-top:1px solid #ffffff0d;white-space:nowrap}
+.wtab td small{display:block;color:#8a96a0;font-size:10px}
+.fit{list-style:none;margin:0;padding:0;font-size:12.5px}
+.fit li{padding:5px 0;border-top:1px solid #ffffff10}
+.fit select{margin-left:8px;background:#11181d;color:#e6edf2;border:1px solid #45c8d866;font:inherit;padding:2px 4px}
+.fit li div{margin-top:2px}
+.weap.wl li{font-size:12px;display:block}
+.weap.wl .sl{color:#e6edf2;font-weight:600}
+.cdet>section{overflow:auto}
 </style>
 </head>
 <body>
@@ -310,6 +331,7 @@ body.targeting canvas#cv{cursor:crosshair}
 </div>
 
 <script src="units.js"></script>
+<script src="weapons.js"></script>
 <script src="sprites.js"></script>
 <script src="game.js"></script>
 <script src="menu.js"></script>

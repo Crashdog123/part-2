@@ -191,9 +191,28 @@ function genSpace(r) {
 }
 
 // ---------- state ----------
+// ---------- weapons, ward shields, armour zones, reactor heat (data in weapons.js) ----------
+const WD = window.WEAPON_DATA || { WEAPONS: {}, UNITS: {}, TRAITS: {}, RULES: {} }, WR = WD.RULES;
+for (const t of Object.values(TYPES)) {
+  t.def = WD.UNITS[t.id] || null;
+  if (t.def) { t.weapons = t.def.slots.map(sl => `${WD.WEAPONS[sl.fit].name} (${sl.name.toLowerCase()})`); t.stats.range = Math.max(...t.def.slots.map(sl => WD.WEAPONS[sl.fit].range[1])); }
+}
+function baseWeapon(t) { // placeholders: one weapon built from their plain stats
+  const s = t.stats;
+  return { name: t.weapons[0] || 'Main weapon', range: [s.range * .5, s.range], acc: [.1, -.05], shots: 1, dmg: s.damage, pen: s.pen, reload: s.reload, heat: 0, traits: t.cls === 'artillery' ? { blast: 40 } : {}, fx: s.damage >= 50 ? 'shell' : 'bullet' };
+}
+const fitOf = (t, fit) => t.def ? t.def.slots.map(sl => ({ slot: sl, w: WD.WEAPONS[(fit && fit[sl.id] && (sl.options || []).includes(fit[sl.id])) ? fit[sl.id] : sl.fit] })) : [{ slot: null, w: baseWeapon(t) }];
+function arm(u, fit) {
+  u.fit = fit || null;
+  u.wp = fitOf(u.t, fit).map(m => ({ ...m, rl: Math.random() * m.w.reload, ammo: m.w.traits.limited || -1 }));
+  u.range = Math.max(...u.wp.map(m => m.w.range[1]));
+  const d = u.t.def;
+  u.sh = d ? d.shield.max : 0; u.shT = 99; u.heat = 0; u.quiet = 0; u.zd = { head: 0, body: 0, legs: 0 }; u.crit = {};
+}
 function mk(id, team, x, y) {
   const t = TYPES[id]; if (!t) return null;
   const u = { id: uid++, t, team, x: clamp(x, 20, W - 20), y: clamp(y, 20, H - 20), a: team === 'player' ? -.7 : 2.4, hp: t.stats.hp, tx: null, ty: null, tgt: null, am: false, hold: false, rl: Math.random() * t.stats.reload, cd: {}, bf: {}, pend: null, kills: 0, vis: team === 'player', home: null, last: null };
+  arm(u);
   const L = S.liv && S.liv[team]; if (L) u.paint = { ...L, pat: L.pats[Math.floor(Math.random() * L.pats.length)], seed: 1 + Math.floor(Math.random() * 1e6) };
   S.units.push(u); return u;
 }
@@ -215,7 +234,7 @@ function start(th, o = {}) {
   S.liv = { player: o.livery || battleLivery('player', r), enemy: battleLivery('enemy', r) };
   if (!S.liv.player.pats) S.liv.player.pats = (D.liveries || {}).patterns || ['plain'];
   const mine = o.roster || sc.player.map(id => ({ type: id }));
-  mine.forEach((rr, i) => { const u = mk(rr.type, 'player', S.hq.x + 90 + (i % 4) * 50, S.hq.y - 90 - Math.floor(i / 4) * 50); if (u) { u.ref = rr.id || null; if (rr.paint) u.paint = rr.paint; if (rr.hp != null) u.hp = Math.max(1, rr.hp * u.t.stats.hp); u.kills = rr.kills || 0; } });
+  mine.forEach((rr, i) => { const u = mk(rr.type, 'player', S.hq.x + 90 + (i % 4) * 50, S.hq.y - 90 - Math.floor(i / 4) * 50); if (u) { u.ref = rr.id || null; if (rr.paint) u.paint = rr.paint; if (rr.fit) { arm(u, rr.fit); u.paint = { ...(u.paint || { p: COL.player }), fit: rr.fit }; } if (rr.hp != null) u.hp = Math.max(1, rr.hp * u.t.stats.hp); u.kills = rr.kills || 0; } });
   const anchors = [S.points[2], S.points[3], S.points[1], S.ehq];
   (o.enemy || sc.enemy).forEach((id, i) => { const a = anchors[i % 4], u = mk(id, 'enemy', a.x + (r() - .5) * 120, a.y + (r() - .5) * 120); if (u) u.home = { x: u.x, y: u.y }; });
   S.sel = S.units.filter(u => u.team === 'player');
@@ -245,6 +264,7 @@ function orderMove(list, x, y, am) {
 function exec(u, id, x, y) {
   const ab = AB[id]; u.cd[id] = ab.cd || 0;
   if (ab.effect === 'speed') u.bf.speed = { mult: ab.mult, until: S.time + ab.dur };
+  else if (ab.effect === 'vent') { u.heat = 0; u.sh = 0; u.shT = 0; S.fx.push({ k: 'ring', x: u.x, y: u.y, r: u.t.stats.size + 18, c: '#ffd27a', t: .8, m: .8 }); }
   else if (ab.effect === 'shield') u.bf.shield = { until: S.time + ab.dur };
   else if (ab.effect === 'heal') { u.hp = Math.min(u.t.stats.hp, u.hp + u.t.stats.hp * ab.amount); S.fx.push({ k: 'ring', x: u.x, y: u.y, r: u.t.stats.size + 14, c: '#7ed6a5', t: .8, m: .8 }); }
   else if (ab.effect === 'smoke') { S.smokes.push({ x, y, r: ab.radius, until: S.time + ab.dur }); S.fx.push({ k: 'tr', x1: u.x, y1: u.y, x2: x, y2: y, c: '#cfd6db', t: .3, m: .3 }); }
@@ -292,40 +312,88 @@ function nearestFoe(u, r) {
   return best;
 }
 const inSmoke = p => S.smokes.some(s => Math.hypot(s.x - p.x, s.y - p.y) < s.r);
-function shoot(u, e) {
-  const s = u.t.stats, hitP = .85 * (inSmoke(e) ? .45 : 1) * (inSmoke(u) ? .7 : 1);
-  const hit = Math.random() < hitP;
-  const tx = hit ? e.x : e.x + (Math.random() - .5) * 50, ty = hit ? e.y : e.y + (Math.random() - .5) * 50;
-  const heavy = s.damage >= 50;
-  S.fx.push({ k: 'tr', x1: u.x, y1: u.y, x2: tx, y2: ty, c: u.team === 'player' ? '#9fe0ff' : '#ffa08f', t: heavy ? .2 : .1, m: heavy ? .2 : .1, w: heavy ? 2.5 : 1.2 });
-  if (heavy) S.fx.push({ k: 'boom', x: tx, y: ty, r: 14, t: .35, m: .35 });
-  if (!hit) return;
-  const arm = e.t.stats.armor, mult = arm ? clamp(s.pen / arm, .15, 1) : 1;
-  e.hp -= s.damage * mult * (buff(e, 'shield') ? .5 : 1) * (1 + .1 * vet(u)); e.last = u;
+const FXC = { bullet: ['#9fe0ff', '#ffa08f'], shell: ['#ffe2a8', '#ffc28f'], beam: ['#c9f4ff', '#ffb3a8'], missile: ['#ffd27a', '#ffd27a'], blade: ['#ffffff', '#ffffff'] };
+function pickZone(precise) { const wts = precise ? WR.preciseWeights : WR.zoneWeights; let r = Math.random() * (wts.head + wts.body + wts.legs); for (const z of ['head', 'body', 'legs']) { if ((r -= wts[z]) < 0) return z; } return 'body'; }
+const CRIT = { head: 'sensors hit', body: 'reactor breached', legs: 'actuators hit' };
+function critical(e, z) {
+  if (e.crit[z]) return; e.crit[z] = true;
+  S.fx.push({ k: 'ring', x: e.x, y: e.y, r: e.t.stats.size + 8, c: '#ff8a3d', t: .6, m: .6 });
+  if (e.team === 'player' || e.vis) log(`${e.team === 'player' ? '' : 'Hostile '}${e.t.name}: ${CRIT[z]}.`, e.team === 'player' ? 'bad' : 'good');
+}
+// one hit landing on a unit: shield first, then a zone of armour
+function hitUnit(e, w, dmg, src, d) {
+  e.shT = 0; e.last = src;
+  if (e.sh > 0) {
+    e.sh -= dmg * (w.traits.breaker ? 3 : 1); e.shHit = S.time;
+    if (e.sh <= 0) { e.sh = 0; S.fx.push({ k: 'ring', x: e.x, y: e.y, r: e.t.stats.size * 1.3 + 6, c: '#7fd7ff', t: .6, m: .6 }); if (e.team === 'player') log(`${e.t.name}: ward shield down.`, 'bad'); }
+    return;
+  }
+  const def = e.t.def, z = def ? pickZone(w.traits.precise) : 'body', armr = def ? def.zones[z] : e.t.stats.armor;
+  const pen = w.pen * (w.traits.sear && d <= w.range[0] ? 2 : 1), mult = armr ? clamp(pen / armr, .15, 1) : 1;
+  const dealt = dmg * mult * (buff(e, 'shield') ? .5 : 1) * (1 + .1 * vet(src));
+  e.hp -= dealt;
+  if (def && e.hp > 0) { e.zd[z] += dealt; if (e.zd[z] > e.t.stats.hp * WR.zoneShare[z] * .5 || (w.traits.shred && mult > .5 && Math.random() < .25)) critical(e, z); }
+}
+function fireWeapon(u, m, e) {
+  const w = m.w, d = dist(u, e) - e.t.stats.size;
+  let acc = WR.baseHit + (d <= w.range[0] ? w.acc[0] : w.acc[1]) + e.t.stats.size * WR.sizeBonus - (u.crit.head ? .2 : 0);
+  acc = clamp(acc * (inSmoke(e) ? .55 : 1) * (inSmoke(u) ? .75 : 1), .05, .97);
+  const col = FXC[w.fx || 'bullet'][u.team === 'player' ? 0 : 1], big = w.dmg >= 60 || w.fx === 'beam';
+  for (let i = 0; i < w.shots; i++) {
+    let hits = Math.random() < acc ? 1 : 0;
+    if (hits && w.traits.storm && Math.random() < .25) hits++;
+    const sc = hits ? 0 : 40 + d * .08, tx = e.x + (Math.random() - .5) * sc + (hits ? (Math.random() - .5) * e.t.stats.size : 0), ty = e.y + (Math.random() - .5) * sc + (hits ? (Math.random() - .5) * e.t.stats.size : 0);
+    if (i < 4) S.fx.push({ k: 'tr', x1: u.x, y1: u.y, x2: tx, y2: ty, c: col, t: big ? .25 : .1, m: big ? .25 : .1, w: w.fx === 'beam' ? 1.5 + w.dmg / 90 : big ? 2.5 : 1.1 });
+    for (let h = 0; h < hits; h++) hitUnit(e, w, w.dmg, u, d);
+    if (w.traits.blast) {
+      const r = w.traits.blast; S.fx.push({ k: 'boom', x: tx, y: ty, r: r * .8, t: .4, m: .4 });
+      for (const o of S.units) if (o.team !== u.team && o !== e && o.hp > 0 && Math.hypot(o.x - tx, o.y - ty) < r + o.t.stats.size) hitUnit(o, w, w.dmg * .6, u, d);
+    } else if (big) S.fx.push({ k: 'boom', x: tx, y: ty, r: 10, t: .3, m: .3 });
+  }
+  if (m.ammo > 0) m.ammo--;
+  const rd = u.t.def && u.t.def.reactor;
+  if (rd) u.heat += w.heat * (u.crit.body ? 1.3 : 1);
+}
+// shields recharge, the reactor vents, and an overloaded reactor bites back
+function systems(u, dt) {
+  const d = u.t.def; if (!d) return;
+  u.shT += dt; if (u.shT > d.shield.delay && u.sh < d.shield.max) u.sh = Math.min(d.shield.max, u.sh + d.shield.regen * dt);
+  u.quiet = Math.max(0, u.quiet - dt);
+  u.heat = Math.max(0, u.heat - d.reactor.vent * (u.crit.body ? .5 : 1) * dt);
+  if (u.heat >= d.reactor.max) {
+    u.hp -= u.t.stats.hp * WR.overloadDamage; u.quiet = WR.overloadQuiet; u.heat = d.reactor.max * .6;
+    S.fx.push({ k: 'boom', x: u.x, y: u.y, r: u.t.stats.size * 1.2, t: .6, m: .6 });
+    if (u.team === 'player' || u.vis) log(`${u.team === 'player' ? '' : 'Hostile '}${u.t.name}: reactor overload!`, u.team === 'player' ? 'bad' : 'good');
+  }
 }
 function stepUnit(u, dt) {
   const s = u.t.stats;
   for (const k in u.cd) u.cd[k] = Math.max(0, u.cd[k] - dt);
-  u.rl -= dt;
+  const strain = u.t.def && u.heat > u.t.def.reactor.max * WR.strain ? .65 : 1;
+  for (const m of u.wp) m.rl -= dt * strain;
+  systems(u, dt);
   if (u.pend) { const p = u.pend, ab = AB[p.ab]; if (Math.hypot(u.x - p.x, u.y - p.y) <= ab.range) { exec(u, p.ab, p.x, p.y); u.pend = null; u.tx = null; } else { u.tx = p.x; u.ty = p.y; } }
   if (u.tgt && (u.tgt.hp <= 0 || (u.team === 'player' && !u.tgt.vis))) u.tgt = null;
   const tg = u.tgt, tgD = tg ? dist(u, tg) - tg.t.stats.size : 0;
-  const near = nearestFoe(u, s.range);
-  const fireAt = tg && tgD <= s.range ? tg : near;
+  const near = nearestFoe(u, u.range);
+  const fireAt = tg && tgD <= u.range ? tg : near;
   let mx = null, my = null;
-  if (tg && tgD > s.range * .9 && !u.hold) { mx = tg.x; my = tg.y; }
+  if (tg && tgD > u.range * .9 && !u.hold) { mx = tg.x; my = tg.y; }
   else if (!tg && u.tx != null && !(u.am && near) && !u.hold) { mx = u.tx; my = u.ty; }
   else if (!tg && u.tx != null && u.hold && !u.pend) { mx = u.tx; my = u.ty; }
   let face = null;
   if (mx != null) {
     const dx = mx - u.x, dy = my - u.y, d = Math.hypot(dx, dy);
-    const sp = s.speed * (buff(u, 'speed')?.mult || 1) * (buff(u, 'slow')?.mult || 1) * dt;
+    const sp = s.speed * (u.crit.legs ? .6 : 1) * (buff(u, 'speed')?.mult || 1) * (buff(u, 'slow')?.mult || 1) * dt;
     if (d <= Math.max(3, sp)) { u.x = mx; u.y = my; if (mx === u.tx && my === u.ty) { u.tx = null; u.am = false; } }
     else { u.x += dx / d * sp; u.y += dy / d * sp; face = Math.atan2(dy, dx); }
   }
   if (fireAt) face = Math.atan2(fireAt.y - u.y, fireAt.x - u.x);
   if (face != null) { let da = face - u.a; da = Math.atan2(Math.sin(da), Math.cos(da)); u.a += clamp(da, -5 * dt, 5 * dt); }
-  if (fireAt && u.rl <= 0) { shoot(u, fireAt); u.rl = s.reload; }
+  if (fireAt && !u.quiet) {
+    const fd = dist(u, fireAt) - fireAt.t.stats.size;
+    for (const m of u.wp) if (m.rl <= 0 && m.ammo !== 0 && fd <= m.w.range[1]) { fireWeapon(u, m, fireAt); m.rl = m.w.reload; }
+  }
 }
 function enemyThink(dt) {
   S.wave -= dt; S.reinf -= dt;
@@ -408,6 +476,7 @@ function drawUnit(u, sel) {
   const s = u.t.stats, k = s.size / 10;
   g.save(); g.translate(u.x, u.y);
   if (sel) { g.strokeStyle = '#45c8d8'; g.lineWidth = 1.5; g.beginPath(); g.ellipse(0, 0, s.size + 4, s.size + 4, 0, 0, 7); g.stroke(); }
+  if (u.sh > 0) { const hit = u.shHit && S.time - u.shHit < .25, f = u.sh / u.t.def.shield.max; g.strokeStyle = hit ? 'rgba(170,235,255,.85)' : `rgba(127,215,255,${.12 + .25 * f})`; g.lineWidth = hit ? 2.5 : 1.2; g.beginPath(); g.arc(0, 0, s.size * 1.15 + 3, 0, 7); g.stroke(); if (hit) { g.fillStyle = 'rgba(127,215,255,.12)'; g.fill(); } }
   if (buff(u, 'shield')) { g.strokeStyle = '#7fd7ff88'; g.lineWidth = 3; g.beginPath(); g.arc(0, 0, s.size + 3, 0, 7); g.stroke(); }
   g.rotate(u.a); g.scale(k, k);
   if (window.Sprites && Sprites.has(u.t.cls)) {
@@ -432,6 +501,11 @@ function drawUnit(u, sel) {
     const w = Math.max(18, s.size * 2), f = u.hp / s.hp;
     g.fillStyle = '#000a'; g.fillRect(u.x - w / 2 - 1, u.y - s.size - 11, w + 2, 5);
     g.fillStyle = f > .5 ? '#7ed6a5' : f > .25 ? '#f0c75e' : '#ff5a4e'; g.fillRect(u.x - w / 2, u.y - s.size - 10, w * f, 3);
+    if (u.t.def) {
+      g.fillStyle = '#000a'; g.fillRect(u.x - w / 2 - 1, u.y - s.size - 16, w + 2, 5);
+      g.fillStyle = '#7fd7ff'; g.fillRect(u.x - w / 2, u.y - s.size - 15, w * u.sh / u.t.def.shield.max, 1.5);
+      const hf = u.heat / u.t.def.reactor.max; g.fillStyle = hf > WR.strain ? '#ff5a4e' : '#ffb347'; g.fillRect(u.x - w / 2, u.y - s.size - 13.2, w * Math.min(1, hf), 1.2);
+    }
   }
 }
 let hover = null;
@@ -468,7 +542,7 @@ function render() {
   for (const u of S.sel) {
     if (u.tx != null) { g.strokeStyle = u.am ? '#ff9a4e88' : '#45c8d888'; g.beginPath(); g.moveTo(u.x, u.y); g.lineTo(u.tx, u.ty); g.stroke(); }
     if (u.tgt) { g.strokeStyle = '#ff5a4e99'; g.beginPath(); g.moveTo(u.x, u.y); g.lineTo(u.tgt.x, u.tgt.y); g.stroke(); }
-    if (opt.sight) { g.strokeStyle = '#ffffff30'; g.beginPath(); g.arc(u.x, u.y, u.t.stats.sight, 0, 7); g.stroke(); g.strokeStyle = '#ff5a4e40'; g.beginPath(); g.arc(u.x, u.y, u.t.stats.range, 0, 7); g.stroke(); }
+    if (opt.sight) { g.strokeStyle = '#ffffff30'; g.beginPath(); g.arc(u.x, u.y, u.t.stats.sight, 0, 7); g.stroke(); g.strokeStyle = '#ff5a4e40'; g.beginPath(); g.arc(u.x, u.y, u.range || u.t.stats.range, 0, 7); g.stroke(); }
   }
   g.setLineDash([]);
   for (const u of S.units) if (u.vis) drawUnit(u, selSet.has(u) || u === S.insp);
@@ -535,6 +609,17 @@ function buildSel() {
   const sl = slots(), sel = S.sel.length > 0, allHold = sel && S.sel.every(u => u.hold);
   $('grid').innerHTML = sl.map((id, i) => id ? `<button class="slot${id === 'hold' && allHold ? ' on' : ''}${S.targeting === id ? ' arm' : ''}" data-i="${i}" data-tip="ab:${id}" ${sel ? '' : 'disabled'}><kbd>${KEYS[i]}</kbd>${icon(AB[id])}<span class="cd" style="height:0"></span><span class="cdt"></span></button>` : `<button class="slot" disabled><kbd>${KEYS[i]}</kbd></button>`).join('');
 }
+const traitTxt = w => Object.entries(w.traits).map(([k, v]) => (WD.TRAITS[k] || { name: k }).name + (v > 1 ? ` (${v})` : '')).join(', ');
+function sysHTML(u) {
+  const d = u.t.def, z = k => { const f = u.zd[k] / (u.t.stats.hp * WR.zoneShare[k]); return `<span class="zn${u.crit[k] ? ' crit' : f > .2 ? ' dmg' : ''}" title="Armour ${d.zones[k]}">${k[0].toUpperCase() + k.slice(1)} ${d.zones[k]}${u.crit[k] ? ' · ' + CRIT[k] : ''}</span>`; };
+  const hf = u.heat / d.reactor.max;
+  return `<div class="sysb"><label>Ward shield</label><div class="sb sh"><i style="width:${u.sh / d.shield.max * 100}%"></i><span>${Math.ceil(u.sh)} / ${d.shield.max}</span></div>
+    <label>Reactor</label><div class="sb rx${hf > WR.strain ? ' hot' : ''}"><i style="width:${Math.min(100, hf * 100)}%"></i><span>${u.quiet ? 'OVERLOAD' : hf > WR.strain ? 'Straining' : Math.round(hf * 100) + '%'}</span></div></div>
+    <div class="zones">${['head', 'body', 'legs'].map(z).join('')}</div>`;
+}
+function wpnHTML(u) {
+  return `<table class="wtab"><tr><th>Weapon</th><th>Range</th><th>Shots</th><th>Dmg</th><th>Pen</th><th>Heat</th><th></th></tr>${u.wp.map(m => { const w = m.w; return `<tr title="${esc(traitTxt(w))}"><td>${esc(w.name)}<small>${esc(traitTxt(w))}</small></td><td>${w.range[0]}/${w.range[1]}</td><td>${w.shots}</td><td>${w.dmg}</td><td>${w.pen}</td><td>${w.heat}</td><td>${m.ammo === 0 ? '<b class="bad">empty</b>' : u.quiet ? '—' : m.rl <= 0 ? '●' : '○'}${m.ammo > 0 ? ` ${m.ammo}` : ''}</td></tr>`; }).join('')}</table>`;
+}
 function infoHTML() {
   const focus = S.pri ? S.sel.filter(u => u.t === S.pri) : S.insp ? [S.insp] : [];
   if (!focus.length) return `<div class="empty">No unit selected.<br>Drag across your forces to select them, or click an enemy to inspect it.</div>`;
@@ -546,8 +631,8 @@ function infoHTML() {
   <div class="ux"><h2>${esc(t.name)}${n > 1 ? ` ×${n}` : ''}</h2><div class="role">${esc(t.role)} · ${team === 'player' ? esc(D.factions.player.name) : '<span style="color:var(--foe)">Hostile</span>'}</div>
   <div class="vet">${'▲'.repeat(vet(top))}${'△'.repeat(3 - vet(top))}</div>
   <div class="hpbar"><i style="width:${hp / max * 100}%"></i><span>${Math.ceil(hp)} / ${max}</span></div>
-  <ul class="weap">${t.weapons.map(w => `<li>${esc(w)}</li>`).join('')}</ul><div class="buffs">${bf.map(b => `<span>${b}</span>`).join('')}</div></div>
-  <dl class="stats"><dt>Armor</dt><dd>${s.armor}</dd><dt>Penetration</dt><dd>${s.pen}</dd><dt>Damage</dt><dd>${s.damage}${s.men ? ' ×' + s.men : ''}</dd><dt>Reload</dt><dd>${s.reload} s</dd><dt>Range</dt><dd>${s.range}</dd><dt>Speed</dt><dd>${s.speed}</dd><dt>Sight</dt><dd>${s.sight}</dd><dt>Kills</dt><dd>${focus.reduce((a, u) => a + u.kills, 0)}</dd></dl>`;
+  ${t.def ? sysHTML(focus[0]) : `<ul class="weap">${t.weapons.map(w => `<li>${esc(w)}</li>`).join('')}</ul>`}<div class="buffs">${bf.map(b => `<span>${b}</span>`).join('')}</div></div>
+  ${t.def ? wpnHTML(focus[0]) : `<dl class="stats"><dt>Armor</dt><dd>${s.armor}</dd><dt>Penetration</dt><dd>${s.pen}</dd><dt>Damage</dt><dd>${s.damage}${s.men ? ' ×' + s.men : ''}</dd><dt>Reload</dt><dd>${s.reload} s</dd><dt>Range</dt><dd>${s.range}</dd><dt>Speed</dt><dd>${s.speed}</dd><dt>Sight</dt><dd>${s.sight}</dd><dt>Kills</dt><dd>${focus.reduce((a, u) => a + u.kills, 0)}</dd></dl>`}`;
 }
 function updateHUD() {
   D.resources.forEach(r => { $('r_' + r.id).textContent = Math.floor(S.res[r.id]); $('i_' + r.id).textContent = '+' + (r.base + r.perPoint * S.points.filter(p => p.own === 'player').length) * 60 + '/m'; });
