@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Command UI Prototype</title>
-<meta name="claude:search" content="A playable real-time strategy interface prototype for a space and ground warfare game. Players start from a main menu, set up a conquest campaign across a sector map, manage their army of reinforcements and veterans, then fight battles on a surface or orbital theater, select placeholder units, give move and attack orders, use abilities from a hotkey grid, capture points for income and deploy reinforcements. It has a top resource bar, minimap, unit panel with portrait and stats, squad bar and pause menu in a dark sci-fi military style, like a classic RTS HUD.">
+<meta name="claude:search" content="A playable real-time strategy interface prototype for a space and ground warfare game. Players start from a main menu, set up a conquest campaign on a galaxy map, move several ships between planets each turn, manage the units aboard each ship, and fight land battles, select placeholder units, give move and attack orders, use abilities from a hotkey grid, capture points for income and deploy reinforcements. It has a top resource bar, minimap, unit panel with portrait and stats, squad bar and pause menu in a dark sci-fi military style, like a classic RTS HUD.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -201,6 +201,23 @@ body.targeting canvas#cv{cursor:crosshair}
 .opmap .bar{display:flex;align-items:center;gap:12px;margin-top:12px;flex-wrap:wrap}.opmap .bar span{flex:1;color:var(--dim)}
 .phl{position:absolute;right:10px;top:10px;background:#000b;color:var(--gold);font:600 11px "Chakra Petch";padding:2px 8px}
 #dlg,#resultOv{z-index:30}
+.dim{color:var(--dim);font-size:13px}
+.gtop{grid-template-columns:auto minmax(0,1fr) auto}.gstat{display:flex;gap:22px;justify-content:center;flex-wrap:wrap;color:var(--dim)}.gstat b,.gstat span{display:inline;color:var(--ink);font-family:"Chakra Petch"}.gstat>span{color:var(--dim);font-family:Barlow}
+.gbtns,.tabs{display:flex;gap:6px;flex-wrap:wrap}.tabs{justify-content:center}
+.fightbar{display:flex;align-items:center;gap:12px;border-color:var(--foe)}.fightbar span{flex:1}
+.gmain{flex:1;min-height:0;display:grid;grid-template-columns:290px minmax(0,1fr);gap:8px}
+.gside{padding:10px;display:flex;flex-direction:column;gap:8px;min-height:0;overflow:auto}
+.gside h3{margin:0;font:600 14px "Chakra Petch";display:flex;justify-content:space-between}.gside h3 span{color:var(--dim)}
+.flist{display:flex;flex-direction:column;gap:6px}
+.fcard{display:grid;grid-template-columns:1fr auto;gap:2px 8px;text-align:left;background:#0c1115;border:1px solid var(--edge);padding:8px 10px;cursor:pointer;color:var(--ink)}
+.fcard.sel{border-color:var(--acc);box-shadow:inset 3px 0 0 var(--acc)}.fcard b{font-family:"Chakra Petch"}.fcard>span:nth-of-type(1){color:var(--dim);font-size:13px;grid-column:1}
+.fcard small{grid-column:1/-1;color:var(--dim)}.pips{grid-row:1/3;grid-column:2;display:flex;gap:3px;align-items:center}.pips i{width:9px;height:9px;border:1px solid var(--gold);transform:rotate(45deg)}.pips i.on{background:var(--gold)}
+.pinfo{border-top:1px solid var(--edge);padding-top:8px;font-size:14px}.pinfo p{margin:4px 0}.pinfo h3{font-size:16px}
+.gmap{padding:0;overflow:hidden;position:relative;min-height:300px}.gmap svg{position:absolute;inset:0;width:100%;height:100%}
+.gmap .node{cursor:pointer}
+#xSel{font:14px Barlow;background:#0a0e11;color:var(--ink);border:1px solid var(--edge2);padding:3px 6px;margin-left:6px}
+@media(max-width:900px){.gmain{grid-template-columns:1fr;grid-template-rows:auto 60vh;overflow:auto}.gtop{grid-template-columns:1fr}}
+
 .good{color:var(--ok)}.bad{color:var(--foe)}
 #resultOv dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:0 0 10px;font-size:14px}#resultOv dt{color:var(--dim)}#resultOv dd{margin:0}
 @media(max-width:900px){.cmain{grid-template-columns:1fr;overflow:auto}.ccol{min-height:220px}.cdet{grid-template-columns:1fr 1fr}.cdet .crew{display:none}.form{grid-template-columns:1fr}.opts{grid-template-columns:repeat(2,minmax(0,1fr))}.camp{overflow:auto}}

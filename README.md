@@ -6,14 +6,15 @@ Long-term space and land warfare strategy game.
 
 A playable RTS interface shell. Open `ui/index.html` in a browser (no build step).
 
-### Menus and campaign (`ui/menu.js`)
+### Menus and galaxy campaign (`ui/menu.js`)
 
-- **Main menu:** Home, Singleplayer, Multiplayer, Extras, Credits, Options, Exit over a star-chart table.
-- **Singleplayer:** Continue conquest, Conquest (dynamic campaign), Quick battle (land).
+- **Main menu:** Home, Singleplayer, Multiplayer, Extras, Credits, Options, Exit.
+- **Singleplayer:** Continue conquest, Conquest (galaxy campaign), Quick battle (land).
 - **Create conquest:** name, faction and enemy pickers, difficulty, economy, campaign size, fog of war.
-- **Operation map:** planets connected by routes between two HQs. Your battlegroup moves one planet per day. Moving onto an enemy planet starts a land battle. Enemy battlegroups advance too, and when one reaches your battlegroup or HQ you fight a defensive battle. Taking the enemy HQ wins, losing your HQ loses.
-- **Army management:** operation day, front-line bar, Reinforcements / Veterans / Deployed card grids, crew list, preview and specifications, with Recruit, Resupply, Dismiss, Deploy and Withdraw. Heavier units unlock as you win battles.
-- Every battle is a land battle using your deployed units. Survivors keep their damage and kills. Losses are permanent. Progress saves in the browser.
+- **Galaxy map (turn based):** planets linked by hyperlanes between your Home World and the enemy capital. You command several ships, and each one carries its own force. Each ship has a limited number of jumps per turn (`campaign.fleetMoves`), then it is exhausted until you press End turn. Moving onto an empty or enemy-held planet takes it. Moving onto a planet with an enemy fleet forces a land battle. Enemy fleets move on their turn, take planets and attack your ships. New ships are commissioned at your Home World.
+- **Ship forces screen:** per-ship tabs, Reinforcements recruited straight onto the selected ship, that ship's units, and a Transfer column for another ship at the same planet. Transfers only work out of combat. Resupply and Dismiss work as before, and heavier units unlock as you win.
+- Battles use every unit aboard your ships at that planet against the enemy fleet's units. Survivors keep damage and kills, a ship with no survivors is lost, and a defeated force falls back one planet. Progress saves in the browser.
+- Campaign rules (jumps per turn, ship capacity and cost, starting ships) are in `GAME_DATA.campaign` in `ui/units.js`.
 
 ### Battle UI (`ui/game.js`)
 

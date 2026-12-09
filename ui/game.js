@@ -302,7 +302,7 @@ function endBattle(kind) {
   S.over = true; endTargeting(); menuOpen = false; $('pauseOv').hidden = true;
   const surv = S.units.filter(u => u.team === 'player').map(u => ({ ref: u.ref || null, type: u.t.id, hp: u.hp / u.t.stats.hp, kills: u.kills }));
   S.queue.forEach(q => surv.push({ ref: null, type: q.id, hp: 1, kills: 0 }));
-  S.result = { kind, th: S.th, time: S.time, surv, lost: S.lost.slice(), killed: S.killed };
+  S.result = { kind, th: S.th, time: S.time, surv, esurv: S.units.filter(u => u.team === 'enemy').map(u => u.t.id), lost: S.lost.slice(), killed: S.killed };
   const head = { win: 'Victory', loss: 'Defeat', retreat: 'Withdrawn' }[kind];
   $('resultOv').innerHTML = `<div class="panel menu"><h2 class="${kind === 'win' ? 'good' : 'bad'}">${head}</h2>
   <dl><dt>Duration</dt><dd>${fmtT(S.time)}</dd><dt>Hostiles destroyed</dt><dd>${S.killed}</dd><dt>Units lost</dt><dd>${S.lost.length ? esc(S.lost.join(', ')) : 'None'}</dd><dt>Survivors</dt><dd>${surv.length}</dd></dl>

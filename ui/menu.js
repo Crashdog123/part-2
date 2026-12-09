@@ -5,15 +5,14 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const rng = seed => () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
 const FAC = D.factionList;
-const SAVE = 'cmdui.campaign.v1';
+const SAVE = 'cmdui.campaign.v2';
 const DIFF = ['Easy', 'Normal', 'Hard', 'Brutal'], ECON = ['Low', 'Medium', 'High', 'Very high'], SIZE = ['Small', 'Medium', 'Large', 'Very large'];
 
 const price = t => (t.cost.credits || 0) + (t.cost.alloys || 0) + (t.cost.fuel || 0);
 const tier = t => t.cmd <= 3 ? 0 : t.cmd <= 6 ? 1 : 2;
 const vet = k => k >= 9 ? 3 : k >= 5 ? 2 : k >= 2 ? 1 : 0;
-let C = migrate(load()), sel = null, banner = '', form = null, mapSel = null, screen = 'home';
-function load() { try { return JSON.parse(localStorage.getItem(SAVE)); } catch (e) { return null; } }
-function migrate(c) { if (c && c.army == null) { c.army = 0; c.foes = []; c.fseq = 1; c.defend = false; c.nodes.forEach(n => n.type = 'ground'); c.roster = c.roster.filter(r => T[r.type] && T[r.type].theater === 'ground'); } return c; }
+let C = load(), sel = null, banner = '', form = null, mapSel = null, screen = 'home';
+function load() { try { const c = JSON.parse(localStorage.getItem(SAVE)); return c && c.v === 2 ? c : null; } catch (e) { return null; } }
 function save() { try { C ? localStorage.setItem(SAVE, JSON.stringify(C)) : localStorage.removeItem(SAVE); } catch (e) {} }
 
 // ---------- star-chart background (original art, generated) ----------
@@ -46,8 +45,8 @@ function showFront(sc = screen) {
   $('fmain').innerHTML = {
     home: `<div class="home">${emblem(150)}<h1>Two Fronts</h1><p>Working title · interface prototype</p></div>`,
     single: `<div class="sect">Singleplayer</div><div class="fbtns">
-      ${C ? `<button class="fbtn" data-act="continue"><b>Continue conquest</b><span>${esc(C.name)} · operation day ${C.day} · ${C.won} won, ${C.lost} lost</span></button>` : ''}
-      <button class="fbtn" data-act="newcamp"><b>Conquest (dynamic campaign)</b><span>Move your battlegroup from planet to planet and take them in land battles</span></button>
+      ${C ? `<button class="fbtn" data-act="continue"><b>Continue conquest</b><span>${esc(C.name)} · turn ${C.turn} · ${C.won} won, ${C.lost} lost</span></button>` : ''}
+      <button class="fbtn" data-act="newcamp"><b>Conquest (dynamic campaign)</b><span>Command a fleet of ships across a galaxy and take planets in land battles</span></button>
       <button class="fbtn" data-act="quick"><b>Quick battle</b><span>A single land battle</span></button></div>`,
     multi: note('Multiplayer', '<p>Not in this prototype yet. Lobbies and matchmaking will live here.</p>'),
     extras: note('Extras', '<p>Unit codex, replays and editor tools will live here.</p>'),
@@ -74,215 +73,268 @@ function showForm() {
   $('dlg').hidden = false;
 }
 
-// ---------- campaign generation ----------
-const SYL = ['Ka', 'Vor', 'Tel', 'Ix', 'Mar', 'Dru', 'Sen', 'Ost', 'Hal', 'Cyr', 'Bel', 'Ruk', 'Ae', 'Nor', 'Zan', 'Qel'];
-function makeCampaign(f) {
-  const r = rng(Date.now() & 0xffffffff), n = [8, 12, 16, 20][f.size], cols = Math.max(3, Math.round(n / 3)), names = new Set();
-  const nm = () => { let s; do s = SYL[Math.floor(r() * 16)] + SYL[Math.floor(r() * 16)].toLowerCase() + (r() < .4 ? ' ' + ['Prime', 'IV', 'Reach', 'Deep', 'Gate'][Math.floor(r() * 5)] : ''); while (names.has(s)); names.add(s); return s; };
-  const typ = () => 'ground';
-  const nodes = [{ id: 0, x: .05, y: .5, col: -1, hq: 'player', own: 'player', type: typ(), stars: 0, name: 'Forward HQ' }];
-  for (let c = 0; c < cols; c++) {
-    const k = Math.floor(n / cols) + (c < n % cols ? 1 : 0);
-    for (let j = 0; j < k; j++) nodes.push({ id: nodes.length, x: .16 + .68 * (c + .5) / cols + (r() - .5) * .05, y: (j + 1) / (k + 1) + (r() - .5) * .08, col: c, own: c === 0 ? 'neutral' : 'enemy', type: typ(), stars: 1 + Math.min(2, Math.floor(c / cols * 3)), name: nm() });
-  }
-  nodes.push({ id: nodes.length, x: .95, y: .5, col: cols, hq: 'enemy', own: 'enemy', type: typ(), stars: 3, name: 'Enemy HQ' });
-  const links = new Set(), add = (a, b) => links.add(Math.min(a, b) + '-' + Math.max(a, b));
-  const byCol = c => nodes.filter(x => x.col === c), near = (a, list) => list.reduce((b, x) => Math.hypot(x.x - a.x, x.y - a.y) < Math.hypot(b.x - a.x, b.y - a.y) ? x : b);
-  for (let c = -1; c < cols; c++) {
-    const A1 = byCol(c), B = byCol(c + 1);
-    A1.forEach(a => add(a.id, near(a, B).id)); B.forEach(b => add(b.id, near(b, A1).id));
-    if (c >= 0) A1.forEach((a, i) => { if (A1[i + 1] && r() < .45) add(a.id, A1[i + 1].id); });
-  }
-  const roster = []; let seq = 1;
-  const ths = ['ground'];
-  ths.forEach(th => D.scenarios[th].player.forEach(type => roster.push({ id: seq++, type, hp: 1, kills: 0, dep: true })));
-  const eh = nodes[nodes.length - 1], mid = nodes.filter(x => x.col === Math.floor(cols / 2));
-  const foes = [{ id: 1, at: eh.id }]; if (f.diff >= 2 && mid.length) foes.push({ id: 2, at: mid[Math.floor(r() * mid.length)].id });
-  return { v: 1, name: f.name || 'Conquest', fac: f.f, foe: f.e, region: 'ground', army: 0, foes, fseq: 3, defend: false, diff: f.diff, econ: f.econ, fog: f.fog, day: 1, won: 0, lost: 0, supply: [1500, 2500, 3500, 5000][f.econ], nodes, links: [...links].map(s => s.split('-').map(Number)), target: null, roster, seq, done: null };
-}
-const nbrs = id => C.links.filter(l => l.includes(id)).map(l => l[0] === id ? l[1] : l[0]);
 
+// ---------- galaxy generation ----------
+const CP = D.campaign;
+const SYL = ['Ka', 'Vor', 'Tel', 'Ix', 'Mar', 'Dru', 'Sen', 'Ost', 'Hal', 'Cyr', 'Bel', 'Ruk', 'Ae', 'Nor', 'Zan', 'Qel'];
+const PLANET = ['#6b8f5a', '#a0784f', '#7a8fa6', '#9a5f5a', '#c2b27a', '#5f8a8a', '#8a6fa0'];
+const GW = 1600, GH = 1000;
+function makeCampaign(f) {
+  const r = rng(Date.now() & 0xffffffff), n = [12, 18, 26, 34][f.size], names = new Set();
+  const nm = () => { let s; do s = SYL[Math.floor(r() * 16)] + SYL[Math.floor(r() * 16)].toLowerCase() + (r() < .35 ? ' ' + ['Prime', 'IV', 'Reach', 'Deep', 'Minor'][Math.floor(r() * 5)] : ''); while (names.has(s)); names.add(s); return s; };
+  const pts = [{ x: 120, y: GH / 2 }, { x: GW - 120, y: GH / 2 }];
+  let tries = 0;
+  while (pts.length < n && tries++ < 5000) {
+    const a = r() * 6.283, d = Math.sqrt(r()), x = GW / 2 + Math.cos(a) * d * GW * .46, y = GH / 2 + Math.sin(a) * d * GH * .42;
+    if (pts.every(p => Math.hypot(p.x - x, p.y - y) > 125)) pts.push({ x, y });
+  }
+  const nodes = pts.map((p, i) => ({ id: i, x: p.x, y: p.y, name: i === 0 ? 'Home World' : i === 1 ? 'Enemy Capital' : nm(), hq: i === 0 ? 'player' : i === 1 ? 'enemy' : null, own: 'neutral', stars: 1, size: 9 + r() * 9 }));
+  const d0 = p => Math.hypot(p.x - nodes[0].x, p.y - nodes[0].y), d1 = p => Math.hypot(p.x - nodes[1].x, p.y - nodes[1].y);
+  nodes.forEach(p => { const t = d0(p) / (d0(p) + d1(p)); if (!p.hq) { p.own = t > .55 ? 'enemy' : 'neutral'; p.stars = t < .4 ? 1 : t < .7 ? 2 : 3; } });
+  nodes[0].own = 'player'; nodes[1].own = 'enemy'; nodes[1].stars = 3; nodes[1].size = 22; nodes[0].size = 22;
+  // hyperlanes: spanning tree on distance, plus short extra lanes
+  const links = new Set(), add = (a, b) => links.add(Math.min(a, b) + '-' + Math.max(a, b)), dd = (a, b) => Math.hypot(nodes[a].x - nodes[b].x, nodes[a].y - nodes[b].y);
+  const inT = new Set([0]);
+  while (inT.size < nodes.length) { let best = null; for (const a of inT) for (let b = 0; b < nodes.length; b++) if (!inT.has(b) && (!best || dd(a, b) < best[2])) best = [a, b, dd(a, b)]; add(best[0], best[1]); inT.add(best[1]); }
+  for (let a = 0; a < nodes.length; a++) for (let b = a + 1; b < nodes.length; b++) if (dd(a, b) < 230 && r() < .55) add(a, b);
+  const fleets = CP.startShips.map((s, i) => ({ id: i + 1, name: s.name, at: 0, moves: CP.fleetMoves }));
+  const units = []; let seq = 1;
+  CP.startShips.forEach((s, i) => s.units.forEach(type => T[type] && units.push({ id: seq++, type, hp: 1, kills: 0, ship: i + 1 })));
+  const pool = D.units.filter(t => t.theater === 'ground').sort((a, b) => a.cmd - b.cmd);
+  const egroup = (size, bias) => Array.from({ length: size }, () => pool[Math.min(pool.length - 1, Math.floor(Math.pow(r(), 1 / bias) * pool.length))].id);
+  const efleets = [{ id: 1, at: 1, units: egroup(7 + f.diff, 2.5), moves: 2 }];
+  const eps = nodes.filter(p => p.own === 'enemy' && !p.hq).sort(() => r() - .5).slice(0, 1 + f.diff);
+  eps.forEach((p, i) => efleets.push({ id: i + 2, at: p.id, units: egroup(3 + p.stars + f.diff, 1 + p.stars * .5), moves: 2 }));
+  return { v: 2, name: f.name || 'Conquest', fac: f.f, foe: f.e, diff: f.diff, econ: f.econ, fog: f.fog, turn: 1, won: 0, lost: 0, supply: [1500, 2500, 3500, 5000][f.econ], nodes, links: [...links].map(s => s.split('-').map(Number)), fleets, units, efleets, seq, fseq: fleets.length + 1, eseq: efleets.length + 1, pending: [], done: null, selF: 1, nameI: 0 };
+}
+
+// ---------- campaign helpers ----------
+const nbrs = id => C.links.filter(l => l.includes(id)).map(l => l[0] === id ? l[1] : l[0]);
 const cmdOf = list => list.reduce((a, r) => a + T[r.type].cmd, 0);
 const unlocked = () => Math.min(2, Math.floor(C.won / 2));
+const COLS = () => ({ p: FAC[C.fac].color, e: FAC[C.foe].color });
+const fleet = id => C.fleets.find(f => f.id == id);
+const aboard = id => C.units.filter(u => u.ship == id);
+const enemyAt = id => C.efleets.find(f => f.at === id);
+const inCombat = f => C.pending.some(p => p.at === f.at);
+const resup = u => Math.round((1 - u.hp) * price(T[u.type]) * .5);
+function step(from, goal) {
+  const prev = { [from]: null }, q = [from];
+  while (q.length) { const c = q.shift(); if (goal(c)) { let s = c; while (prev[s] != null && prev[s] !== from) s = prev[s]; return s === from ? null : s; } for (const n of nbrs(c)) if (!(n in prev)) { prev[n] = c; q.push(n); } }
+  return null;
+}
+function flash(m) { banner = m; }
 
-// ---------- campaign hub (army management) ----------
+// ---------- galaxy screen ----------
+let mapPick = null; // selected planet id
+function galaxySVG() {
+  const cl = COLS(), sf = fleet(C.selF), r = rng(9);
+  let o = `<svg viewBox="0 0 ${GW} ${GH}" preserveAspectRatio="xMidYMid meet"><defs><radialGradient id="gx"><stop offset="0" stop-color="#3a3350" stop-opacity=".55"/><stop offset=".5" stop-color="#1b2740" stop-opacity=".35"/><stop offset="1" stop-color="#05080f" stop-opacity="0"/></radialGradient></defs>
+    <rect width="${GW}" height="${GH}" fill="#05080f"/><ellipse cx="${GW / 2}" cy="${GH / 2}" rx="${GW * .52}" ry="${GH * .5}" fill="url(#gx)"/>`;
+  for (let i = 0; i < 900; i++) { const arm = i % 2, t = r() * 9, rad = 30 + t * 75, a = t * .9 + arm * 3.14 + (r() - .5) * .6; o += `<circle cx="${(GW / 2 + Math.cos(a) * rad * 1.5).toFixed(0)}" cy="${(GH / 2 + Math.sin(a) * rad * .75).toFixed(0)}" r="${(r() * 1.4 + .3).toFixed(1)}" fill="#cfd8ff" opacity="${(r() * .5).toFixed(2)}"/>`; }
+  for (let i = 0; i < 300; i++) o += `<circle cx="${(r() * GW).toFixed(0)}" cy="${(r() * GH).toFixed(0)}" r=".8" fill="#fff" opacity="${(r() * .5).toFixed(2)}"/>`;
+  const reach = sf && sf.moves > 0 && !inCombat(sf) && !C.done ? new Set(nbrs(sf.at)) : new Set();
+  for (const [a, b] of C.links) { const A1 = C.nodes[a], B = C.nodes[b], hot = sf && (a === sf.at || b === sf.at) && reach.size; o += `<line x1="${A1.x}" y1="${A1.y}" x2="${B.x}" y2="${B.y}" stroke="${hot ? '#f0c75e' : '#7fa6c8'}" stroke-opacity="${hot ? .9 : .28}" stroke-width="${hot ? 3 : 2}" stroke-dasharray="${hot ? '' : '8 7'}"/>`; }
+  for (const n of C.nodes) {
+    const ring = n.own === 'player' ? cl.p : n.own === 'enemy' ? cl.e : '#8d99a3', pr = n.size, go = reach.has(n.id), fight = C.pending.some(p => p.at === n.id);
+    o += `<g class="node${go ? ' go' : ''}" data-planet="${n.id}" transform="translate(${n.x.toFixed(0)} ${n.y.toFixed(0)})"><title>${esc(n.name)}</title>`;
+    if (go) o += `<circle r="${pr + 13}" fill="#f0c75e" fill-opacity=".08" stroke="#f0c75e" stroke-dasharray="5 4" stroke-width="2"/>`;
+    if (mapPick === n.id) o += `<circle r="${pr + 9}" fill="none" stroke="#fff" stroke-width="1.5"/>`;
+    if (fight) o += `<circle r="${pr + 18}" fill="none" stroke="${cl.e}" stroke-width="3" stroke-dasharray="3 4"><animate attributeName="r" values="${pr + 14};${pr + 22};${pr + 14}" dur="1.4s" repeatCount="indefinite"/></circle>`;
+    o += `<circle r="${pr + 3.5}" fill="none" stroke="${ring}" stroke-width="3"/><circle r="${pr}" fill="${PLANET[n.id % PLANET.length]}"/><circle r="${pr}" cx="${-pr * .4}" cy="${-pr * .4}" fill="#000" fill-opacity=".35"/><path d="M${-pr * .7} ${pr * .15}q${pr * .6} ${-pr * .45} ${pr * 1.3} ${-pr * .12}" stroke="#fff" stroke-opacity=".25" fill="none"/>`;
+    if (n.hq) o += `<text y="5" text-anchor="middle" fill="#fff" font-family="Chakra Petch" font-weight="700" font-size="13">HQ</text>`;
+    o += `<text y="${pr + 24}" text-anchor="middle" fill="#dfe6eb" fill-opacity=".9" font-family="Chakra Petch" font-size="19" paint-order="stroke" stroke="#05080f" stroke-width="4">${esc(n.name)}</text></g>`;
+  }
+  const ship = (x, y, c, on, label, tag) => `<g transform="translate(${x} ${y})" ${tag}><path d="M14 0L-9 -8L-4 0L-9 8Z" fill="${c}" stroke="${on ? '#fff' : '#05080f'}" stroke-width="${on ? 2.5 : 1.5}"/>${label}</g>`;
+  const byP = {};
+  C.fleets.forEach(f => (byP[f.at] = byP[f.at] || []).push(f));
+  for (const at in byP) byP[at].forEach((f, i) => { const n = C.nodes[at]; o += ship(n.x - n.size - 22, n.y - 16 + i * 22, f.moves ? cl.p : '#6d7a85', f.id === C.selF, `<text x="-14" y="4" text-anchor="end" fill="${f.moves ? cl.p : '#8796a3'}" font-family="Chakra Petch" font-size="16" font-weight="600" paint-order="stroke" stroke="#05080f" stroke-width="3">${esc(f.name)}</text>`, `class="fl" data-fleet="${f.id}" style="cursor:pointer"`); });
+  C.efleets.forEach(f => { const n = C.nodes[f.at]; o += ship(n.x + n.size + 22, n.y - 10, cl.e, false, `<text x="14" y="18" fill="${cl.e}" font-family="Chakra Petch" font-size="15" paint-order="stroke" stroke="#05080f" stroke-width="3">${f.units.length} units</text>`, '').replace('M14 0L-9 -8L-4 0L-9 8Z', 'M-14 0L9 -8L4 0L9 8Z'); });
+  return o + '</svg>';
+}
+function showGalaxy() {
+  $('front').hidden = true; $('camp').hidden = false; $('dlg').hidden = true;
+  const own = C.nodes.filter(n => n.own === 'player').length, sf = fleet(C.selF) || C.fleets[0];
+  if (sf) C.selF = sf.id;
+  const pend = C.pending[0], pn = mapPick != null ? C.nodes[mapPick] : null;
+  const pips = f => Array.from({ length: CP.fleetMoves }, (_, i) => `<i class="${i < f.moves ? 'on' : ''}"></i>`).join('');
+  const pf = pn ? C.fleets.filter(f => f.at === pn.id) : [], pe = pn && enemyAt(pn.id);
+  $('camp').innerHTML = `
+  <div class="panel ctop gtop"><div><b>Turn ${C.turn}</b><small>${esc(C.name)}</small></div>
+    <div class="gstat"><span>Supply <b>${C.supply}</b></span><span>Planets <b>${own} / ${C.nodes.length}</b></span><span>Battles <b class="good">${C.won}</b> / <b class="bad">${C.lost}</b></span></div>
+    <div class="gbtns"><button class="btn" data-c="menu">Save and exit</button><button class="btn primary" data-c="endturn" ${pend || C.done ? 'disabled' : ''}>End turn</button></div></div>
+  ${pend ? `<div class="banner fightbar"><span><b class="bad">Combat at ${esc(C.nodes[pend.at].name)}.</b> ${C.fleets.filter(f => f.at === pend.at).map(f => esc(f.name)).join(' and ')} against an enemy fleet of ${enemyAt(pend.at) ? enemyAt(pend.at).units.length : 0} units. Ships here cannot move or transfer until it is fought.</span><button class="btn primary" data-c="fight">Fight battle</button></div>` : banner ? `<div class="banner">${banner}</div>` : ''}
+  <div class="gmain">
+    <aside class="panel gside">
+      <h3>Ships <span>${C.fleets.length} / ${CP.maxShips}</span></h3>
+      <div class="flist">${C.fleets.map(f => { const u = aboard(f.id); return `<button class="fcard${f.id === C.selF ? ' sel' : ''}" data-fleet="${f.id}"><b>${esc(f.name)}</b><span>${esc(C.nodes[f.at].name)}</span><span class="pips">${pips(f)}</span><small>${u.length} units · ${cmdOf(u)} / ${CP.shipCapacity} cmd${inCombat(f) ? ' · <span class="bad">in combat</span>' : f.moves ? '' : ' · exhausted'}</small></button>`; }).join('') || '<p class="dim">No ships left.</p>'}</div>
+      <div class="acts"><button class="btn" data-c="manage" ${sf ? '' : 'disabled'}>Manage forces</button><button class="btn" data-c="commission" ${C.fleets.length < CP.maxShips && C.supply >= CP.shipCost && C.nodes[0].own === 'player' ? '' : 'disabled'} title="New ship at your Home World">Commission ship (${CP.shipCost})</button></div>
+      <div class="pinfo">${pn ? `<h3>${esc(pn.name)}</h3><p>${pn.own === 'player' ? 'Held by you' : pn.own === 'enemy' ? '<span class="bad">Enemy held</span>' : 'Unclaimed'} · ${'★'.repeat(pn.stars)}${'☆'.repeat(3 - pn.stars)}${pn.hq ? ' · capital' : ''}</p><p>${pf.length ? 'Your ships: ' + pf.map(f => esc(f.name)).join(', ') : 'No ships of yours here.'}</p><p>${pe ? `<span class="bad">Enemy fleet: ${pe.units.length} units</span>` : 'No enemy fleet.'}</p>` : `<p class="dim">Select a ship, then click a planet with a gold ring to move it. Each ship has ${CP.fleetMoves} jumps a turn. Moving onto a planet with an enemy fleet forces a battle.</p>`}</div>
+    </aside>
+    <div class="panel gmap">${galaxySVG()}</div>
+  </div>`;
+}
+function moveFleet(f, to) {
+  if (!f || f.moves <= 0 || inCombat(f) || !nbrs(f.at).includes(to) || C.done) return;
+  f.from = f.at; f.at = to; f.moves--; const n = C.nodes[to];
+  if (enemyAt(to)) { if (!C.pending.some(p => p.at === to)) C.pending.push({ at: to, attack: true }); f.moves = 0; flash(''); }
+  else if (n.own !== 'player') { n.own = 'player'; flash(`${esc(f.name)} took ${esc(n.name)}.`); if (n.hq === 'enemy') { C.done = 'won'; flash('<b class="good">Enemy capital taken. The campaign is won.</b>'); } }
+  else flash(`${esc(f.name)} moved to ${esc(n.name)}.`);
+  mapPick = to; save(); showGalaxy();
+}
+function endTurn() {
+  const msg = [];
+  C.turn++;
+  const income = 100 + 50 * C.nodes.filter(x => x.own === 'player').length; C.supply += income; msg.push(`Turn ${C.turn}: supply +${income}.`);
+  C.fleets.forEach(f => f.moves = CP.fleetMoves);
+  // enemy fleets advance
+  for (const e of C.efleets) {
+    for (let k = 0; k < 2; k++) {
+      if (Math.random() > .35 + C.diff * .12) break;
+      const nx = step(e.at, id => C.nodes[id].own !== 'enemy' || C.fleets.some(f => f.at === id));
+      if (nx == null || enemyAt(nx)) break;
+      e.at = nx; const n = C.nodes[nx];
+      if (C.fleets.some(f => f.at === nx)) { if (!C.pending.some(p => p.at === nx)) C.pending.push({ at: nx, attack: false }); msg.push(`<b class="bad">An enemy fleet attacks ${esc(n.name)}.</b>`); break; }
+      if (n.own !== 'enemy') { msg.push(`<span class="bad">${esc(n.name)} fell to the enemy.</span>`); n.own = 'enemy'; if (n.hq === 'player') { C.done = 'lost'; msg.push('<b class="bad">Your Home World has fallen. The campaign is lost.</b>'); } }
+    }
+  }
+  if (C.turn % 3 === 0 && C.nodes[1].own === 'enemy' && !enemyAt(1)) {
+    const pool = D.units.filter(t => t.theater === 'ground').sort((a, b) => a.cmd - b.cmd);
+    C.efleets.push({ id: C.eseq++, at: 1, moves: 2, units: Array.from({ length: 4 + C.diff + Math.floor(C.turn / 3) }, () => pool[Math.floor(Math.pow(Math.random(), .6) * pool.length)].id) });
+    msg.push('A new enemy fleet left their capital.');
+  }
+  flash(msg.join(' ')); save(); showGalaxy();
+}
+
+// ---------- ship forces screen ----------
+let xfer = null; // id of the other ship for transfers
 function card(kind, id, t, r) {
   const lock = kind === 'res' && tier(t) > unlocked();
   const foot = r ? `<span>${t.stats.men ? Math.max(1, Math.ceil(r.hp * t.stats.men)) + ' men' : Math.round(r.hp * 100) + '%'}</span><span class="v">${'▲'.repeat(vet(r.kills))}</span>` : `<span>${price(t)}</span><span>⌘${t.cmd}</span>`;
   return `<button class="uc${sel && sel.kind === kind && sel.id == id ? ' sel' : ''}${lock ? ' lock' : ''}" data-card="${kind}" data-id="${esc(id)}" title="${esc(t.name)}">${A.portrait(t, 'player')}<span class="nm">${esc(t.name)}</span>${r ? `<span class="hb"><i style="width:${r.hp * 100}%"></i></span>` : ''}<span class="ft">${foot}</span></button>`;
 }
 function crewFor(t, r) {
-  if (t.stats.men) return Array.from({ length: t.stats.men }, (_, i) => `${t.cls === 'fighter' ? 'Pilot' : 'Trooper'} ${i + 1}${r && i >= Math.ceil(r.hp * t.stats.men) ? ' (casualty)' : ''}`);
-  return { vehicle: ['Commander', 'Driver', 'Gunner'], walker: ['Pilot', 'Gunner'], artillery: ['Section lead', 'Loader', 'Gunner'], corvette: ['Captain', 'Helm', 'Gunnery'], frigate: ['Captain', 'Helm', 'Gunnery', 'Engineering'], cruiser: ['Captain', 'First officer', 'Helm', 'Gunnery', 'Engineering'], carrier: ['Captain', 'Flight control', 'Helm', 'Engineering'] }[t.cls] || ['Crew'];
+  if (t.stats.men) return Array.from({ length: t.stats.men }, (_, i) => `Trooper ${i + 1}${r && i >= Math.ceil(r.hp * t.stats.men) ? ' (casualty)' : ''}`);
+  return { vehicle: ['Commander', 'Driver', 'Gunner'], walker: ['Pilot', 'Gunner'], artillery: ['Section lead', 'Loader', 'Gunner'] }[t.cls] || ['Crew'];
 }
-function showCamp() {
-  $('front').hidden = true; $('camp').hidden = false; $('dlg').hidden = true;
-  const res = D.units.filter(t => t.theater === 'ground');
-  const vets = C.roster.filter(r => !r.dep), dep = C.roster.filter(r => r.dep);
-  const own = C.nodes.filter(n => n.own === 'player').length, pct = own / C.nodes.length * 100;
-  const strength = C.roster.reduce((a, r) => a + price(T[r.type]), 0);
-  const tgt = C.target != null ? C.nodes[C.target] : null;
+function showShip() {
+  const f = fleet(C.selF); if (!f) return showGalaxy();
+  const mates = C.fleets.filter(o => o.id !== f.id && o.at === f.at);
+  if (!mates.some(o => o.id == xfer)) xfer = mates[0] ? mates[0].id : null;
+  const other = fleet(xfer), locked = inCombat(f);
+  const res = D.units.filter(t => t.theater === 'ground'), mine = aboard(f.id), theirs = other ? aboard(other.id) : [];
   let s = null, r = null;
-  if (sel) { if (sel.kind === 'res') s = T[sel.id]; else { r = C.roster.find(x => x.id == sel.id); s = r && T[r.type]; } if (!s) sel = null; }
-  const resupAll = C.roster.reduce((a, x) => a + Math.round((1 - x.hp) * price(T[x.type]) * .5), 0);
-  const ready = tgt && dep.some(x => T[x.type].theater === 'ground');
-  const rc = r && Math.round((1 - r.hp) * price(s) * .5);
+  if (sel) { if (sel.kind === 'res') s = T[sel.id]; else { r = C.units.find(x => x.id == sel.id); s = r && T[r.type]; } if (!s) sel = null; }
+  const fits = (ship, t) => cmdOf(aboard(ship)) + t.cmd <= CP.shipCapacity;
+  const allRes = mine.reduce((a, u) => a + resup(u), 0), rc = r ? resup(r) : 0;
+  const canX = !locked && other && !inCombat(other);
   $('camp').innerHTML = `
-  <div class="panel ctop"><div><b>Operation day ${C.day}</b><small>${esc(C.name)} · army strength ${strength}</small></div>
-    <div class="fbar" title="Sectors held"><i style="width:${pct}%"></i><span><span>${own} held</span><span>${C.nodes.length - own} contested</span></span></div>
-    <div><small>Battles won ${C.won}<br>Battles lost ${C.lost}</small></div></div>
+  <div class="panel ctop"><div><b>${esc(f.name)}</b><small>at ${esc(C.nodes[f.at].name)} · ${f.moves} of ${CP.fleetMoves} jumps left${locked ? ' · <span class="bad">in combat</span>' : ''}</small></div>
+    <div class="tabs">${C.fleets.map(o => `<button class="btn${o.id === f.id ? ' on' : ''}" data-tab="${o.id}">${esc(o.name)}</button>`).join('')}</div>
+    <div><small>Supply ${C.supply}</small></div></div>
   ${banner ? `<div class="banner">${banner}</div>` : ''}
   <div class="cmain">
-    <section class="panel ccol"><h3>Reinforcements <span>Supply ${C.supply}</span></h3><div class="ucards">${res.map(t => card('res', t.id, t)).join('')}</div>
-      <div class="acts"><button class="btn" data-c="recruit" ${sel && sel.kind === 'res' && tier(s) <= unlocked() && C.supply >= price(s) ? '' : 'disabled'}>Recruit${sel && sel.kind === 'res' ? ' (' + price(s) + ')' : ''}</button></div></section>
-    <section class="panel ccol"><h3>Veterans <span>${vets.length} in reserve</span></h3><div class="ucards">${vets.map(x => card('vet', x.id, T[x.type], x)).join('') || '<span style="color:var(--dim);font-size:13px">No units in reserve. Recruit some, or withdraw deployed units.</span>'}</div>
-      <div class="acts"><button class="btn" data-c="resupall" ${resupAll && C.supply >= resupAll ? '' : 'disabled'}>Resupply all (${resupAll})</button><button class="btn" data-c="resup" ${r && rc && C.supply >= rc ? '' : 'disabled'}>Resupply${r ? ` (${rc})` : ''}</button><button class="btn" data-c="dismiss" ${r ? '' : 'disabled'}>Dismiss</button><button class="btn" data-c="deploy" ${r && !r.dep ? '' : 'disabled'}>Deploy →</button></div></section>
-    <section class="panel ccol"><h3>Deployed <span>${cmdOf(dep)} / ${D.commandCap} command</span></h3><div class="ucards">${dep.map(x => card('dep', x.id, T[x.type], x)).join('') || '<span style="color:var(--dim);font-size:13px">Nothing deployed.</span>'}</div>
-      <div class="acts"><button class="btn" data-c="withdraw" ${r && r.dep ? '' : 'disabled'}>← Withdraw</button></div></section>
+    <section class="panel ccol"><h3>Reinforcements <span>delivered to ${esc(f.name)}</span></h3><div class="ucards">${res.map(t => card('res', t.id, t)).join('')}</div>
+      <div class="acts"><button class="btn" data-c="recruit" ${sel && sel.kind === 'res' && tier(s) <= unlocked() && C.supply >= price(s) && fits(f.id, s) && !locked ? '' : 'disabled'}>Recruit to ${esc(f.name)}${sel && sel.kind === 'res' ? ' (' + price(s) + ')' : ''}</button></div></section>
+    <section class="panel ccol"><h3>${esc(f.name)} <span>${cmdOf(mine)} / ${CP.shipCapacity} command</span></h3><div class="ucards">${mine.map(x => card('mine', x.id, T[x.type], x)).join('') || '<span class="dim">This ship is empty. Recruit units or transfer some in.</span>'}</div>
+      <div class="acts"><button class="btn" data-c="resupall" ${allRes && C.supply >= allRes ? '' : 'disabled'}>Resupply all (${allRes})</button><button class="btn" data-c="resup" ${r && rc && C.supply >= rc ? '' : 'disabled'}>Resupply${r ? ` (${rc})` : ''}</button><button class="btn" data-c="dismiss" ${r ? '' : 'disabled'}>Dismiss</button><button class="btn" data-c="xto" ${r && r.ship == f.id && canX && fits(other.id, T[r.type]) ? '' : 'disabled'}>Transfer →</button></div></section>
+    <section class="panel ccol"><h3>Transfer ${mates.length ? `<select id="xSel">${mates.map(o => `<option value="${o.id}" ${o.id == xfer ? 'selected' : ''}>${esc(o.name)}</option>`).join('')}</select>` : ''} <span>${other ? `${cmdOf(theirs)} / ${CP.shipCapacity} command` : ''}</span></h3>
+      <div class="ucards">${!other ? '<span class="dim">No other ship at this planet. Ships must be at the same planet, out of combat, to swap units.</span>' : theirs.map(x => card('other', x.id, T[x.type], x)).join('') || '<span class="dim">Empty ship.</span>'}</div>
+      <div class="acts">${other && !canX ? '<span class="bad" style="font-size:13px;margin-right:auto">Can\'t transfer during combat.</span>' : ''}<button class="btn" data-c="xfrom" ${r && other && r.ship == other.id && canX && fits(f.id, T[r.type]) ? '' : 'disabled'}>← Transfer</button></div></section>
   </div>
   <div class="cdet">
-    <section class="panel"><h3>${s ? esc(s.name) : 'Crew'}</h3>${s ? `<ul class="crew">${crewFor(s, r).map(c => `<li>${esc(c)}</li>`).join('')}</ul>` : '<span style="color:var(--dim);font-size:13px">Select a unit card.</span>'}</section>
+    <section class="panel"><h3>${s ? esc(s.name) : 'Crew'}</h3>${s ? `<ul class="crew">${crewFor(s, r).map(c => `<li>${esc(c)}</li>`).join('')}</ul>` : '<span class="dim">Select a unit card.</span>'}</section>
     <section class="panel prev">${s ? A.portrait(s, 'player') + `<span class="cap">${esc(s.name)}</span><span class="phl">PLACEHOLDER</span>` : chart(5, 600, 300)}</section>
     <section class="panel"><h3>Specifications</h3>${s ? `<dl class="stats" style="grid-template-columns:auto 1fr"><dt>Role</dt><dd>${esc(s.role)}</dd><dt>Health</dt><dd>${s.stats.hp}</dd><dt>Armor / pen</dt><dd>${s.stats.armor} / ${s.stats.pen}</dd><dt>Damage</dt><dd>${s.stats.damage}</dd><dt>Range</dt><dd>${s.stats.range}</dd><dt>Speed</dt><dd>${s.stats.speed}</dd><dt>Command</dt><dd>${s.cmd}</dd>${r ? `<dt>Kills</dt><dd>${r.kills}</dd>` : ''}</dl><ul class="weap">${s.weapons.map(w => `<li>${esc(w)}</li>`).join('')}</ul>${sel.kind === 'res' && tier(s) > unlocked() ? `<p class="bad" style="font-size:13px">Unlocks after ${tier(s) * 2} victories.</p>` : ''}` : ''}</section>
   </div>
-  <div class="panel cfoot"><button class="btn" data-c="menu">Save and exit</button><button class="btn" data-c="opmap">Operation map</button>
-    <span class="loc">Battlegroup at <b>${esc(C.nodes[C.army].name)}</b> · ${tgt ? `${C.defend ? '<span class="bad">Defending</span>' : 'Target'}: <b>${esc(tgt.name)}</b> ${'★'.repeat(tgt.stars)}${'☆'.repeat(3 - tgt.stars)}` : 'no target. Open the operation map to move or attack.'}</span>
-    <button class="btn primary" data-c="battle" ${ready && !C.done ? '' : 'disabled'} title="${tgt && !ready ? 'Deploy at least one unit' : ''}">${C.defend ? 'Defend' : 'Start battle'}</button></div>`;
-}
-
-// ---------- operation map: planets, routes and battlegroups ----------
-const PLANET = ['#6b8f5a', '#a0784f', '#7a8fa6', '#9a5f5a', '#c2b27a', '#5f8a8a'];
-const foeAt = id => C.foes.find(f => f.at === id);
-const canGo = n => n.id !== C.army && nbrs(C.army).includes(n.id) && !C.defend && !C.done;
-const hostile = n => n.own === 'enemy' || !!foeAt(n.id);
-function step(from, goal) { // first hop on a shortest route
-  const prev = { [from]: null }, q = [from];
-  while (q.length) { const c = q.shift(); if (goal(c)) { let s = c; while (prev[s] != null && prev[s] !== from) s = prev[s]; return s === from ? null : s; } for (const n of nbrs(c)) if (!(n in prev)) { prev[n] = c; q.push(n); } }
-  return null;
-}
-const token = (x, y, c, label) => `<g transform="translate(${x} ${y})"><rect x="-17" y="-11" width="34" height="22" fill="#0c1115" stroke="${c}" stroke-width="2"/><path d="M-9 4l9-6 9 6M-9 -1l9-6 9 6" fill="none" stroke="${c}" stroke-width="2"/><text y="-16" text-anchor="middle" fill="${c}" font-family="Chakra Petch" font-weight="600" font-size="11" paint-order="stroke" stroke="#0b0f13" stroke-width="3">${label}</text></g>`;
-function showMap() {
-  const W = 1000, H = 600, cl = COLS();
-  let o = chart(31 + C.day, W, H).replace('</svg>', '');
-  for (const [a, b] of C.links) { const A1 = C.nodes[a], B = C.nodes[b], mine = A1.own === 'player' && B.own === 'player', live = (a === C.army || b === C.army); o += `<line x1="${A1.x * W}" y1="${A1.y * H}" x2="${B.x * W}" y2="${B.y * H}" stroke="${live ? '#f0c75e' : mine ? cl.p : '#b2433a'}" stroke-width="${live ? 2.5 : 1.5}" stroke-opacity="${live ? .9 : .55}" stroke-dasharray="${live ? '' : '6 5'}"/>`; }
-  for (const n of C.nodes) {
-    const x = n.x * W, y = n.y * H, ring = n.own === 'player' ? cl.p : n.own === 'enemy' ? cl.e : '#9aa6ae', go = canGo(n), on = mapSel === n.id, pr = n.hq ? 20 : 11 + n.stars * 2;
-    o += `<g class="node${go ? '' : ' off'}" data-node="${n.id}" transform="translate(${x} ${y})"><title>${esc(n.name)}${go ? (hostile(n) ? ' · attack' : ' · move here') : ''}</title>`;
-    if (go) o += `<circle r="${pr + (on ? 13 : 9)}" fill="none" stroke="#f0c75e" stroke-dasharray="4 4" stroke-width="${on ? 2.5 : 1.5}"/>`;
-    o += `<circle r="${pr + 3}" fill="none" stroke="${ring}" stroke-width="3"/><circle r="${pr}" fill="${PLANET[n.id % PLANET.length]}"/><circle r="${pr}" cx="${-pr * .35}" cy="${-pr * .35}" fill="#000" fill-opacity=".35" style="mix-blend-mode:multiply"/><path d="M${-pr * .6} ${pr * .1}q${pr * .5} ${-pr * .4} ${pr * 1.1} ${-pr * .1}" stroke="#fff" stroke-opacity=".25" fill="none"/>`;
-    if (n.hq) o += `<text y="5" text-anchor="middle" fill="#fff" font-family="Chakra Petch" font-weight="700" font-size="13">HQ</text>`;
-    if (!n.hq) o += `<text y="${pr + 15}" text-anchor="middle" fill="#f0c75e" font-size="10">${'★'.repeat(n.stars)}${'☆'.repeat(3 - n.stars)}</text>`;
-    o += `<text y="${pr + (n.hq ? 16 : 28)}" text-anchor="middle" fill="#dfe6eb" fill-opacity=".85" font-family="Chakra Petch" font-size="12">${esc(n.name)}</text></g>`;
-  }
-  const an = C.nodes[C.army]; o += token(an.x * W - 20, an.y * H - (an.hq ? 20 : 15) - 24, cl.p, '1st BG');
-  C.foes.forEach((f, i) => { const n = C.nodes[f.at]; o += token(n.x * W + (f.at === C.army ? 20 : 0), n.y * H - (n.hq ? 20 : 15) - 24, cl.e, 'Hostile'); });
-  const s = mapSel != null ? C.nodes[mapSel] : null, act = s ? (hostile(s) ? 'Attack' : 'Move') : 'Confirm';
-  const info = C.done ? `<b class="${C.done === 'won' ? 'good' : 'bad'}">Campaign ${C.done}.</b> Start a new conquest from the Singleplayer menu.` : C.defend ? `<b class="bad">An enemy battlegroup is attacking ${esc(C.nodes[C.target].name)}.</b> Defend it from the army screen.`
-    : s ? `<b style="color:var(--ink)">${esc(s.name)}</b> · ${s.stars ? s.stars + ' star threat' : 'headquarters'}${foeAt(s.id) ? ' · enemy battlegroup present' : ''} · ${hostile(s) ? 'attacking starts a land battle' : 'moving takes one day'}${s.hq === 'enemy' ? ' · capturing it wins the campaign' : ''}`
-    : 'Your battlegroup moves one planet per day along the routes. Gold rings mark where it can go.';
-  $('dlg').innerHTML = `<div class="panel opmap"><header style="display:flex;justify-content:space-between;align-items:center"><b style="font:600 18px Chakra Petch">Operation map · day ${C.day}</b><button class="x" data-act="closedlg" aria-label="Close">×</button></header>
-    <div class="mapw">${o}</svg></div>
-    <div class="bar"><span>${info}</span><button class="btn primary" data-act="confirm" ${s && !C.defend ? '' : 'disabled'}>${act}</button></div></div>`;
-  $('dlg').hidden = false;
-}
-const COLS = () => ({ p: FAC[C.fac].color, e: FAC[C.foe].color });
-function endDay(msg) {
-  C.day++;
-  const income = 150 + 60 * C.nodes.filter(x => x.own === 'player').length; C.supply += income; msg.push(`Daily supply +${income}.`);
-  if (C.done) return;
-  const eh = C.nodes.find(n => n.hq === 'enemy');
-  if (C.day % 3 === 0 && eh.own === 'enemy' && C.foes.length < 2 + C.diff && !foeAt(eh.id)) { C.foes.push({ id: C.fseq++, at: eh.id }); msg.push('A new enemy battlegroup has formed.'); }
-  for (const f of C.foes) {
-    if (C.defend || Math.random() > .3 + C.diff * .1) continue;
-    const nx = step(f.at, id => id === C.army || C.nodes[id].own !== 'enemy');
-    if (nx == null || foeAt(nx)) continue;
-    if (nx === C.army || C.nodes[nx].hq === 'player') { C.defend = true; C.target = nx; f.att = true; msg.push(`<b class="bad">Enemy battlegroup attacking ${esc(C.nodes[nx].name)}.</b>`); continue; }
-    f.at = nx; const n = C.nodes[nx];
-    if (n.own !== 'enemy') { msg.push(`<span class="bad">${esc(n.name)} fell to the enemy.</span>`); n.own = 'enemy'; }
-  }
+  <div class="panel cfoot"><button class="btn" data-c="galaxy">← Galaxy map</button></div>`;
 }
 
 // ---------- battle hand-off ----------
 function startBattle() {
-  const n = C.nodes[C.target], r = rng(Date.now() & 0xffffff);
-  const sent = C.roster.filter(x => x.dep && T[x.type].theater === 'ground');
-  const pool = D.units.filter(t => t.theater === 'ground').sort((a, b) => a.cmd - b.cmd);
-  const stars = n.stars || 2, count = 3 + stars * 2 + C.diff + (n.hq ? 2 : 0) + (foeAt(n.id) && !C.defend ? 2 : 0), bias = 1 + stars * .5 + C.diff * .4;
-  const enemy = Array.from({ length: count }, () => pool[Math.min(pool.length - 1, Math.floor(Math.pow(r(), 1 / bias) * pool.length))].id);
-  C.inBattle = { node: n.id, sent: sent.map(x => x.id), defend: !!C.defend }; save();
+  const p = C.pending[0]; if (!p) return;
+  const n = C.nodes[p.at], e = enemyAt(p.at), here = C.fleets.filter(f => f.at === p.at);
+  const sent = C.units.filter(u => here.some(f => f.id == u.ship));
+  C.inBattle = { at: p.at, attack: p.attack, ships: here.map(f => f.id) }; save();
   $('camp').hidden = true;
-  A.start('ground', { camp: true, roster: sent, enemy, fog: C.fog, seed: 1000 + n.id * 17 + C.day, resMult: [.6, 1, 1.4, 2][C.econ], colors: { player: COLS().p, enemy: COLS().e }, title: `${n.name} · ${C.defend ? 'defence' : 'assault'}` });
+  A.start('ground', { camp: true, roster: sent, enemy: e ? e.units : [], fog: C.fog, seed: 1000 + n.id * 17 + C.turn, resMult: [.6, 1, 1.4, 2][C.econ], colors: { player: COLS().p, enemy: COLS().e }, title: `${n.name} · ${p.attack ? 'assault' : 'defence'}` });
 }
 A.onEnd = res => {
   if (!C || !C.inBattle) return showFront('single');
-  const n = C.nodes[C.inBattle.node], sent = new Set(C.inBattle.sent), def = C.inBattle.defend;
-  C.roster = C.roster.filter(x => !sent.has(x.id) || res.surv.some(s => s.ref === x.id));
-  res.surv.forEach(s => { const x = C.roster.find(y => y.id === s.ref); if (x) { x.hp = s.hp; x.kills = s.kills; } else C.roster.push({ id: C.seq++, type: s.type, hp: s.hp, kills: s.kills, dep: true }); });
-  C.inBattle = null; C.target = null; C.defend = false;
+  const b = C.inBattle, n = C.nodes[b.at], ships = new Set(b.ships), e = enemyAt(b.at);
+  C.units = C.units.filter(u => !ships.has(u.ship) || res.surv.some(s => s.ref === u.id));
+  res.surv.forEach(s => { const u = C.units.find(y => y.id === s.ref); if (u) { u.hp = s.hp; u.kills = s.kills; } else C.units.push({ id: C.seq++, type: s.type, hp: s.hp, kills: s.kills, ship: b.ships[0] }); });
   const msg = [];
+  const gone = C.fleets.filter(f => ships.has(f.id) && !aboard(f.id).length);
+  if (gone.length) { C.fleets = C.fleets.filter(f => !gone.includes(f)); msg.push(`<span class="bad">Lost with all hands: ${gone.map(f => esc(f.name)).join(', ')}.</span>`); }
   if (res.kind === 'win') {
-    C.won++; const gain = 250 * (n.stars || 2); C.supply += gain;
-    if (def) { C.foes = C.foes.filter(f => !f.att); msg.push(`<b class="good">${esc(n.name)} held.</b> The attacking battlegroup was destroyed, +${gain} supply.`); }
-    else { n.own = 'player'; C.army = n.id; C.foes = C.foes.filter(f => f.at !== n.id); msg.push(`<b class="good">Victory at ${esc(n.name)}.</b> Your battlegroup moved in, +${gain} supply.`); }
-    if (n.hq === 'enemy') { msg.push('<b class="good">Enemy HQ taken. The campaign is won.</b>'); C.done = 'won'; }
+    C.won++; const gain = 200 * n.stars; C.supply += gain;
+    C.efleets = C.efleets.filter(x => x !== e);
+    msg.unshift(`<b class="good">Victory at ${esc(n.name)}.</b> Enemy fleet destroyed, +${gain} supply.`);
+    if (n.own !== 'player') { n.own = 'player'; if (n.hq === 'enemy') { C.done = 'won'; msg.push('<b class="good">Enemy capital taken. The campaign is won.</b>'); } }
   } else {
     C.lost++;
-    msg.push(`<b class="bad">${res.kind === 'retreat' ? 'Withdrew from' : 'Defeat at'} ${esc(n.name)}.</b> ${res.surv.length} units came back.`);
-    if (def) {
-      const f = C.foes.find(x => x.att); if (f) { f.at = n.id; f.att = false; }
-      n.own = 'enemy';
-      if (n.hq === 'player') { C.done = 'lost'; msg.push('<b class="bad">Your HQ has fallen. The campaign is lost.</b>'); }
-      const back = nbrs(n.id).find(i => C.nodes[i].own === 'player' && !foeAt(i)); C.army = back != null ? back : 0;
-      msg.push(`Your battlegroup fell back to ${esc(C.nodes[C.army].name)}.`);
+    if (e) { e.units = res.esurv; if (!e.units.length) C.efleets = C.efleets.filter(x => x !== e); }
+    msg.unshift(`<b class="bad">${res.kind === 'retreat' ? 'Withdrew from' : 'Defeat at'} ${esc(n.name)}.</b> ${res.surv.length} units survived.`);
+    if (enemyAt(b.at)) {
+      C.fleets.filter(f => ships.has(f.id)).forEach(f => { const back = [f.from, ...nbrs(f.at)].find(i => i != null && i !== f.at && !enemyAt(i)); if (back != null) f.at = back; f.moves = 0; msg.push(`${esc(f.name)} fell back to ${esc(C.nodes[f.at].name)}.`); });
+      if (n.own === 'player') { n.own = 'enemy'; if (n.hq === 'player') { C.done = 'lost'; msg.push('<b class="bad">Your Home World has fallen. The campaign is lost.</b>'); } }
     }
   }
-  C.foes.forEach(f => f.att = false);
-  endDay(msg); banner = msg.join(' '); sel = null; save(); showCamp();
+  C.pending.shift(); C.inBattle = null;
+  if (!C.fleets.some(f => f.id === C.selF)) C.selF = C.fleets[0] && C.fleets[0].id;
+  if (!C.fleets.length && !C.done && C.supply < CP.shipCost) { C.done = 'lost'; msg.push('<b class="bad">No ships and no supply to build one. The campaign is lost.</b>'); }
+  flash(msg.join(' ')); sel = null; save(); showGalaxy();
 };
-A.onQuit = () => { if (C && C.inBattle) { C.inBattle = null; save(); return showCamp(); } showFront('single'); };
+A.onQuit = () => { if (C && C.inBattle) { C.inBattle = null; save(); return showGalaxy(); } showFront('single'); };
 
 // ---------- clicks ----------
 document.addEventListener('input', e => { if (e.target.id === 'cName' && form) form.name = e.target.value; });
 document.addEventListener('change', e => {
   const t = e.target;
   if (t.id === 'cFog' && form) form.fog = t.checked;
+  if (t.id === 'xSel') { xfer = +t.value; sel = null; showShip(); }
   if (t.dataset.fo) A.opt[t.dataset.fo] = t.checked;
 });
 document.addEventListener('click', e => {
-  const b = e.target.closest('button, .node'); if (!b) return;
+  const b = e.target.closest('button, [data-planet], [data-fleet]'); if (!b) return;
   const d = b.dataset;
   if (d.nav) return showFront(d.nav);
   if (d.fs) { A.speed = +d.fs; return showFront('options'); }
   if (d.act === 'quick') { $('front').hidden = true; if (C) C.inBattle = null; return A.start('ground'); }
   if (d.act === 'newcamp') return newForm();
-  if (d.act === 'continue') { banner = ''; return showCamp(); }
+  if (d.act === 'continue') { banner = ''; return showGalaxy(); }
   if (d.act === 'wipe') { C = null; save(); return showFront('options'); }
   if (d.act === 'closedlg') { $('dlg').hidden = true; return; }
   if (d.fac) { const k = d.fac, other = k === 'f' ? 'e' : 'f'; let v = form[k]; do v = (v + +d.d + FAC.length) % FAC.length; while (v === form[other]); form[k] = v; return showForm(); }
   if (d.ff) { form[d.ff] = +d.v; return showForm(); }
-  if (d.act === 'create') { C = makeCampaign(form); sel = null; banner = `Campaign started. Open the operation map to choose your first battle.`; save(); return showCamp(); }
-  if (d.node != null) { const n = C.nodes[+d.node]; if (canGo(n)) { mapSel = n.id; showMap(); } return; }
-  if (d.act === 'confirm') {
-    const n = C.nodes[mapSel]; if (!n || !canGo(n)) return; $('dlg').hidden = true; mapSel = null;
-    if (hostile(n)) { C.target = n.id; banner = `Battlegroup ready to assault ${esc(n.name)}. Check your deployed units, then start the battle.`; }
-    else { C.army = n.id; C.target = null; if (n.own === 'neutral') n.own = 'player'; const msg = [`Battlegroup moved to ${esc(n.name)}.`]; endDay(msg); banner = msg.join(' '); }
-    save(); return showCamp();
-  }
-  if (d.card) { sel = { kind: d.card, id: d.id }; return showCamp(); }
+  if (d.act === 'create') { C = makeCampaign(form); sel = null; mapPick = 0; banner = 'Campaign started. Select a ship and click a planet with a gold ring to move it.'; save(); return showGalaxy(); }
+  if (!C) return;
+  if (d.fleet != null) { C.selF = +d.fleet; mapPick = fleet(C.selF).at; save(); return showGalaxy(); }
+  if (d.planet != null) { const id = +d.planet, f = fleet(C.selF); if (f && b.classList.contains('go')) return moveFleet(f, id); mapPick = id; return showGalaxy(); }
+  if (d.tab) { C.selF = +d.tab; sel = null; banner = ''; return showShip(); }
+  if (d.card) { sel = { kind: d.card, id: d.id }; return showShip(); }
   if (d.c) {
-    const r = sel && sel.kind !== 'res' ? C.roster.find(x => x.id == sel.id) : null;
+    const f = fleet(C.selF), r = sel && sel.kind !== 'res' ? C.units.find(x => x.id == sel.id) : null;
     switch (d.c) {
-      case 'recruit': { const t = T[sel.id]; if (C.supply < price(t)) return; C.supply -= price(t); const x = { id: C.seq++, type: t.id, hp: 1, kills: 0, dep: false }; C.roster.push(x); banner = `${esc(t.name)} recruited into reserve.`; break; }
-      case 'resup': { const c = Math.round((1 - r.hp) * price(T[r.type]) * .5); C.supply -= c; r.hp = 1; break; }
-      case 'resupall': { C.roster.forEach(x => { C.supply -= Math.round((1 - x.hp) * price(T[x.type]) * .5); x.hp = 1; }); break; }
-      case 'dismiss': { C.supply += Math.round(price(T[r.type]) * .3); C.roster = C.roster.filter(x => x !== r); sel = null; break; }
-      case 'deploy': { if (cmdOf(C.roster.filter(x => x.dep)) + T[r.type].cmd > D.commandCap) { banner = '<span class="bad">Command limit reached. Withdraw a unit first.</span>'; break; } r.dep = true; sel = { kind: 'dep', id: r.id }; break; }
-      case 'withdraw': r.dep = false; sel = { kind: 'vet', id: r.id }; break;
-      case 'opmap': mapSel = C.defend ? null : C.target; return showMap();
       case 'menu': save(); return showFront('single');
-      case 'battle': return startBattle();
+      case 'endturn': return endTurn();
+      case 'fight': return startBattle();
+      case 'manage': banner = ''; sel = null; return showShip();
+      case 'galaxy': banner = ''; return showGalaxy();
+      case 'commission': {
+        const name = CP.shipNames[C.nameI++ % CP.shipNames.length];
+        C.supply -= CP.shipCost; const nf = { id: C.fseq++, name, at: 0, moves: 0 }; C.fleets.push(nf); C.selF = nf.id;
+        flash(`${esc(name)} commissioned at your Home World. It can move next turn. Recruit units onto it from Manage forces.`); save(); return showGalaxy();
+      }
+      case 'recruit': { const t = T[sel.id]; C.supply -= price(t); C.units.push({ id: C.seq++, type: t.id, hp: 1, kills: 0, ship: f.id }); banner = `${esc(t.name)} recruited aboard ${esc(f.name)}.`; break; }
+      case 'resup': C.supply -= resup(r); r.hp = 1; break;
+      case 'resupall': aboard(f.id).forEach(u => { C.supply -= resup(u); u.hp = 1; }); break;
+      case 'dismiss': C.supply += Math.round(price(T[r.type]) * .3); C.units = C.units.filter(x => x !== r); sel = null; break;
+      case 'xto': r.ship = xfer; sel = { kind: 'other', id: r.id }; break;
+      case 'xfrom': r.ship = f.id; sel = { kind: 'mine', id: r.id }; break;
     }
-    save(); return showCamp();
+    save(); return showShip();
   }
 });
 addEventListener('keydown', e => { if (e.key === 'Escape' && !$('dlg').hidden) $('dlg').hidden = true; });
