@@ -40,54 +40,131 @@ window.WEAPON_DATA = {
     rotary_cannon:   { name: 'Rotary cannon', range: [120, 260], acc: [.1, -.15], shots: 6, dmg: 8, pen: 35, reload: 1.4, heat: 1, traits: { storm: 1 }, fx: 'bullet' },
     stubbers:        { name: 'Twin carapace stubbers', range: [90, 200], acc: [.05, -.1], shots: 4, dmg: 5, pen: 10, reload: .8, heat: 0, traits: {}, fx: 'bullet' },
     missile_rack:    { name: 'Six-cell missile rack', range: [150, 380], acc: [0, 0], shots: 2, dmg: 40, pen: 50, reload: 3, heat: 2, traits: { blast: 18, breaker: 1, limited: 10 }, fx: 'missile' },
+    rail_rifle:      { name: 'Rail rifle', range: [200, 380], acc: [.15, .1], shots: 1, dmg: 70, pen: 90, reload: 2.6, heat: 4, traits: { precise: 1 }, fx: 'beam' },
+    chain_cleaver:   { name: 'Chain cleaver', range: [0, 36], acc: [.25, .25], shots: 2, dmg: 90, pen: 80, reload: 1.5, heat: 0, traits: { melee: 1, shred: 1 }, fx: 'blade' },
+    thermal_lance:   { name: 'Thermal lance', range: [90, 200], acc: [.15, 0], shots: 1, dmg: 110, pen: 85, reload: 2.2, heat: 6, traits: { sear: 1 }, fx: 'beam' },
+    flame_projector: { name: 'Flame projector', range: [40, 120], acc: [.3, .1], shots: 3, dmg: 18, pen: 15, reload: 1.2, heat: 2, traits: { blast: 26, storm: 1 }, fx: 'flame' },
+    light_las:       { name: 'Light carapace las', range: [150, 320], acc: [.1, .05], shots: 2, dmg: 28, pen: 60, reload: 1.8, heat: 3, traits: { precise: 1 }, fx: 'beam' },
+    flak_pod:        { name: 'Flak pod', range: [80, 220], acc: [.15, 0], shots: 6, dmg: 6, pen: 20, reload: 1, heat: 1, traits: { storm: 1 }, fx: 'bullet' },
     // ---------- titans ----------
     arc_lance:       { name: 'Arc lance', range: [120, 300], acc: [.15, 0], shots: 1, dmg: 120, pen: 100, reload: 2, heat: 8, traits: { sear: 1 }, fx: 'beam' },
     heavy_arc_lance: { name: 'Heavy arc lance', range: [140, 380], acc: [.15, 0], shots: 1, dmg: 230, pen: 125, reload: 3, heat: 16, traits: { sear: 1 }, fx: 'beam' },
     heavy_rotary:    { name: 'Heavy rotary cannon', range: [140, 300], acc: [.1, -.15], shots: 8, dmg: 12, pen: 45, reload: 1.6, heat: 3, traits: { storm: 1 }, fx: 'bullet' },
     las_turret:      { name: 'Twin carapace las-turret', range: [180, 420], acc: [.1, .05], shots: 2, dmg: 60, pen: 85, reload: 2.2, heat: 9, traits: { precise: 1 }, fx: 'beam' },
-    // ---------- Colossus refit options ----------
+    // ---------- heavy titan weapons ----------
     fusion_cannon:   { name: 'Fusion cannon', range: [160, 460], acc: [.05, -.05], shots: 1, dmg: 420, pen: 160, reload: 4.5, heat: 30, traits: { blast: 30 }, fx: 'beam' },
     twin_heavy_rotary:{ name: 'Twin heavy rotary', range: [160, 360], acc: [.1, -.1], shots: 12, dmg: 14, pen: 55, reload: 1.8, heat: 5, traits: { storm: 1 }, fx: 'bullet' },
     quake_mortar:    { name: 'Quake mortar', range: [220, 560], acc: [-.05, -.15], shots: 1, dmg: 180, pen: 70, reload: 5, heat: 10, traits: { blast: 55 }, fx: 'shell' },
     breach_fist:     { name: 'Breach fist', range: [0, 60], acc: [.25, .25], shots: 1, dmg: 650, pen: 200, reload: 3.2, heat: 6, traits: { melee: 1, shred: 1 }, fx: 'blade' },
     apex_missiles:   { name: 'Nine-cell apex missile pod', range: [200, 540], acc: [0, 0], shots: 3, dmg: 80, pen: 70, reload: 5, heat: 6, traits: { blast: 30, breaker: 1, limited: 8 }, fx: 'missile' },
     spinal_lance:    { name: 'Carapace spinal lance', range: [200, 600], acc: [.15, .1], shots: 1, dmg: 300, pen: 150, reload: 5.5, heat: 22, traits: { precise: 1, sear: 1 }, fx: 'beam' },
+    plasma_scourge:  { name: 'Plasma scourge', range: [140, 360], acc: [.05, -.05], shots: 3, dmg: 120, pen: 110, reload: 3.4, heat: 26, traits: { blast: 18 }, fx: 'beam' },
+    inferno_gun:     { name: 'Inferno gun', range: [60, 180], acc: [.3, .1], shots: 4, dmg: 40, pen: 40, reload: 1.6, heat: 6, traits: { blast: 40, storm: 1 }, fx: 'flame' },
+    grand_bombard:   { name: 'Grand siege bombard', range: [260, 720], acc: [-.05, -.1], shots: 1, dmg: 520, pen: 170, reload: 7, heat: 28, traits: { blast: 60 }, fx: 'shell' },
+    // ---------- pauldron (shoulder) mounts ----------
+    shoulder_missiles:{ name: 'Shoulder missile pod', range: [150, 420], acc: [0, 0], shots: 2, dmg: 50, pen: 55, reload: 3.5, heat: 2, traits: { blast: 20, limited: 8 }, fx: 'missile' },
+    shoulder_autocannon:{ name: 'Shoulder autocannon', range: [130, 280], acc: [.1, 0], shots: 3, dmg: 18, pen: 45, reload: 1.2, heat: 1, traits: { storm: 1 }, fx: 'bullet' },
+    shoulder_las:    { name: 'Shoulder las-blaster', range: [160, 360], acc: [.1, .05], shots: 1, dmg: 75, pen: 85, reload: 2.4, heat: 6, traits: { precise: 1 }, fx: 'beam' },
     flak_battery:    { name: 'Flak and point-defence battery', range: [80, 260], acc: [.15, 0], shots: 10, dmg: 9, pen: 25, reload: 1.2, heat: 2, traits: { storm: 1 }, fx: 'bullet' }
   },
 
   // Defences and loadouts per unit id.
   //  shield: ward shield { max, regen per second, delay before recharging }
   //  zones: armour per zone   reactor: { max heat, vent per second }
-  //  slots: fitted weapons. `options` lists what can be refitted (Colossus only).
+  //  slots: `fit` is the standard weapon; `options` are what can be chosen when the walker
+  //  is bought (once researched). `needs` is a research node that opens the slot itself.
+  //  refit: true means the loadout can be changed later too (otherwise it is fixed at purchase).
   UNITS: {
     sd_sentry: {
       shield: { max: 160, regen: 40, delay: 4 }, zones: { head: 18, body: 25, legs: 22 }, reactor: { max: 60, vent: 8 },
-      slots: [{ id: 'right', name: 'Right arm', fit: 'twin_autocannon' }, { id: 'left', name: 'Left arm', fit: 'shock_blade' }]
+      slots: [
+        { id: 'right', name: 'Right arm', fit: 'twin_autocannon', options: ['twin_autocannon', 'rail_rifle', 'thermal_lance', 'flame_projector'] },
+        { id: 'left', name: 'Left arm', fit: 'shock_blade', options: ['shock_blade', 'chain_cleaver', 'twin_autocannon', 'thermal_lance'] }]
     },
     sd_bulwark: {
       shield: { max: 260, regen: 50, delay: 4 }, zones: { head: 30, body: 40, legs: 34 }, reactor: { max: 70, vent: 8 },
-      slots: [{ id: 'right', name: 'Right arm', fit: 'rotary_cannon' }, { id: 'left', name: 'Left arm', fit: 'siege_cannon' }, { id: 'top', name: 'Carapace', fit: 'stubbers' }]
+      slots: [
+        { id: 'right', name: 'Right arm', fit: 'rotary_cannon', options: ['rotary_cannon', 'siege_cannon', 'rail_rifle', 'thermal_lance', 'flame_projector', 'chain_cleaver'] },
+        { id: 'left', name: 'Left arm', fit: 'siege_cannon', options: ['siege_cannon', 'rotary_cannon', 'rail_rifle', 'thermal_lance', 'chain_cleaver'] },
+        { id: 'top', name: 'Carapace', fit: 'stubbers', options: ['stubbers', 'light_las', 'flak_pod', 'missile_rack'] }]
     },
     sd_tempest: {
       shield: { max: 240, regen: 50, delay: 4 }, zones: { head: 28, body: 35, legs: 32 }, reactor: { max: 70, vent: 8 },
-      slots: [{ id: 'right', name: 'Right arm', fit: 'rotary_cannon' }, { id: 'left', name: 'Left arm', fit: 'siege_cannon' }, { id: 'top', name: 'Carapace', fit: 'missile_rack' }]
+      slots: [
+        { id: 'right', name: 'Right arm', fit: 'rotary_cannon', options: ['rotary_cannon', 'siege_cannon', 'rail_rifle', 'thermal_lance'] },
+        { id: 'left', name: 'Left arm', fit: 'siege_cannon', options: ['siege_cannon', 'rotary_cannon', 'rail_rifle', 'thermal_lance'] },
+        { id: 'top', name: 'Carapace', fit: 'missile_rack', options: ['missile_rack', 'light_las'] }]
     },
     sd_jackal: {
       shield: { max: 600, regen: 70, delay: 5 }, zones: { head: 40, body: 50, legs: 45 }, reactor: { max: 80, vent: 10 },
-      slots: [{ id: 'right', name: 'Right arm', fit: 'heavy_rotary' }, { id: 'left', name: 'Left arm', fit: 'arc_lance' }]
+      slots: [
+        { id: 'right', name: 'Right arm', fit: 'heavy_rotary', options: ['heavy_rotary', 'arc_lance', 'inferno_gun', 'plasma_scourge'] },
+        { id: 'left', name: 'Left arm', fit: 'arc_lance', options: ['arc_lance', 'heavy_rotary', 'inferno_gun', 'plasma_scourge'] }]
     },
     sd_warden: {
       shield: { max: 1000, regen: 90, delay: 5 }, zones: { head: 55, body: 70, legs: 62 }, reactor: { max: 100, vent: 12 },
-      slots: [{ id: 'right', name: 'Right arm', fit: 'heavy_rotary' }, { id: 'left', name: 'Left arm', fit: 'heavy_arc_lance' }, { id: 'top', name: 'Carapace', fit: 'las_turret' }]
+      slots: [
+        { id: 'right', name: 'Right arm', fit: 'heavy_rotary', options: ['heavy_rotary', 'heavy_arc_lance', 'plasma_scourge', 'inferno_gun', 'quake_mortar'] },
+        { id: 'left', name: 'Left arm', fit: 'heavy_arc_lance', options: ['heavy_arc_lance', 'heavy_rotary', 'plasma_scourge', 'inferno_gun', 'quake_mortar'] },
+        { id: 'top', name: 'Carapace', fit: 'las_turret', options: ['las_turret', 'flak_battery', 'apex_missiles'] },
+        { id: 'lp', name: 'Left pauldron', fit: null, needs: 'pauldron_mounts', options: ['shoulder_autocannon', 'shoulder_missiles', 'shoulder_las'] },
+        { id: 'rp', name: 'Right pauldron', fit: null, needs: 'pauldron_mounts', options: ['shoulder_autocannon', 'shoulder_missiles', 'shoulder_las'] }]
+    },
+    sd_citadel: {
+      shield: { max: 1300, regen: 100, delay: 6 }, zones: { head: 60, body: 82, legs: 70 }, reactor: { max: 120, vent: 12 },
+      slots: [
+        { id: 'left', name: 'Left arm', fit: 'plasma_scourge', options: ['plasma_scourge', 'heavy_rotary', 'heavy_arc_lance', 'quake_mortar', 'inferno_gun'] },
+        { id: 'right', name: 'Right arm', fit: 'heavy_rotary', options: ['heavy_rotary', 'plasma_scourge', 'heavy_arc_lance', 'quake_mortar', 'inferno_gun'] },
+        { id: 'top', name: 'Carapace', fit: 'grand_bombard', options: ['grand_bombard', 'apex_missiles'] },
+        { id: 'lp', name: 'Left pauldron', fit: null, needs: 'pauldron_mounts', options: ['shoulder_autocannon', 'shoulder_missiles', 'shoulder_las'] },
+        { id: 'rp', name: 'Right pauldron', fit: null, needs: 'pauldron_mounts', options: ['shoulder_autocannon', 'shoulder_missiles', 'shoulder_las'] }]
     },
     sd_warframe: {
+      refit: true,
       shield: { max: 1600, regen: 120, delay: 6 }, zones: { head: 65, body: 80, legs: 72 }, reactor: { max: 140, vent: 14 },
       slots: [
-        { id: 'left', name: 'Left arm', fit: 'fusion_cannon', options: ['fusion_cannon', 'twin_heavy_rotary', 'quake_mortar', 'breach_fist'] },
-        { id: 'right', name: 'Right arm', fit: 'twin_heavy_rotary', options: ['twin_heavy_rotary', 'fusion_cannon', 'quake_mortar', 'breach_fist'] },
-        { id: 'top', name: 'Carapace', fit: 'apex_missiles', options: ['apex_missiles', 'spinal_lance', 'flak_battery'] }
-      ]
+        { id: 'left', name: 'Left arm', fit: 'fusion_cannon', options: ['fusion_cannon', 'twin_heavy_rotary', 'quake_mortar', 'breach_fist', 'plasma_scourge'] },
+        { id: 'right', name: 'Right arm', fit: 'twin_heavy_rotary', options: ['twin_heavy_rotary', 'fusion_cannon', 'quake_mortar', 'breach_fist', 'plasma_scourge'] },
+        { id: 'top', name: 'Carapace', fit: 'apex_missiles', options: ['apex_missiles', 'spinal_lance', 'flak_battery'] },
+        { id: 'lp', name: 'Left pauldron', fit: null, needs: 'pauldron_mounts', options: ['shoulder_autocannon', 'shoulder_missiles', 'shoulder_las'] },
+        { id: 'rp', name: 'Right pauldron', fit: null, needs: 'pauldron_mounts', options: ['shoulder_autocannon', 'shoulder_missiles', 'shoulder_las'] }]
     }
+  },
+
+  // Research tree. Each node unlocks a weapon (`unlocks`) or a doctrine (`doctrine`).
+  // A unit's standard weapons are always available; research adds the alternatives.
+  // cost is in research points (earned from campaign victories). col/row place the card.
+  RESEARCH: {
+    points: { start: 3, win: 2, loss: 1, capture: 1 },
+    nodes: [
+      // knight arms
+      { id: 'rail_rifle', unlocks: 'rail_rifle', cost: 2, req: [], col: 0, row: 0 },
+      { id: 'thermal_lance', unlocks: 'thermal_lance', cost: 3, req: ['rail_rifle'], col: 1, row: 0 },
+      { id: 'chain_cleaver', unlocks: 'chain_cleaver', cost: 1, req: [], col: 0, row: 1 },
+      { id: 'flame_projector', unlocks: 'flame_projector', cost: 2, req: ['chain_cleaver'], col: 1, row: 1 },
+      { id: 'arm_swap', doctrine: 'Arm interchange', desc: 'Knights may mount any of their arm weapons on either arm (otherwise each arm keeps its own weapon family).', cost: 2, req: ['chain_cleaver', 'rail_rifle'], col: 2, row: 0 },
+      // knight carapace
+      { id: 'light_las', unlocks: 'light_las', cost: 2, req: [], col: 0, row: 2 },
+      { id: 'flak_pod', unlocks: 'flak_pod', cost: 1, req: ['light_las'], col: 1, row: 2 },
+      { id: 'missile_rack', unlocks: 'missile_rack', cost: 3, req: ['flak_pod'], col: 2, row: 2 },
+      // titan arms
+      { id: 'inferno_gun', unlocks: 'inferno_gun', cost: 3, req: [], col: 3, row: 1 },
+      { id: 'heavy_arc_lance', unlocks: 'heavy_arc_lance', cost: 3, req: ['thermal_lance'], col: 3, row: 0 },
+      { id: 'plasma_scourge', unlocks: 'plasma_scourge', cost: 4, req: ['heavy_arc_lance'], col: 4, row: 0 },
+      { id: 'fusion_cannon', unlocks: 'fusion_cannon', cost: 5, req: ['plasma_scourge'], col: 5, row: 0 },
+      { id: 'quake_mortar', unlocks: 'quake_mortar', cost: 4, req: ['inferno_gun'], col: 4, row: 1 },
+      { id: 'breach_fist', unlocks: 'breach_fist', cost: 4, req: ['quake_mortar'], col: 5, row: 1 },
+      { id: 'twin_heavy_rotary', unlocks: 'twin_heavy_rotary', cost: 3, req: ['quake_mortar'], col: 5, row: 2 },
+      { id: 'matched_pair', doctrine: 'Matched pair', desc: 'Allows the same weapon on both arms.', cost: 3, req: ['arm_swap'], col: 3, row: 3 },
+      // titan carapace and pauldrons
+      { id: 'flak_battery', unlocks: 'flak_battery', cost: 2, req: ['flak_pod'], col: 2, row: 3 },
+      { id: 'apex_missiles', unlocks: 'apex_missiles', cost: 4, req: ['missile_rack'], col: 3, row: 2 },
+      { id: 'spinal_lance', unlocks: 'spinal_lance', cost: 6, req: ['fusion_cannon'], col: 6, row: 0 },
+      { id: 'pauldron_mounts', doctrine: 'Pauldron hardpoints', desc: 'Opens the shoulder weapon slots on the Warden, the Citadel and the Colossus.', cost: 3, req: ['apex_missiles'], col: 4, row: 3 },
+      { id: 'shoulder_autocannon', unlocks: 'shoulder_autocannon', cost: 1, req: ['pauldron_mounts'], col: 5, row: 3 },
+      { id: 'shoulder_missiles', unlocks: 'shoulder_missiles', cost: 2, req: ['pauldron_mounts'], col: 5, row: 4 },
+      { id: 'shoulder_las', unlocks: 'shoulder_las', cost: 3, req: ['shoulder_autocannon'], col: 6, row: 3 }
+    ]
   },
 
   // Tuning

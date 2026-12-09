@@ -116,7 +116,7 @@ window.GAME_DATA = {
     // Scale: size is the unit's radius in map pixels, at roughly 3.2 px per metre.
     // A soldier is drawn about 0.8 m (2.6 px) across, a buggy about 5 m, a Sentry
     // about 6 m wide, a Bulwark or Tempest about 8 m, the Jackal scout titan about
-    // 12 m, the Warden battle titan about 16 m and the Colossus Warframe about 25 m
+    // 12 m, the Warden battle titan about 16 m, the Citadel siege titan about 21 m and the Colossus Warframe about 25 m
     // wide (30 m+ tall), roughly three times a knight.
     { id: 'sd_sentry', name: 'Sentry Strider', theater: 'ground', cls: 'strider_l', role: 'Light war-walker',
       cost: { credits: 340, alloys: 100, fuel: 40 }, cmd: 5, build: 8,
@@ -138,6 +138,10 @@ window.GAME_DATA = {
       cost: { credits: 1700, alloys: 650, fuel: 250 }, cmd: 13, build: 20,
       stats: { hp: 4400, armor: 70, pen: 90, damage: 120, reload: 2.2, range: 460, sight: 420, speed: 24, size: 26 },
       weapons: ['Heavy arc lance arm', 'Heavy rotary cannon arm', 'Twin carapace las-turret'], abilities: ['barrage', 'hunker', 'repair', 'vent'] },
+    { id: 'sd_citadel', name: 'Citadel Siege-Frame', theater: 'ground', cls: 'siegeframe', role: 'Siege titan',
+      cost: { credits: 2000, alloys: 760, fuel: 300 }, cmd: 15, build: 22,
+      stats: { hp: 5400, armor: 75, pen: 90, damage: 140, reload: 2.6, range: 720, sight: 440, speed: 15, size: 33 },
+      weapons: ['Grand siege bombard', 'Plasma scourge arm', 'Heavy rotary cannon arm'], abilities: ['barrage', 'hunker', 'repair', 'vent'] },
     { id: 'sd_warframe', name: 'Colossus Warframe', theater: 'ground', cls: 'warframe', role: 'Super-heavy war-walker',
       cost: { credits: 2400, alloys: 900, fuel: 350 }, cmd: 16, build: 24,
       stats: { hp: 6500, armor: 80, pen: 100, damage: 160, reload: 2.6, range: 520, sight: 460, speed: 14, size: 40 },

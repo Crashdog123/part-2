@@ -27,9 +27,9 @@ A playable RTS interface shell. Open `ui/index.html` in a browser (no build step
 
 ### Custom units
 
-The Strider war-walker line is the first set of custom units: **Sentry Strider** (light), **Bulwark Strider** (line), **Tempest Strider** (carapace missile rack), **Jackal Hunter-Frame** (fast scout titan), **Warden Battle-Frame** (battle titan with a carapace turret) and **Colossus Warframe** (super-heavy). They are original top-down sprites painted in high detail by `ui/sprites.js` (plates, rivets, pistons, vents, weathering), and their stats live in `units.js`.
+The Strider war-walker line is the first set of custom units: **Sentry Strider** (light), **Bulwark Strider** (line), **Tempest Strider** (carapace missile rack), **Jackal Hunter-Frame** (fast scout titan), **Warden Battle-Frame** (battle titan with a carapace turret), **Citadel Siege-Frame** (siege titan with a back-mounted bombard) and **Colossus Warframe** (super-heavy). They are original top-down sprites painted in high detail by `ui/sprites.js` (plates, rivets, pistons, vents, weathering), and their stats live in `units.js`.
 
-Unit scale is true to size at about 3.2 px per metre: a soldier is drawn about 0.8 m across (each man in a squad is a small dot, with a faint squad marker so it stays readable), a buggy about 5 m, a Sentry about 6 m, a Bulwark or Tempest about 8 m (roughly 7 times a soldier's height), the Jackal scout titan about 12 m, the Warden battle titan about 16 m, and the Colossus Warframe about 25 m wide, roughly three times a knight. Battle zoom now goes to 4x.
+Unit scale is true to size at about 3.2 px per metre: a soldier is drawn about 0.8 m across (each man in a squad is a small dot, with a faint squad marker so it stays readable), a buggy about 5 m, a Sentry about 6 m, a Bulwark or Tempest about 8 m (roughly 7 times a soldier's height), the Jackal scout titan about 12 m, the Warden battle titan about 16 m, the Citadel siege titan about 21 m, and the Colossus Warframe about 25 m wide, roughly three times a knight. Battle zoom now goes to 4x.
 
 Paint schemes: every ship has its own livery (primary, secondary and trim colours from `liveries` in `units.js`). Each unit rolls a pattern when recruited (plain, stripe, chevrons, quartered, checks, hazard bands, splinter camo or centre band), takes the livery of the first ship it serves on, and keeps both for good, even after moving ships. New ships get a fresh livery. The paint shows in battle, on the ship forces screen (with swatches) and as samples in the codex.
 
@@ -39,6 +39,9 @@ Weapons and damage rules live in `ui/weapons.js` (original rules, inspired by ta
 - **Reactor heat** builds as heavy weapons fire. Above 75% the walker strains (slower reloads); at 100% it overloads, takes damage and its guns go quiet. The new Vent reactor ability dumps all heat but drops the shield.
 - **Weapons** have short and long range bands with their own accuracy, shots per volley, damage, penetration, heat and traits (Storm, Blast, Searing, Wardbreaker, Precise, Shred, Limited, Melee).
 - **Loadouts** are fixed when a walker is bought, except the Colossus Warframe, which can be refitted on the ship forces screen out of combat (arm: fusion cannon, twin heavy rotary, quake mortar or breach fist; carapace: apex missiles, spinal lance or flak battery). The refit shows on its sprite.
+- **Research tree** (Research button on the galaxy map and ship screen): walker weapons and doctrines are unlocked with research points, earned from battles (2 for a win, 1 for a loss). Nodes link to their prerequisites; pick several, see the total cost, then Research selected (or Unselect all). Doctrines unlock combinations: Arm interchange (any researched arm weapon on any walker of the right class), Matched pair (the same weapon on both arms) and Pauldron hardpoints (shoulder mounts on the Warden, Citadel and Colossus).
+- **Loadout menu on purchase:** buying any walker opens a loadout screen to pick each arm, the carapace mount and, once researched, the pauldron mounts, with weapon stats and a live sprite preview. Locked options show what research they need.
+- **Citadel Siege-Frame:** a new original heavy siege titan (about 21 m wide), squat and broad, with a back-mounted grand siege bombard, two heavy arms and armoured pauldrons. Slow, very tough, long ranged.
 
 ### Adding your own units
 

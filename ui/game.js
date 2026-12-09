@@ -116,7 +116,7 @@ function parts(cls, n) {
     case 'strider_l': return walker({ w: .85, plates: 'light', armR: 'auto', armL: 'blade' });
     case 'strider_m': return walker({ w: 1, plates: 'heavy', armR: 'rotary', armL: 'cannon' });
     case 'strider_r': return walker({ w: 1, plates: 'heavy', armR: 'rotary', armL: 'cannon', rack: 6 });
-    case 'warframe': case 'huntframe': case 'battleframe': return warframe();
+    case 'warframe': case 'huntframe': case 'battleframe': case 'siegeframe': return warframe();
     default: return [[circ(0, 0, 8),'t']];
   }
 }
@@ -195,13 +195,13 @@ function genSpace(r) {
 const WD = window.WEAPON_DATA || { WEAPONS: {}, UNITS: {}, TRAITS: {}, RULES: {} }, WR = WD.RULES;
 for (const t of Object.values(TYPES)) {
   t.def = WD.UNITS[t.id] || null;
-  if (t.def) { t.weapons = t.def.slots.map(sl => `${WD.WEAPONS[sl.fit].name} (${sl.name.toLowerCase()})`); t.stats.range = Math.max(...t.def.slots.map(sl => WD.WEAPONS[sl.fit].range[1])); }
+  if (t.def) { const std = t.def.slots.filter(sl => sl.fit); t.weapons = std.map(sl => `${WD.WEAPONS[sl.fit].name} (${sl.name.toLowerCase()})`); t.stats.range = Math.max(...std.map(sl => WD.WEAPONS[sl.fit].range[1])); }
 }
 function baseWeapon(t) { // placeholders: one weapon built from their plain stats
   const s = t.stats;
   return { name: t.weapons[0] || 'Main weapon', range: [s.range * .5, s.range], acc: [.1, -.05], shots: 1, dmg: s.damage, pen: s.pen, reload: s.reload, heat: 0, traits: t.cls === 'artillery' ? { blast: 40 } : {}, fx: s.damage >= 50 ? 'shell' : 'bullet' };
 }
-const fitOf = (t, fit) => t.def ? t.def.slots.map(sl => ({ slot: sl, w: WD.WEAPONS[(fit && fit[sl.id] && (sl.options || []).includes(fit[sl.id])) ? fit[sl.id] : sl.fit] })) : [{ slot: null, w: baseWeapon(t) }];
+const fitOf = (t, fit) => t.def ? t.def.slots.map(sl => ({ slot: sl, w: WD.WEAPONS[(fit && fit[sl.id] && (sl.options || []).includes(fit[sl.id])) ? fit[sl.id] : sl.fit] })).filter(m => m.w) : [{ slot: null, w: baseWeapon(t) }];
 function arm(u, fit) {
   u.fit = fit || null;
   u.wp = fitOf(u.t, fit).map(m => ({ ...m, rl: Math.random() * m.w.reload, ammo: m.w.traits.limited || -1 }));

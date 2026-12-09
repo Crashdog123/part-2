@@ -49,7 +49,7 @@ function showFront(sc = screen) {
       <button class="fbtn" data-act="newcamp"><b>Conquest (dynamic campaign)</b><span>Command a fleet of ships across a galaxy and take planets in land battles</span></button>
       <button class="fbtn" data-act="quick"><b>Quick battle</b><span>A single land battle</span></button></div>`,
     multi: note('Multiplayer', '<p>Not in this prototype yet. Lobbies and matchmaking will live here.</p>'),
-    extras: `<div class="sect">Unit codex</div><div class="codex">${D.units.filter(t => t.theater === 'ground').map(t => `<article class="panel cx"><div class="cxp">${A.portrait(t, 'player')}${t.id.startsWith('ph_') ? '<span class="phl">PLACEHOLDER</span>' : ''}</div><div class="cxb"><b>${esc(t.name)}</b><span class="dim">${esc(t.role)} · ⌘${t.cmd} · ${price(t)} supply</span><dl class="stats" style="grid-template-columns:auto 1fr auto 1fr;margin-top:6px"><dt>Health</dt><dd>${t.stats.hp}</dd>${t.def ? `<dt>Shield</dt><dd>${t.def.shield.max}</dd><dt>Armour</dt><dd>${t.def.zones.head}/${t.def.zones.body}/${t.def.zones.legs}</dd><dt>Reactor</dt><dd>${t.def.reactor.max}</dd>` : `<dt>Armor</dt><dd>${t.stats.armor}</dd><dt>Damage</dt><dd>${t.stats.damage}</dd>`}<dt>Range</dt><dd>${t.stats.range}</dd></dl>${t.def ? `<ul class="weap wl">${t.def.slots.map(sl => `<li><span class="sl">${esc(sl.name)}:</span> ${wLine(WDm.WEAPONS[sl.fit])}${sl.options ? `<br><span class="dim">Refit: ${sl.options.filter(o => o !== sl.fit).map(o => esc(WDm.WEAPONS[o].name)).join(', ')}</span>` : ''}</li>`).join('')}</ul>` : `<ul class="weap">${t.weapons.map(w => `<li>${esc(w)}</li>`).join('')}</ul>`}${window.Sprites && Sprites.has(t.cls) ? `<div class="cxl" title="Sample paint schemes: each ship has its own colours, and every unit rolls its own pattern when recruited">${[0, 1, 2, 3].map(() => { const L = newLivery([]); const pat = rpick(LV.patterns.filter(x => x !== 'plain')); return `<img alt="" title="${PATNAME[pat]}" src="${Sprites.url(t.cls, L.p, { ...L, pat, seed: 1 + Math.floor(Math.random() * 1e6) })}">`; }).join('')}</div>` : ''}</div></article>`).join('')}</div>`,
+    extras: `<div class="sect">Unit codex</div><div class="codex">${D.units.filter(t => t.theater === 'ground').map(t => `<article class="panel cx"><div class="cxp">${A.portrait(t, 'player')}${t.id.startsWith('ph_') ? '<span class="phl">PLACEHOLDER</span>' : ''}</div><div class="cxb"><b>${esc(t.name)}</b><span class="dim">${esc(t.role)} · ⌘${t.cmd} · ${price(t)} supply</span><dl class="stats" style="grid-template-columns:auto 1fr auto 1fr;margin-top:6px"><dt>Health</dt><dd>${t.stats.hp}</dd>${t.def ? `<dt>Shield</dt><dd>${t.def.shield.max}</dd><dt>Armour</dt><dd>${t.def.zones.head}/${t.def.zones.body}/${t.def.zones.legs}</dd><dt>Reactor</dt><dd>${t.def.reactor.max}</dd>` : `<dt>Armor</dt><dd>${t.stats.armor}</dd><dt>Damage</dt><dd>${t.stats.damage}</dd>`}<dt>Range</dt><dd>${t.stats.range}</dd></dl>${t.def ? `<ul class="weap wl">${t.def.slots.map(sl => `<li><span class="sl">${esc(sl.name)}:</span> ${sl.fit ? wLine(WDm.WEAPONS[sl.fit]) : '<span class="dim">empty (needs Pauldron hardpoints)</span>'}${sl.options ? `<br><span class="dim">Refit: ${sl.options.filter(o => o !== sl.fit).map(o => esc(WDm.WEAPONS[o].name)).join(', ')}</span>` : ''}</li>`).join('')}</ul>` : `<ul class="weap">${t.weapons.map(w => `<li>${esc(w)}</li>`).join('')}</ul>`}${window.Sprites && Sprites.has(t.cls) ? `<div class="cxl" title="Sample paint schemes: each ship has its own colours, and every unit rolls its own pattern when recruited">${[0, 1, 2, 3].map(() => { const L = newLivery([]); const pat = rpick(LV.patterns.filter(x => x !== 'plain')); return `<img alt="" title="${PATNAME[pat]}" src="${Sprites.url(t.cls, L.p, { ...L, pat, seed: 1 + Math.floor(Math.random() * 1e6) })}">`; }).join('')}</div>` : ''}</div></article>`).join('')}</div>`,
     credits: note('Credits', '<p>Design: kk</p><p>Interface prototype built with Claude.</p><p>All units and factions are placeholders.</p>'),
     options: `<div class="panel menu" style="width:min(420px,100%)"><h2>Options</h2><div class="lbl">Game speed</div><div class="row">${[.5, 1, 2].map(v => `<button class="btn${A.speed === v ? ' on' : ''}" data-fs="${v}">${v}×</button>`).join('')}</div>
       ${[['hp', 'Always show health bars'], ['sight', 'Show sight ranges of selection'], ['grid', 'Map grid']].map(([k, n]) => `<label>${n} <input type="checkbox" data-fo="${k}" ${A.opt[k] ? 'checked' : ''}></label>`).join('')}
@@ -107,7 +107,7 @@ function makeCampaign(f) {
   const efleets = [{ id: 1, at: 1, units: egroup(7 + f.diff, 2.5), moves: 2 }];
   const eps = nodes.filter(p => p.own === 'enemy' && !p.hq).sort(() => r() - .5).slice(0, 1 + f.diff + Math.floor(n / 20));
   eps.forEach((p, i) => efleets.push({ id: i + 2, at: p.id, units: egroup(3 + p.stars + f.diff, 1 + p.stars * .5), moves: 2 }));
-  return { v: 2, gw: GW, gh: GH, group: [1], name: f.name || 'Conquest', fac: f.f, foe: f.e, diff: f.diff, econ: f.econ, fog: f.fog, turn: 1, won: 0, lost: 0, supply: [1500, 2500, 3500, 5000][f.econ], nodes, links: [...links].map(s => s.split('-').map(Number)), fleets, units, efleets, seq, fseq: fleets.length + 1, eseq: efleets.length + 1, pending: [], done: null, selF: 1, nameI: 0 };
+  return { v: 2, rp: (WDm.RESEARCH || { points: { start: 0 } }).points.start, res: [], gw: GW, gh: GH, group: [1], name: f.name || 'Conquest', fac: f.f, foe: f.e, diff: f.diff, econ: f.econ, fog: f.fog, turn: 1, won: 0, lost: 0, supply: [1500, 2500, 3500, 5000][f.econ], nodes, links: [...links].map(s => s.split('-').map(Number)), fleets, units, efleets, seq, fseq: fleets.length + 1, eseq: efleets.length + 1, pending: [], done: null, selF: 1, nameI: 0 };
 }
 
 // ---------- campaign helpers ----------
@@ -141,15 +141,88 @@ const WDm = window.WEAPON_DATA || { WEAPONS: {}, UNITS: {}, TRAITS: {} };
 const wTraits = w => Object.entries(w.traits).map(([k, v]) => (WDm.TRAITS[k] || { name: k }).name + (v > 1 ? ` ${v}` : '')).join(', ');
 const wLine = w => `${esc(w.name)} <span class="dim">· ${w.shots > 1 ? w.shots + '×' : ''}${w.dmg} dmg, pen ${w.pen}, ${w.range[0]}/${w.range[1]} m${w.heat ? ', heat ' + w.heat : ''}${Object.keys(w.traits).length ? ' · ' + esc(wTraits(w)) : ''}</span>`;
 const defStats = t => { const d = t.def; return d ? `<dt>Ward shield</dt><dd>${d.shield.max} (+${d.shield.regen}/s)</dd><dt>Armour H/B/L</dt><dd>${d.zones.head} / ${d.zones.body} / ${d.zones.legs}</dd><dt>Reactor</dt><dd>${d.reactor.max} heat, vents ${d.reactor.vent}/s</dd>` : ''; };
-function fitPanel(t, r, locked) { // weapons per slot; the Colossus can refit outside combat
+function fitPanel(t, r, locked) { // the walker's weapons; the Colossus can refit out of combat
   const d = t.def; if (!d) return '';
-  return `<h3 style="margin-top:10px">Weapons</h3><ul class="fit">${d.slots.map(sl => { const cur = (r && r.fit && sl.options && sl.options.includes(r.fit[sl.id])) ? r.fit[sl.id] : sl.fit, w = WDm.WEAPONS[cur];
-    return `<li><b>${esc(sl.name)}</b>${sl.options && r ? `<select data-fit="${sl.id}" ${locked ? 'disabled title="No refits during combat"' : ''}>${sl.options.map(o => `<option value="${o}"${o === cur ? ' selected' : ''}>${esc(WDm.WEAPONS[o].name)}</option>`).join('')}</select>` : ''}<div>${wLine(w)}</div></li>`; }).join('')}</ul>${d.slots.some(sl => sl.options) ? `<p class="dim" style="font-size:12px;margin:4px 0 0">${r ? 'Refit any time out of combat.' : 'Refit after recruiting.'}</p>` : '<p class="dim" style="font-size:12px;margin:4px 0 0">Fixed loadout.</p>'}`;
+  const fit = r ? { ...defaultFit(t), ...(r.fit || {}) } : defaultFit(t);
+  return `<h3 style="margin-top:10px">Weapons</h3><ul class="fit">${d.slots.map(sl => { const w = fit[sl.id] && WDm.WEAPONS[fit[sl.id]];
+    return `<li><b>${esc(sl.name)}</b><div>${w ? wLine(w) : '<span class="dim">empty</span>'}</div></li>`; }).join('')}</ul>
+    ${d.refit && r ? `<button class="btn" data-c="refit" ${locked ? 'disabled title="No refits during combat"' : ''} style="margin-top:6px">Refit weapons…</button>` : `<p class="dim" style="font-size:12px;margin:4px 0 0">${r ? 'Loadout fixed at purchase.' : 'You choose the loadout when you recruit it.'}</p>`}`;
 }
-document.addEventListener('change', e => {
-  const sEl = e.target.closest('select[data-fit]'); if (!sEl || !C || !sel) return;
-  const r = C.units.find(x => x.id == sel.id); if (!r) return;
-  r.fit = { ...(r.fit || {}), [sEl.dataset.fit]: sEl.value }; banner = `${esc(T[r.type].name)} refitted: ${esc(WDm.WEAPONS[sEl.value].name)}.`; save(); showShip();
+// ---------- research tree ----------
+const RS = WDm.RESEARCH || { nodes: [], points: { start: 0, win: 0, loss: 0 } };
+const rnode = id => RS.nodes.find(n => n.id === id);
+const researched = id => !!(C && (C.res || []).includes(id));
+const wUnlocked = wid => !RS.nodes.some(n => n.unlocks === wid) || RS.nodes.some(n => n.unlocks === wid && researched(n.id));
+const nodeName = n => n.unlocks ? WDm.WEAPONS[n.unlocks].name : n.doctrine;
+const isArm = sl => sl.id === 'left' || sl.id === 'right';
+// which weapons a slot may take right now, and why the others are locked
+function slotChoices(t, sl, fit) {
+  const d = t.def, other = d.slots.find(o => isArm(sl) && isArm(o) && o !== sl);
+  if (sl.needs && !researched(sl.needs)) return (sl.options || []).map(o => ({ id: o, ok: false, why: 'Needs ' + nodeName(rnode(sl.needs)) }));
+  const list = [...new Set([sl.fit, ...(sl.options || [])].filter(Boolean))];
+  return list.map(o => {
+    if (o !== sl.fit && !d.slots.some(x => x.fit === o) && !wUnlocked(o)) return { id: o, ok: false, why: 'Research ' + nodeName(RS.nodes.find(n => n.unlocks === o)) };
+    if (other && o !== sl.fit && o === other.fit && !researched('arm_swap') && /^strider/.test(t.cls)) return { id: o, ok: false, why: 'Needs Arm interchange' };
+    return { id: o, ok: true };
+  });
+}
+function fitProblem(t, fit) {
+  const l = fit.left, r = fit.right;
+  if (l && r && l === r && !researched('matched_pair')) return 'The same weapon on both arms needs the Matched pair doctrine.';
+  return '';
+}
+const defaultFit = t => Object.fromEntries(t.def.slots.map(sl => [sl.id, sl.fit]));
+let rsel = new Set();
+function showResearch() {
+  C.res = C.res || []; if (C.rp == null) C.rp = RS.points.start;
+  const cw = 150, ch = 112, gx = 34, gy = 26, cols = Math.max(...RS.nodes.map(n => n.col)) + 1, rows = Math.max(...RS.nodes.map(n => n.row)) + 1;
+  const pos = n => ({ x: 24 + n.col * (cw + gx), y: 24 + n.row * (ch + gy) });
+  const avail = n => n.req.every(r => researched(r) || rsel.has(r));
+  const cost = [...rsel].reduce((a, id) => a + rnode(id).cost, 0);
+  const lines = RS.nodes.flatMap(n => n.req.map(r => { const a = pos(rnode(r)), b = pos(n); const x1 = a.x + cw, y1 = a.y + ch / 2, x2 = b.x, y2 = b.y + ch / 2, mx = x2 - gx / 2;
+    const on = researched(r); return `<path d="M${x1} ${y1}H${mx}V${y2}H${x2}" class="${on ? 'on' : ''}"/>`; })).join('');
+  const lock = '<svg viewBox="0 0 24 24" class="lk"><path d="M7 11V8a5 5 0 0 1 10 0v3" fill="none" stroke="currentColor" stroke-width="2"/><rect x="5" y="11" width="14" height="10" rx="1.5" fill="currentColor"/><path d="M8 14.5h8M8 17.5h8" stroke="#0b1014" stroke-width="1.3"/></svg>';
+  const cards = RS.nodes.map(n => { const p = pos(n), done = researched(n.id), ok = !done && avail(n), w = n.unlocks && WDm.WEAPONS[n.unlocks];
+    const users = n.unlocks ? D.units.filter(t => t.def && t.def.slots.some(sl => (sl.options || []).includes(n.unlocks))).map(t => t.name.split(' ')[0]) : [];
+    return `<button class="rn${done ? ' done' : ok ? '' : ' locked'}${rsel.has(n.id) ? ' sel' : ''}" data-rn="${n.id}" style="left:${p.x}px;top:${p.y}px;width:${cw}px;height:${ch}px" title="${esc(n.desc || (w ? wTraits(w) : ''))}">
+      <b>${esc(nodeName(n))}</b>
+      ${done ? '<span class="rk">✓ Researched</span>' : ok ? `<span class="rimg">${w ? `${w.shots > 1 ? w.shots + '×' : ''}${w.dmg} dmg · pen ${w.pen}<br>${w.range[1]} m${Object.keys(w.traits).length ? ' · ' + esc(wTraits(w)) : ''}` : esc(n.desc)}</span>` : lock}
+      <small>${n.doctrine ? 'Doctrine' : esc(users.slice(0, 3).join(', '))}</small><i class="rc${!done && n.cost > C.rp ? ' bad' : ''}">${done ? '' : n.cost + ' RP'}</i></button>`; }).join('');
+  $('camp').innerHTML = `<div class="panel rtree"><div class="rhead"><b>Research tree · Walker weapons</b><span>${C.rp} research points · earn ${RS.points.win} per victory, ${RS.points.loss} per defeat</span><button class="btn" data-c="galaxy" aria-label="Close">✕</button></div>
+    ${banner ? `<div class="banner">${banner}</div>` : ''}
+    <div class="rwrap"><div class="rgrid" style="width:${24 * 2 + cols * cw + (cols - 1) * gx}px;height:${24 * 2 + rows * ch + (rows - 1) * gy}px"><svg class="rlines">${lines}</svg>${cards}</div></div>
+    <div class="rfoot"><button class="btn" data-c="runsel" ${rsel.size ? '' : 'disabled'}>Unselect all</button><span>Cost: <b class="${cost > C.rp ? 'bad' : ''}">${cost}</b> / ${C.rp} RP</span><button class="btn primary" data-c="rgo" ${rsel.size && cost <= C.rp ? '' : 'disabled'}>Research selected</button></div></div>`;
+  $('camp').hidden = false;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-rn]'); if (!b || !C) return;
+  const n = rnode(b.dataset.rn); if (researched(n.id)) return;
+  if (rsel.has(n.id)) { // unselect it and anything that relied on it
+    const drop = id => { rsel.delete(id); RS.nodes.filter(x => x.req.includes(id) && rsel.has(x.id)).forEach(x => drop(x.id)); }; drop(n.id);
+  } else if (n.req.every(r => researched(r) || rsel.has(r))) rsel.add(n.id);
+  banner = ''; showResearch();
+});
+// ---------- loadout menu (opens when a walker is bought, or to refit a Colossus) ----------
+let lo = null;
+function openLoadout(t, opts) { lo = { t, fit: { ...defaultFit(t), ...(opts.fit || {}) }, ...opts }; renderLoadout(); }
+function renderLoadout() {
+  const { t, fit } = lo, prob = fitProblem(t, fit), f = fleet(C.selF);
+  const L = f ? { ...shipLiv(f), pat: 'plain', seed: 1 } : {};
+  const pv = window.Sprites ? `<img class="lopv" alt="" src="${Sprites.url(t.cls, L.p || '#3d6fb0', { ...L, fit })}">` : '';
+  $('dlg').innerHTML = `<div class="panel lo"><div class="rhead"><b>${esc(lo.title || 'Configure ' + t.name)}</b><span>${t.def.refit ? 'This walker can be refitted later, out of combat.' : 'The loadout is fixed once the walker is bought.'}</span><button class="btn" data-lo="cancel" aria-label="Close">✕</button></div>
+    <div class="lobody"><div class="loslots">${t.def.slots.map(sl => { const ch = slotChoices(t, sl, fit);
+      return `<div class="los"><h4>${esc(sl.name)}${sl.needs && !researched(sl.needs) ? ' <span class="dim">· locked</span>' : ''}</h4><div class="loopts">${sl.fit ? '' : `<button class="loo${!fit[sl.id] ? ' sel' : ''}" data-lo="pick" data-slot="${sl.id}" data-w="" ${sl.needs && !researched(sl.needs) ? 'disabled' : ''}><b>Empty</b><small>No shoulder weapon</small></button>`}${ch.map(o => { const w = WDm.WEAPONS[o.id];
+        return `<button class="loo${fit[sl.id] === o.id ? ' sel' : ''}${o.ok ? '' : ' locked'}" data-lo="pick" data-slot="${sl.id}" data-w="${o.id}" ${o.ok ? '' : 'disabled'} title="${esc(wTraits(w))}"><b>${esc(w.name)}</b><small>${o.ok ? `${w.shots > 1 ? w.shots + '×' : ''}${w.dmg} dmg · pen ${w.pen} · ${w.range[1]} m${w.heat ? ' · heat ' + w.heat : ''}${Object.keys(w.traits).length ? '<br>' + esc(wTraits(w)) : ''}` : '🔒 ' + esc(o.why)}</small></button>`; }).join('')}</div></div>`; }).join('')}</div>
+      <div class="loside">${pv}<p class="dim" style="margin:6px 0 0;font-size:12px">${C.rp || 0} research points. Unlock more weapons in the research tree.</p></div></div>
+    <div class="rfoot">${prob ? `<span class="bad">${prob}</span>` : '<span></span>'}<span><button class="btn" data-lo="cancel">Cancel</button> <button class="btn primary" data-lo="ok" ${prob ? 'disabled' : ''}>${esc(lo.okLabel || 'Confirm')}</button></span></div></div>`;
+  $('dlg').hidden = false;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-lo]'); if (!b || !lo) return;
+  const d = b.dataset;
+  if (d.lo === 'cancel') { lo = null; $('dlg').hidden = true; return; }
+  if (d.lo === 'pick') { lo.fit[d.slot] = d.w || null; return renderLoadout(); }
+  if (d.lo === 'ok') { const done = lo.onOk, fit = { ...lo.fit }; lo = null; $('dlg').hidden = true; done(fit); }
 });
 const swatch = L => L ? `<span class="sws" title="Livery">${[L.p, L.s, L.t].map(c => `<i style="background:${c}"></i>`).join('')}</span>` : '';
 const PATNAME = { plain: 'Plain', stripe: 'Stripe', chevron: 'Chevrons', quarter: 'Quartered', check: 'Checks', hazard: 'Hazard bands', splinter: 'Splinter camo', band: 'Centre band' };
@@ -203,7 +276,7 @@ function showGalaxy() {
   $('camp').innerHTML = `
   <div class="panel ctop gtop"><div><b>Turn ${C.turn}</b><small>${esc(C.name)}</small></div>
     <div class="gstat"><span>Supply <b>${C.supply}</b></span><span>Planets <b>${own} / ${C.nodes.length}</b></span><span>Battles <b class="good">${C.won}</b> / <b class="bad">${C.lost}</b></span></div>
-    <div class="gbtns"><button class="btn" data-c="menu">Save and exit</button><button class="btn primary" data-c="endturn" ${pend || C.done ? 'disabled' : ''}>End turn</button></div></div>
+    <div class="gbtns"><button class="btn" data-c="research">Research · ${C.rp ?? RS.points.start} RP</button><button class="btn" data-c="menu">Save and exit</button><button class="btn primary" data-c="endturn" ${pend || C.done ? 'disabled' : ''}>End turn</button></div></div>
   ${pend ? `<div class="banner fightbar"><span><b class="bad">Combat at ${esc(C.nodes[pend.at].name)}.</b> ${[...C.fleets.filter(f => f.at === pend.at).map(f => esc(f.name)), ...(reserveAt(pend.at).length ? ['your reserve'] : [])].join(' and ')} against an enemy fleet of ${enemyAt(pend.at) ? enemyAt(pend.at).units.length : 0} units. Ships here cannot move or transfer until it is fought.</span><button class="btn primary" data-c="fight">Fight battle</button></div>` : banner ? `<div class="banner">${banner}</div>` : ''}
   <div class="gmain">
     <aside class="panel gside">
@@ -276,7 +349,7 @@ function card(kind, id, t, r) {
 }
 function crewFor(t, r) {
   if (t.stats.men) return Array.from({ length: t.stats.men }, (_, i) => `Trooper ${i + 1}${r && i >= Math.ceil(r.hp * t.stats.men) ? ' (casualty)' : ''}`);
-  return { vehicle: ['Commander', 'Driver', 'Gunner'], walker: ['Pilot', 'Gunner'], strider_l: ['Pilot', 'Sensor officer'], strider_m: ['Pilot', 'Gunner', 'Sensor officer'], strider_r: ['Pilot', 'Gunner', 'Missile officer'], huntframe: ['Commander', 'Pilot', 'Gunner', 'Engineer'], battleframe: ['Commander', 'Pilot', 'Gunner', 'Turret gunner', 'Engineer'], warframe: ['Commander', 'Pilot', 'Gunner', 'Missile officer', 'Engineer'], artillery: ['Section lead', 'Loader', 'Gunner'] }[t.cls] || ['Crew'];
+  return { vehicle: ['Commander', 'Driver', 'Gunner'], walker: ['Pilot', 'Gunner'], strider_l: ['Pilot', 'Sensor officer'], strider_m: ['Pilot', 'Gunner', 'Sensor officer'], strider_r: ['Pilot', 'Gunner', 'Missile officer'], huntframe: ['Commander', 'Pilot', 'Gunner', 'Engineer'], battleframe: ['Commander', 'Pilot', 'Gunner', 'Turret gunner', 'Engineer'], siegeframe: ['Princeps', 'Pilot', 'Bombard master', 'Loader crew', 'Gunner', 'Engineer'], warframe: ['Commander', 'Pilot', 'Gunner', 'Missile officer', 'Engineer'], artillery: ['Section lead', 'Loader', 'Gunner'] }[t.cls] || ['Crew'];
 }
 function showShip() {
   const f = fleet(C.selF); if (!f) return showGalaxy();
@@ -307,7 +380,7 @@ function showShip() {
     <section class="panel prev">${s ? A.portrait(s, 'player', r ? paintOf(r) : resLiv()) + `<span class="cap">${esc(s.name)}</span><span class="phl">PLACEHOLDER</span>` : chart(5, 600, 300)}</section>
     <section class="panel"><h3>Specifications</h3>${s ? `<dl class="stats" style="grid-template-columns:auto 1fr"><dt>Role</dt><dd>${esc(s.role)}</dd>${r ? `<dt>Paint</dt><dd>${PATNAME[paintOf(r).pat] || 'Plain'} ${swatch(r.liv || C.homeLiv)}</dd>` : ''}<dt>Health</dt><dd>${s.stats.hp}</dd>${s.def ? defStats(s) : `<dt>Armor / pen</dt><dd>${s.stats.armor} / ${s.stats.pen}</dd><dt>Damage</dt><dd>${s.stats.damage}</dd>`}<dt>Range</dt><dd>${s.stats.range}</dd><dt>Speed</dt><dd>${s.stats.speed}</dd><dt>Command</dt><dd>${s.cmd}</dd>${r ? `<dt>Kills</dt><dd>${r.kills}</dd>` : ''}</dl>${s.def ? '' : `<ul class="weap">${s.weapons.map(w => `<li>${esc(w)}</li>`).join('')}</ul>`}${sel.kind === 'res' && tier(s) > unlocked() ? `<p class="bad" style="font-size:13px">Unlocks after ${tier(s) * 2} victories.</p>` : ''}` : ''}</section>
   </div>
-  <div class="panel cfoot"><button class="btn" data-c="galaxy">← Galaxy map</button></div>`;
+  <div class="panel cfoot"><button class="btn" data-c="galaxy">← Galaxy map</button><button class="btn" data-c="research">Research · ${C.rp ?? RS.points.start} RP</button></div>`;
   save(); // keeps lazily rolled paint
 }
 
@@ -331,12 +404,12 @@ A.onEnd = res => {
   const gone = C.fleets.filter(f => ships.has(f.id) && !aboard(f.id).length);
   if (gone.length) { C.fleets = C.fleets.filter(f => !gone.includes(f)); msg.push(`<span class="bad">Lost with all hands: ${gone.map(f => esc(f.name)).join(', ')}.</span>`); }
   if (res.kind === 'win') {
-    C.won++; const gain = 200 * n.stars; C.supply += gain;
+    C.won++; const gain = 200 * n.stars; C.supply += gain; C.rp = (C.rp ?? RS.points.start) + RS.points.win;
     C.efleets = C.efleets.filter(x => x !== e);
-    msg.unshift(`<b class="good">Victory at ${esc(n.name)}.</b> Enemy fleet destroyed, +${gain} supply.`);
+    msg.unshift(`<b class="good">Victory at ${esc(n.name)}.</b> Enemy fleet destroyed, +${gain} supply, +${RS.points.win} research points.`);
     if (n.own !== 'player') { n.own = 'player'; if (n.hq === 'enemy') { C.done = 'won'; msg.push('<b class="good">Enemy capital taken. The campaign is won.</b>'); } }
   } else {
-    C.lost++;
+    C.lost++; C.rp = (C.rp ?? RS.points.start) + RS.points.loss;
     if (e) { e.units = res.esurv; if (!e.units.length) C.efleets = C.efleets.filter(x => x !== e); }
     msg.unshift(`<b class="bad">${res.kind === 'retreat' ? 'Withdrew from' : 'Defeat at'} ${esc(n.name)}.</b> ${res.surv.length} units survived.`);
     if (enemyAt(b.at)) {
@@ -382,12 +455,17 @@ document.addEventListener('click', e => {
   if (d.card) { sel = { kind: d.card, id: d.id }; return showShip(); }
   if (d.c) return doAction(d.c);
 });
+let pendFit = null;
 function doAction(c) {
   {
     const f = fleet(C.selF), r = sel && sel.kind !== 'res' ? C.units.find(x => x.id == sel.id) : null;
     switch (c) {
       case 'menu': save(); return showFront('single');
       case 'endturn': return endTurn();
+      case 'refit': { const t = T[r.type]; return openLoadout(t, { fit: r.fit, title: 'Refit ' + t.name, okLabel: 'Apply refit', onOk: fit => { r.fit = fit; banner = `${esc(t.name)} refitted.`; save(); showShip(); } }); }
+      case 'research': banner = ''; rsel = new Set(); return showResearch();
+      case 'runsel': rsel = new Set(); return showResearch();
+      case 'rgo': { const cost = [...rsel].reduce((a, id) => a + rnode(id).cost, 0); if (cost > C.rp) return; C.rp -= cost; C.res = [...(C.res || []), ...rsel]; banner = `Researched: ${[...rsel].map(id => esc(nodeName(rnode(id)))).join(', ')}.`; rsel = new Set(); save(); return showResearch(); }
       case 'fight': return startBattle();
       case 'allhere': { const sf = fleet(C.selF); C.group = C.fleets.filter(f => f.at === sf.at).map(f => f.id); save(); return showGalaxy(); }
       case 'manage': banner = ''; sel = null; return showShip();
@@ -397,8 +475,11 @@ function doAction(c) {
         C.supply -= CP.shipCost; const nf = { id: C.fseq++, name, at: 0, moves: 0, liv: newLivery() }; C.fleets.push(nf); C.selF = nf.id; C.group = [nf.id];
         flash(`${esc(name)} commissioned at your Home World. It can move next turn. Recruit units onto it from Manage forces.`); save(); return showGalaxy();
       }
-      case 'recruit': { const t = T[sel.id]; C.supply -= price(t); C.units.push(rollPaint({ id: C.seq++, type: t.id, hp: 1, kills: 0, ship: null, at: f.at })); banner = `${esc(t.name)} recruited into the reserve at ${esc(C.nodes[f.at].name)}.`; break; }
-      case 'recruitship': { const t = T[sel.id]; C.supply -= price(t); C.units.push(rollPaint({ id: C.seq++, type: t.id, hp: 1, kills: 0, ship: f.id, liv: { ...shipLiv(f) } })); banner = `${esc(t.name)} recruited aboard ${esc(f.name)}.`; break; }
+      case 'recruit': case 'recruitship': if (T[sel.id].def && !pendFit) { const t = T[sel.id]; return openLoadout(t, { okLabel: `Recruit (${price(t)})`, onOk: fit => { pendFit = fit; doAction(c); pendFit = null; } }); }
+    }
+    switch (c) {
+      case 'recruit': { const t = T[sel.id]; C.supply -= price(t); C.units.push(rollPaint({ id: C.seq++, type: t.id, hp: 1, kills: 0, ship: null, at: f.at, ...(pendFit ? { fit: pendFit } : {}) })); banner = `${esc(t.name)} recruited into the reserve at ${esc(C.nodes[f.at].name)}.`; break; }
+      case 'recruitship': { const t = T[sel.id]; C.supply -= price(t); C.units.push(rollPaint({ id: C.seq++, type: t.id, hp: 1, kills: 0, ship: f.id, liv: { ...shipLiv(f) }, ...(pendFit ? { fit: pendFit } : {}) })); banner = `${esc(t.name)} recruited aboard ${esc(f.name)}.`; break; }
       case 'board': paintOf(r); if (!r.liv) r.liv = { ...shipLiv(f) }; r.ship = f.id; delete r.at; sel = { kind: 'mine', id: r.id }; break;
       case 'unload': r.ship = null; r.at = f.at; sel = { kind: 'resv', id: r.id }; break;
       case 'resup': C.supply -= resup(r); r.hp = 1; break;
