@@ -27,9 +27,9 @@ A playable RTS interface shell. Open `ui/index.html` in a browser (no build step
 
 ### Custom units
 
-The Strider war-walker line is the first set of custom units: **Sentry Strider** (light), **Bulwark Strider** (line), **Tempest Strider** (carapace missile rack) and **Colossus Warframe** (super-heavy). They are original top-down sprites painted in high detail by `ui/sprites.js` (plates, rivets, pistons, vents, weathering), and their stats live in `units.js`.
+The Strider war-walker line is the first set of custom units: **Sentry Strider** (light), **Bulwark Strider** (line), **Tempest Strider** (carapace missile rack), **Jackal Hunter-Frame** (fast scout titan), **Warden Battle-Frame** (battle titan with a carapace turret) and **Colossus Warframe** (super-heavy). They are original top-down sprites painted in high detail by `ui/sprites.js` (plates, rivets, pistons, vents, weathering), and their stats live in `units.js`.
 
-Unit scale is true to size at about 3.2 px per metre: a soldier is drawn about 0.8 m across (each man in a squad is a small dot, with a faint squad marker so it stays readable), a buggy about 5 m, a Sentry about 6 m, a Bulwark or Tempest about 8 m (roughly 7 times a soldier's height), and the titan-class Colossus Warframe about 20 m, close to three times a knight. Battle zoom now goes to 4x.
+Unit scale is true to size at about 3.2 px per metre: a soldier is drawn about 0.8 m across (each man in a squad is a small dot, with a faint squad marker so it stays readable), a buggy about 5 m, a Sentry about 6 m, a Bulwark or Tempest about 8 m (roughly 7 times a soldier's height), the Jackal scout titan about 12 m, the Warden battle titan about 16 m, and the Colossus Warframe about 25 m wide, roughly three times a knight. Battle zoom now goes to 4x.
 
 ### Adding your own units
 

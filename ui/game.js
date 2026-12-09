@@ -31,7 +31,7 @@ const M = pts => P(pts.map(([x, y]) => [x, -y]));
 const PM = pts => P(pts) + M(pts);
 const R = (x, y, w, h) => `M${x} ${y}h${w}v${h}h${-w}Z`;
 const SPR = 25; // sprite frame size in unit-scale space (size/10 per unit)
-const isWalker = cls => /strider|warframe/.test(cls);
+const isWalker = cls => /strider|frame/.test(cls);
 const mixCache = {};
 function paint(hex) { // team colour weathered toward gunmetal for the walkers
   if (mixCache[hex]) return mixCache[hex];
@@ -116,7 +116,7 @@ function parts(cls, n) {
     case 'strider_l': return walker({ w: .85, plates: 'light', armR: 'auto', armL: 'blade' });
     case 'strider_m': return walker({ w: 1, plates: 'heavy', armR: 'rotary', armL: 'cannon' });
     case 'strider_r': return walker({ w: 1, plates: 'heavy', armR: 'rotary', armL: 'cannon', rack: 6 });
-    case 'warframe': return warframe();
+    case 'warframe': case 'huntframe': case 'battleframe': return warframe();
     default: return [[circ(0, 0, 8),'t']];
   }
 }

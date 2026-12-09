@@ -113,6 +113,15 @@ const W = {
     c.beginPath(); c.moveTo(5, y + .95); c.lineTo(15.4, y + .55); c.lineTo(17.2, y + .05); c.lineWidth = .35; c.strokeStyle = '#ff9b4a'; c.shadowColor = '#ff7a2a'; c.shadowBlur = 1.5; c.stroke(); c.shadowBlur = 0;
     for (let i = 0; i < 6; i++) { p.rect(5.8 + i * 1.6, y - .25, .7, .5); c.fillStyle = 'rgba(0,0,0,.4)'; c.fill(); }
   },
+  lance(p, y, scale = 1) {
+    const k = scale;
+    armHousing(p, -1.5, y - 2.4 * k, 9.5, 4.8 * k);
+    p.vent(1, y - 1.5 * k, 3, 3 * k, 4);
+    p.barrel(7.5, y, 9.5, .8 * k);
+    for (const bx of [8.6, 10.2, 11.8, 13.4]) p.solid(() => p.rrect(bx, y - 1.35 * k, .9, 2.7 * k, .3), p.steel(0, y - 1.3, 0, y + 1.3), { bev: .15, line: .14 });
+    const { c } = p, g = c.createRadialGradient(17.4, y, 0, 17.4, y, 1.6 * k); g.addColorStop(0, '#e8fbff'); g.addColorStop(.4, '#7fd7ff'); g.addColorStop(1, 'rgba(60,160,255,0)');
+    p.circ(17.4, y, 1.6 * k); c.fillStyle = g; c.fill();
+  },
   fusion(p, y) {
     armHousing(p, -1, y - 3.1, 13, 6.2);
     p.vent(2, y - 2.2, 4, 4.4, 5);
@@ -193,10 +202,126 @@ function head(p, P, x = 5.6, s = 1) {
   p.circ(px + 1.3 * s, 0, .4 * s); c.fillStyle = 'rgba(230,225,210,.8)'; c.fill();
 }
 
+
+// a straight armoured limb segment between two points
+function seg(p, x0, y0, x1, y1, w, fill) {
+  const a = Math.atan2(y1 - y0, x1 - x0), nx = -Math.sin(a) * w / 2, ny = Math.cos(a) * w / 2;
+  p.solid(() => p.poly([[x0 + nx, y0 + ny], [x1 + nx * .8, y1 + ny * .8], [x1 - nx * .8, y1 - ny * .8], [x0 - nx, y0 - ny]]), fill || p.darkSteel(x0, y0, x1, y1), { bev: .35 });
+}
+function joint(p, x, y, r) {
+  p.solid(() => p.circ(x, y, r), p.steel(x - r, y - r, x + r, y + r), { bev: .35 });
+  p.circ(x, y, r * .42); p.c.fillStyle = '#1b1f23'; p.c.fill();
+  p.rivets([[x + r * .7, y], [x - r * .7, y], [x, y + r * .7], [x, y - r * .7]], .15);
+}
+// digitigrade leg seen from above: thigh forward, shin swept back, clawed foot
+function dleg(p, P, side, k = 1) {
+  const s = side, hip = [-2 * k, 4 * s * k], knee = [3 * k, 8.4 * s * k], ankle = [-6.5 * k, 10 * s * k], foot = [-4.4 * k, 10.2 * s * k];
+  seg(p, ...hip, ...knee, 2.6 * k);
+  seg(p, ...knee, ...ankle, 2 * k);
+  const { c } = p; c.lineCap = 'round';
+  c.beginPath(); c.moveTo(knee[0] - .6, knee[1] - s * .9 * k); c.lineTo(ankle[0] + .8, ankle[1] - s * .9 * k); c.lineWidth = .45 * k; c.strokeStyle = '#1a1f23'; c.stroke(); c.lineWidth = .18 * k; c.strokeStyle = '#d5dce1'; c.stroke();
+  // shin armour in faction paint
+  const gx = (knee[0] + ankle[0]) / 2, gy = (knee[1] + ankle[1]) / 2;
+  p.solid(() => p.poly([[gx + 2.6 * k, gy - 1.2 * k * s], [gx - 2.6 * k, gy - .4 * k * s], [gx - 2.4 * k, gy + 1.5 * k * s], [gx + 2.8 * k, gy + .7 * k * s]]), p.lin(gx - 2, gy - 2, gx + 2, gy + 2, [[0, P.lite], [.5, P.base], [1, P.dark]]), { bev: .4 });
+  p.rivetLine(gx - 1.8 * k, gy - .2 * k * s, gx + 2 * k, gy - .8 * k * s, 3, .15 * k);
+  joint(p, ...knee, 1.5 * k); joint(p, ...ankle, 1.1 * k);
+  // foot with three forward claws and a rear spur
+  p.solid(() => p.rrect(foot[0] - 1.8 * k, foot[1] - 1.4 * k, 3.6 * k, 2.8 * k, .5), p.darkSteel(foot[0] - 2, foot[1] - 2, foot[0] + 2, foot[1] + 2));
+  for (const t of [-1, 0, 1]) p.solid(() => p.poly([[foot[0] + 1.6 * k, foot[1] + (t - .4) * k], [foot[0] + 4 * k, foot[1] + (t * 1.3 - .12) * k], [foot[0] + 4.4 * k, foot[1] + t * 1.35 * k], [foot[0] + 1.6 * k, foot[1] + (t + .4) * k]]), p.steel(foot[0], foot[1] - 1, foot[0] + 4, foot[1] + 1), { bev: .2, line: .14 });
+  p.solid(() => p.poly([[foot[0] - 1.8 * k, foot[1] - .45 * k], [foot[0] - 3.4 * k, foot[1]], [foot[0] - 1.8 * k, foot[1] + .45 * k]]), '#3a4248', { bev: .2 });
+}
+function trimLine(c, pts, w = .4) { c.beginPath(); pts.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.lineWidth = w + .22; c.strokeStyle = '#11161a'; c.stroke(); c.lineWidth = w; c.strokeStyle = '#c3ccd3'; c.stroke(); }
+
+// Jackal Hunter-Frame: light scout titan, long hunched body, head thrust forward
+function drawHunter(p, P, rng) {
+  const { c } = p;
+  dleg(p, P, 1, 1.35); dleg(p, P, -1, 1.35);
+  p.solid(() => p.circ(-1, 0, 4.2), p.steel(-5, -4, 3, 4), { bev: .8 });
+  W.rotary(p, 7.6, 6.2, .85);
+  W.lance(p, -7.6, .85);
+  const paintFill = (x0, y0, x1, y1) => p.lin(x0, y0, x1, y1, [[0, P.lite], [.55, P.base], [1, P.dark]]);
+  // rear engine block
+  p.solid(() => p.rrect(-13, -3.4, 5, 6.8, .8), p.darkSteel(-13, -3, -8, 3), { bev: .5 });
+  p.vent(-12.4, -2.6, 2.4, 5.2, 6);
+  for (const sy of [-1, 1]) { p.circ(-13.4, sy * 2.2, .7); c.fillStyle = '#050505'; c.fill(); p.circ(-13.4, sy * 2.2, .4); c.fillStyle = 'rgba(255,120,40,.6)'; c.fill(); }
+  // shoulder cowls
+  for (const s of [-1, 1]) {
+    const pts = [[3.6, 4.2], [1.6, 8.6], [-3.8, 9], [-6.2, 6.2], [-6.2, 4.2]].map(([x, y]) => [x, y * s]);
+    p.solid(() => p.poly(pts), paintFill(-6, s * 4, 3, s * 10), { bev: .9 });
+    trimLine(c, pts.slice(0, 4));
+    p.rivetLine(-5.6, s * 5.2, 2.4, s * 5.2, 5, .18);
+    p.grime(() => p.poly(pts), rng, .7);
+  }
+  // hunched spine: tapering wedge leaning forward
+  const hull = [[7.5, -2.6], [2.5, -4.6], [-9.2, -3.8], [-9.2, 3.8], [2.5, 4.6], [7.5, 2.6]];
+  p.solid(() => p.poly(hull), paintFill(-9, -4, 7, 4), { bev: 1 });
+  p.grime(() => p.poly(hull), rng, .8);
+  // dorsal ridge plates
+  for (let i = 0; i < 4; i++) { const x = -8 + i * 3.6; p.solid(() => p.poly([[x + 3, -1.1], [x, -1.6], [x, 1.6], [x + 3, 1.1]]), p.steel(x, -1.5, x + 3, 1.5), { bev: .4, line: .16 }); p.rivets([[x + .5, -1.1], [x + .5, 1.1]], .16); }
+  trimLine(c, [[-9.2, -3.8], [2.5, -4.6], [7.5, -2.6]], .32); trimLine(c, [[-9.2, 3.8], [2.5, 4.6], [7.5, 2.6]], .32);
+  p.cable([[-6, -3.6], [-5, -5.6], [-3.5, -6.2], [-1.5, -6.6]], .6); p.cable([[-6, 3.6], [-5, 5.6], [-3.5, 6.2], [-1.5, 6.6]], .6);
+  // long low cockpit thrust forward
+  p.solid(() => p.poly([[6.4, -2.2], [12.4, -1.7], [14.6, 0], [12.4, 1.7], [6.4, 2.2]]), p.steel(6, -2, 14, 2), { bev: .5 });
+  p.solid(() => p.poly([[9, -1.4], [12.6, -1], [13.6, 0], [12.6, 1], [9, 1.4]]), '#151a1e', { bev: .25 });
+  const g = c.createLinearGradient(0, -1, 0, 1); g.addColorStop(0, '#fff3c4'); g.addColorStop(1, '#ffae3d');
+  c.shadowColor = '#ffb347'; c.shadowBlur = 2;
+  for (const sy of [-.55, .55]) { p.rect(12.2, sy - .28, 1, .56); c.fillStyle = g; c.fill(); }
+  c.shadowBlur = 0;
+  c.beginPath(); c.moveTo(7, -2); c.lineTo(3.4, -5.4); c.lineWidth = .16; c.strokeStyle = '#c3ccd3'; c.stroke(); p.circ(3.4, -5.4, .28); c.fillStyle = '#ff5a4e'; c.fill();
+  p.holes([[-4.6, -8.4], [0, 7.6], [-6.8, 2]]);
+}
+
+// Warden Battle-Frame: mid battle titan, broad armoured hull, carapace turret
+function drawBattle(p, P, rng) {
+  const { c } = p;
+  leg(p, P, -8.6, 10, 1, true); leg(p, P, 7.6, -10, -1, true);
+  p.solid(() => p.circ(0, 0, 5.4), p.steel(-5, -5, 5, 5), { bev: 1 });
+  W.lance(p, -11.2, 1.3);
+  W.rotary(p, 11.2, 7, 1.25);
+  const paintFill = (x0, y0, x1, y1) => p.lin(x0, y0, x1, y1, [[0, P.lite], [.55, P.base], [1, P.dark]]);
+  // squared shoulder blocks
+  for (const s of [-1, 1]) {
+    const pts = [[5, 6.5], [4, 12.6], [-6, 13.4], [-8.4, 10.6], [-8.4, 6.5]].map(([x, y]) => [x, y * s]);
+    p.solid(() => p.poly(pts), paintFill(-8, s * 6, 5, s * 13), { bev: 1 });
+    trimLine(c, pts.slice(0, 4), .45);
+    p.rivetLine(-7.4, s * 7.4, 4, s * 7.4, 6, .2); p.rivetLine(-5.4, s * 12.5, 3.4, s * 11.9, 5, .2);
+    c.save(); p.poly(pts); c.clip();
+    for (let i = 0; i < 5; i++) { const x = -7 + i * 1.4; c.beginPath(); c.moveTo(x, s * 13.6); c.lineTo(x + .7, s * 13.6); c.lineTo(x + 2.4, s * 10.4); c.lineTo(x + 1.7, s * 10.4); c.closePath(); c.fillStyle = i % 2 ? 'rgba(20,20,20,.65)' : 'rgba(230,225,210,.55)'; c.fill(); }
+    c.restore();
+    p.grime(() => p.poly(pts), rng, .8);
+  }
+  // broad hull with a forward prow
+  const hull = [[9.4, 0], [7.4, -6.8], [-10.4, -7.2], [-12, -4], [-12, 4], [-10.4, 7.2], [7.4, 6.8]];
+  p.solid(() => p.poly(hull), paintFill(-12, -7, 9, 7), { bev: 1.2 });
+  p.grime(() => p.poly(hull), rng, 1);
+  trimLine(c, [[-10.4, -7.2], [7.4, -6.8], [9.4, 0], [7.4, 6.8], [-10.4, 7.2]], .4);
+  p.rivetLine(-9.6, -6.3, 6.6, -6, 8, .2); p.rivetLine(-9.6, 6.3, 6.6, 6, 8, .2);
+  c.lineWidth = .12; c.strokeStyle = 'rgba(0,0,0,.55)'; for (const x of [-7, -2.4, 3]) { c.beginPath(); c.moveTo(x, -6.8); c.lineTo(x, 6.8); c.stroke(); }
+  // rear reactor vents and exhausts
+  p.vent(-11.4, -5.2, 2.6, 3.6, 5); p.vent(-11.4, 1.6, 2.6, 3.6, 5);
+  for (const sy of [-1, 1]) {
+    const g = c.createRadialGradient(-14, sy * 2.8, 0, -14, sy * 2.8, 4); g.addColorStop(0, 'rgba(10,10,10,.6)'); g.addColorStop(1, 'rgba(10,10,10,0)'); c.fillStyle = g; c.fillRect(-18, sy * 2.8 - 4, 8, 8);
+    p.solid(() => p.rrect(-14.2, sy * 2.8 - 1.4, 2.8, 2.8, .6), p.darkSteel(-14, sy * 2.8 - 1, -11, sy * 2.8 + 1));
+    p.circ(-12.8, sy * 2.8, .8); c.fillStyle = '#050505'; c.fill(); p.circ(-12.8, sy * 2.8, .45); c.fillStyle = 'rgba(255,120,40,.55)'; c.fill();
+  }
+  // carapace turret: armoured ring with twin long barrels
+  p.solid(() => p.circ(-3.4, 0, 4.4), p.darkSteel(-7, -4, 1, 4), { bev: .8 });
+  p.rivets([...Array(8)].map((_, i) => [-3.4 + Math.cos(i / 8 * 6.283) * 3.8, Math.sin(i / 8 * 6.283) * 3.8]), .2);
+  for (const sy of [-1.2, 1.2]) p.barrel(-1, sy, 10.8, .55, { bands: [1.4, 6.5] });
+  p.solid(() => p.poly([[-6.6, -3], [-.4, -3.2], [1.6, 0], [-.4, 3.2], [-6.6, 3]]), paintFill(-6, -3, 1, 3), { bev: .6 });
+  p.vent(-5.8, -1.6, 2.6, 3.2, 4);
+  trimLine(c, [[-6.6, -3], [-.4, -3.2], [1.6, 0], [-.4, 3.2], [-6.6, 3]], .28);
+  p.cable([[-9, -5], [-8, -8], [-6, -9], [-3, -9.6]], .85); p.cable([[-9, 5], [-8, 8], [-6, 9], [-3, 9.6]], .85);
+  head(p, P, 8.6, 1.15);
+  p.holes([[-8.4, -5.6], [2.6, 5], [-5.4, 11], [1.4, -11.6]]);
+}
+
 function drawStrider(c, cls, P) {
   const p = painter(c); p.c = c;
-  const rng = p.seedRng({ strider_l: 11, strider_m: 23, strider_r: 37, warframe: 51 }[cls] || 7);
+  const rng = p.seedRng({ strider_l: 11, strider_m: 23, strider_r: 37, warframe: 51, huntframe: 63, battleframe: 77 }[cls] || 7);
   if (cls === 'warframe') return drawWarframe(p, P, rng);
+  if (cls === 'huntframe') return drawHunter(p, P, rng);
+  if (cls === 'battleframe') return drawBattle(p, P, rng);
   const light = cls === 'strider_l', s = light ? .86 : 1;
   c.save(); c.scale(s, s);
   leg(p, P, -8.4, 8.6, 1); leg(p, P, 7.4, -8.6, -1);
@@ -256,7 +381,7 @@ function render(cls, color, px) {
 }
 const urls = {};
 window.Sprites = {
-  has: cls => /^(strider_l|strider_m|strider_r|warframe)$/.test(cls),
+  has: cls => /^(strider_l|strider_m|strider_r|warframe|huntframe|battleframe)$/.test(cls),
   get: (cls, color, px = 320) => render(cls, color, px),
   url(cls, color) { const k = cls + color; if (!urls[k]) { const cv = render(cls, color, 256).img; let u = ''; try { u = cv.toDataURL('image/webp', .9); } catch (e) {} urls[k] = u.startsWith('data:image/webp') ? u : cv.toDataURL(); } return urls[k]; }
 };
