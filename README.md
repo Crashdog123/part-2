@@ -54,6 +54,14 @@ Weapons and damage rules live in `ui/weapons.js` (original rules, inspired by ta
 - **Group orders**: moves keep a formation facing the direction of travel, and the group moves at its slowest member's pace. Right-drag lays out a line formation facing away from where the units stand. Ctrl+right-click attack-moves. Hold and Stop work as before.
 - **Morale**: each side starts at 100. Losing units costs morale. After the first minute, holding more capture points than the other side wears their morale down. A side at zero morale, or with no units left, loses.
 - **Enemy AI**: it earns income and buys reinforcements, choosing anti-armour or anti-infantry units to counter the player's army, and fields at most one titan at a time. Its units focus fire on targets allies are already shooting. They pick targets their guns can actually hurt and prefer a clear line of fire. Infantry moves into cover. Badly damaged units fall back to the HQ for repairs. The AI defends points under capture and sends attack waves at the weakest point, with artillery following in range. It uses abilities: vent, repair, hunker, smoke when retreating, speed boosts, and area strikes on clusters. Both HQs repair nearby units that are out of combat.
+- **Bigger maps**: battle maps are now 3000 × 2000 px (about 940 × 625 m), up from 2400 × 1600, with terrain density scaled to match.
+- **Cohorts** (an original take on titan maniples; data in `cohorts` in `units.js`): walkers bound into one formation. Members within 280 px of the leader share a bonus, and a cohort breaks if it drops below its minimum.
+  - Hammer Cohort: a battle titan plus 2–4 knights. *Shield wall*: ward shields recharge 50% faster and sooner, with +10% accuracy on the cohort target.
+  - Hunt Cohort: a Jackal plus 1–3 Jackals or Sentries. *Pack hunt*: +20% speed and +15% accuracy beyond short range.
+  - Bastion Cohort: a Citadel or Colossus plus 2–3 Bulwarks or Tempests. *Bastion*: 20% less damage while standing still, and strike abilities recharge 30% faster.
+  - Lance Cohort: 3–5 knights. *Lance drill*: 10% faster reloads and 15% more damage on the cohort target.
+  - Deployment works three ways. On the ship screen, Form cohorts binds the walkers aboard, and they deploy side by side in battle. In battle, requisition sells ready-made cohorts 10% cheaper, which arrive together and take the next free control group. The C key (or the grid button) binds or breaks up selected walkers.
+  - Clicking a member selects its whole cohort (Alt+click selects one). Cohort members focus on a shared target. Cohorts are kept across campaign battles. The enemy AI forms cohorts too and attacks with them together.
 
 ### Adding your own units
 

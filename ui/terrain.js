@@ -60,7 +60,7 @@ function edge(o, x, y) {
 // ---------- generation ----------
 function gen(o) {
   const { seed, biome = 'forest', W, H, keep = [], links = [] } = o, r = rng(seed * 7919 + 13), B = BIOMES[biome] || BIOMES.forest;
-  const M = { seed, biome, name: B.name, W, H, objs: [], roads: [], water: [], nid: 1 };
+  const M = { seed, biome, name: B.name, W, H, objs: [], roads: [], water: [], nid: 1 }, A = W * H / (2400 * 1600); // object counts scale with map area
   const free = (x, y, rad) => x > rad && y > rad && x < W - rad && y < H - rad && !keep.some(k => Math.hypot(k.x - x, k.y - y) < k.r + rad);
   const offRoad = (x, y, rad) => !M.roads.some(rd => rd.pts.some((p, i) => i && segDist(x, y, rd.pts[i - 1][0], rd.pts[i - 1][1], p[0], p[1]) < rd.w / 2 + rad));
   const clear = (x, y, rad) => free(x, y, rad) && offRoad(x, y, rad) && !M.objs.some(q => q.k !== 'tree' && inside(q, x, y, rad + 4));
@@ -110,13 +110,13 @@ function gen(o) {
       }
     }
     // barricades, wrecks and street trees
-    for (let i = 0; i < 40; i++) { const x = r() * W, y = r() * H, hz = r() < .5; wallRun('wall', x, y, 30 + r() * 40, hz, 6); }
-    for (let i = 0; i < 18; i++) { const x = r() * W, y = r() * H, hz = r() < .5; if (free(x, y, 16) && !M.objs.some(q => inside(q, x, y, 14))) add('wreck', { x, y, w: hz ? 26 : 13, h: hz ? 13 : 26, shade: r() }); }
+    for (let i = 0; i < 40 * A; i++) { const x = r() * W, y = r() * H, hz = r() < .5; wallRun('wall', x, y, 30 + r() * 40, hz, 6); }
+    for (let i = 0; i < 18 * A; i++) { const x = r() * W, y = r() * H, hz = r() < .5; if (free(x, y, 16) && !M.objs.some(q => inside(q, x, y, 14))) add('wreck', { x, y, w: hz ? 26 : 13, h: hz ? 13 : 26, shade: r() }); }
   } else if (biome === 'desert') {
     // rocky outcrops
-    for (let i = 0; i < 16; i++) { const cx = r() * W, cy = r() * H; for (let j = 0; j < 3 + r() * 6; j++) { const x = cx + (r() - .5) * 130, y = cy + (r() - .5) * 90, rr = 10 + r() * 22; if (clear(x, y, rr)) add('rock', { x, y, r: rr, shade: r(), pts: Array.from({ length: 8 }, () => .75 + r() * .3) }); } }
+    for (let i = 0; i < 16 * A; i++) { const cx = r() * W, cy = r() * H; for (let j = 0; j < 3 + r() * 6; j++) { const x = cx + (r() - .5) * 130, y = cy + (r() - .5) * 90, rr = 10 + r() * 22; if (clear(x, y, rr)) add('rock', { x, y, r: rr, shade: r(), pts: Array.from({ length: 8 }, () => .75 + r() * .3) }); } }
     // walled adobe compounds
-    for (let i = 0; i < 11; i++) {
+    for (let i = 0; i < 11 * A; i++) {
       const cx = 120 + r() * (W - 240), cy = 120 + r() * (H - 240), cw = 120 + r() * 90, ch = 100 + r() * 80;
       if (!free(cx, cy, Math.max(cw, ch) / 2 + 10)) continue;
       const n = 1 + Math.floor(r() * 3);
@@ -128,23 +128,23 @@ function gen(o) {
       });
     }
     // sandbag positions and burnt wrecks
-    for (let i = 0; i < 26; i++) { const x = r() * W, y = r() * H, hz = r() < .5; wallRun('sand', x, y, 26 + r() * 26, hz, 8); }
-    for (let i = 0; i < 12; i++) { const x = r() * W, y = r() * H, hz = r() < .5; if (clear(x, y, 16)) add('wreck', { x, y, w: hz ? 26 : 13, h: hz ? 13 : 26, shade: r() }); }
+    for (let i = 0; i < 26 * A; i++) { const x = r() * W, y = r() * H, hz = r() < .5; wallRun('sand', x, y, 26 + r() * 26, hz, 8); }
+    for (let i = 0; i < 12 * A; i++) { const x = r() * W, y = r() * H, hz = r() < .5; if (clear(x, y, 16)) add('wreck', { x, y, w: hz ? 26 : 13, h: hz ? 13 : 26, shade: r() }); }
   } else {
     // forest: clumps of trees, farmsteads with hedges, a few rocks
-    for (let i = 0; i < 34; i++) {
+    for (let i = 0; i < 34 * A; i++) {
       const cx = r() * W, cy = r() * H, sz = 60 + r() * 130, n = 10 + Math.floor(r() * 28);
       for (let j = 0; j < n; j++) { const a = r() * 6.283, d = Math.sqrt(r()) * sz, x = cx + Math.cos(a) * d, y = cy + Math.sin(a) * d * .75, rr = 7 + r() * 9; if (free(x, y, rr) && offRoad(x, y, rr) && !M.objs.some(q => q.k === 'tree' && Math.hypot(q.x - x, q.y - y) < (q.r + rr) * .7)) add('tree', { x, y, r: rr, shade: r() }); }
     }
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < 8 * A; i++) {
       const cx = 140 + r() * (W - 280), cy = 140 + r() * (H - 280);
       if (!free(cx, cy, 110)) continue;
       building(cx, cy, 44 + r() * 24, 30 + r() * 16, 'farm'); building(cx + 50 + r() * 20, cy + (r() - .5) * 40, 26 + r() * 14, 22 + r() * 12, 'farm');
       const fw = 220 + r() * 120, fh = 160 + r() * 80, fx = cx + (r() - .5) * 60, fy = cy + (r() - .5) * 60;
       [[fx, fy - fh / 2, fw, true], [fx, fy + fh / 2, fw, true], [fx - fw / 2, fy, fh, false], [fx + fw / 2, fy, fh, false]].forEach(([x, y, l, hz]) => { for (let s = 0; s < 3; s++) if (r() < .75) wallRun('hedge', hz ? x - l / 3 + s * l / 3 : x, hz ? y : y - l / 3 + s * l / 3, l / 3 - 10, hz, 7); });
     }
-    for (let i = 0; i < 24; i++) { const x = r() * W, y = r() * H, rr = 8 + r() * 14; if (clear(x, y, rr)) add('rock', { x, y, r: rr, shade: r(), pts: Array.from({ length: 8 }, () => .75 + r() * .3) }); }
-    for (let i = 0; i < 8; i++) { const x = r() * W, y = r() * H, hz = r() < .5; if (clear(x, y, 16)) add('wreck', { x, y, w: hz ? 26 : 13, h: hz ? 13 : 26, shade: r() }); }
+    for (let i = 0; i < 24 * A; i++) { const x = r() * W, y = r() * H, rr = 8 + r() * 14; if (clear(x, y, rr)) add('rock', { x, y, r: rr, shade: r(), pts: Array.from({ length: 8 }, () => .75 + r() * .3) }); }
+    for (let i = 0; i < 8 * A; i++) { const x = r() * W, y = r() * H, hz = r() < .5; if (clear(x, y, 16)) add('wreck', { x, y, w: hz ? 26 : 13, h: hz ? 13 : 26, shade: r() }); }
   }
   M.ground = paintGround(M, B, r);
   buildIndex(M);
@@ -155,16 +155,16 @@ function gen(o) {
 // ---------- ground painting ----------
 function stroke(t, pts, w, c) { t.strokeStyle = c; t.lineWidth = w; t.lineCap = t.lineJoin = 'round'; t.beginPath(); pts.forEach(([x, y], i) => i ? t.lineTo(x, y) : t.moveTo(x, y)); t.stroke(); }
 function paintGround(M, B, r) {
-  const { W, H } = M, c = document.createElement('canvas'); c.width = W; c.height = H; const t = c.getContext('2d');
+  const { W, H } = M, A = W * H / (2400 * 1600), c = document.createElement('canvas'); c.width = W; c.height = H; const t = c.getContext('2d');
   t.fillStyle = B.ground; t.fillRect(0, 0, W, H);
-  for (let i = 0; i < 80; i++) { t.save(); t.translate(r() * W, r() * H); t.rotate(r() * .6 - .3); t.globalAlpha = .7; t.fillStyle = B.patches[i % 5]; if (M.biome === 'desert') { t.beginPath(); t.ellipse(0, 0, 120 + r() * 220, 60 + r() * 120, 0, 0, 7); t.fill(); } else t.fillRect(-90 - r() * 120, -60 - r() * 80, 180 + r() * 240, 120 + r() * 160); t.restore(); }
+  for (let i = 0; i < 80 * A; i++) { t.save(); t.translate(r() * W, r() * H); t.rotate(r() * .6 - .3); t.globalAlpha = .7; t.fillStyle = B.patches[i % 5]; if (M.biome === 'desert') { t.beginPath(); t.ellipse(0, 0, 120 + r() * 220, 60 + r() * 120, 0, 0, 7); t.fill(); } else t.fillRect(-90 - r() * 120, -60 - r() * 80, 180 + r() * 240, 120 + r() * 160); t.restore(); }
   t.globalAlpha = 1;
   if (M.biome === 'desert') { // dune ripples
-    for (let i = 0; i < 260; i++) { const x = r() * W, y = r() * H, l = 40 + r() * 90, a = -.3 + r() * .2; t.strokeStyle = r() < .5 ? '#00000014' : '#fff6dc18'; t.lineWidth = 2 + r() * 2; t.beginPath(); t.moveTo(x, y); t.quadraticCurveTo(x + l / 2, y + Math.sin(a) * l - 12, x + l, y + Math.sin(a) * l * 2); t.stroke(); }
-    for (let i = 0; i < 400; i++) { t.fillStyle = r() < .5 ? '#6f6a3a88' : '#7d7a4288'; t.beginPath(); t.arc(r() * W, r() * H, 1.5 + r() * 2.5, 0, 7); t.fill(); }
+    for (let i = 0; i < 260 * A; i++) { const x = r() * W, y = r() * H, l = 40 + r() * 90, a = -.3 + r() * .2; t.strokeStyle = r() < .5 ? '#00000014' : '#fff6dc18'; t.lineWidth = 2 + r() * 2; t.beginPath(); t.moveTo(x, y); t.quadraticCurveTo(x + l / 2, y + Math.sin(a) * l - 12, x + l, y + Math.sin(a) * l * 2); t.stroke(); }
+    for (let i = 0; i < 400 * A; i++) { t.fillStyle = r() < .5 ? '#6f6a3a88' : '#7d7a4288'; t.beginPath(); t.arc(r() * W, r() * H, 1.5 + r() * 2.5, 0, 7); t.fill(); }
   }
-  if (M.biome === 'urban') { for (let i = 0; i < 140; i++) { t.fillStyle = r() < .5 ? '#0000001a' : '#ffffff0d'; t.fillRect(r() * W, r() * H, 20 + r() * 80, 20 + r() * 60); } }
-  for (let i = 0; i < 14000; i++) { t.fillStyle = r() < .5 ? B.grain[0] : B.grain[1]; t.fillRect(r() * W, r() * H, 2, 2); }
+  if (M.biome === 'urban') { for (let i = 0; i < 140 * A; i++) { t.fillStyle = r() < .5 ? '#0000001a' : '#ffffff0d'; t.fillRect(r() * W, r() * H, 20 + r() * 80, 20 + r() * 60); } }
+  for (let i = 0; i < 14000 * A; i++) { t.fillStyle = r() < .5 ? B.grain[0] : B.grain[1]; t.fillRect(r() * W, r() * H, 2, 2); }
   for (const wt of M.water) {
     if (wt.dry) { stroke(t, wt.pts, 60, '#9c8257'); stroke(t, wt.pts, 40, '#a98f63'); stroke(t, wt.pts, 10, '#8c7550'); }
     else { stroke(t, wt.pts, 44, '#2a3f45'); stroke(t, wt.pts, 26, '#355a66'); stroke(t, wt.pts, 4, '#4f7c88'); }
@@ -175,7 +175,7 @@ function paintGround(M, B, r) {
     else for (let i = 0; i < rd.pts.length * 20; i++) { const k = Math.floor(r() * (rd.pts.length - 1)), f = r(), [ax, ay] = rd.pts[k], [bx, by] = rd.pts[k + 1]; t.fillStyle = '#0000001c'; t.fillRect(ax + (bx - ax) * f + (r() - .5) * rd.w * .6, ay + (by - ay) * f + (r() - .5) * rd.w * .6, 3, 3); }
   }
   // old craters
-  for (let i = 0; i < 22; i++) crater(t, r() * W, r() * H, 4 + r() * 8, r);
+  for (let i = 0; i < 22 * A; i++) crater(t, r() * W, r() * H, 4 + r() * 8, r);
   // pre-war rubble
   for (const o of M.objs) if (o.k === 'rubble') rubble(t, o, r);
   return c;

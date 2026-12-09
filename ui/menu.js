@@ -342,14 +342,32 @@ function endTurn() {
 
 // ---------- ship forces screen ----------
 const resLiv = () => { const f = C && fleet(C.selF); return f ? { ...shipLiv(f), pat: 'plain', seed: 1 } : undefined; };
+// cohorts aboard a ship: walkers bound together deploy side by side and share a bonus in battle
+function cohortList(mine) {
+  const g = {}; mine.forEach(u => { if (u.coh) (g[u.coh.id] = g[u.coh.id] || { tpl: A.COT[u.coh.tpl], us: [] }).us.push(u); });
+  const L = Object.values(g).filter(x => x.tpl);
+  return L.length ? `<div class="cohl">${L.map(x => `<p><b>${esc(x.tpl.name)}</b> <span class="dim">(${esc(x.tpl.bonusName)})</span>: ${x.us.map(u => esc(T[u.type].name)).join(', ')}</p>`).join('')}</div>` : '';
+}
+function formShipCohorts(f) {
+  const mine = aboard(f.id); mine.forEach(u => delete u.coh);
+  const walk = mine.filter(u => /strider|frame/.test(T[u.type].cls));
+  const plan = A.planCohorts(walk.map(u => ({ cls: T[u.type].cls })));
+  plan.forEach(p => { const id = 'c' + C.seq++; p.idx.forEach(i => walk[i].coh = { id, tpl: p.tpl }); });
+  return plan.length ? `${plan.length} cohort${plan.length > 1 ? 's' : ''} formed: ${plan.map(p => esc(A.COT[p.tpl].name)).join(', ')}.` : 'These walkers do not make a cohort. A cohort needs a titan with two or more knights, a Jackal with one to three Jackals or Sentries, or three to five knights.';
+}
+// drop cohorts that lost too many walkers
+function pruneCohorts() {
+  const g = {}; C.units.forEach(u => { if (u.coh) (g[u.coh.id] = g[u.coh.id] || []).push(u); });
+  for (const k in g) { const tp = A.COT[g[k][0].coh.tpl]; if (!tp || g[k].length < A.coMin(tp) || new Set(g[k].map(u => u.ship ?? 'r' + u.at)).size > 1) g[k].forEach(u => delete u.coh); }
+}
 function card(kind, id, t, r) {
   const lock = kind === 'res' && tier(t) > unlocked();
   const foot = r ? `<span>${t.stats.men ? Math.max(1, Math.ceil(r.hp * t.stats.men)) + ' men' : Math.round(r.hp * 100) + '%'}</span><span class="v">${'▲'.repeat(vet(r.kills))}</span>` : `<span>${price(t)}</span><span>⌘${t.cmd}</span>`;
-  return `<button class="uc${sel && sel.kind === kind && sel.id == id ? ' sel' : ''}${lock ? ' lock' : ''}" ${lock ? '' : 'draggable="true"'} data-card="${kind}" data-id="${esc(id)}" title="${esc(t.name)}">${A.portrait(t, 'player', r ? paintOf(r) : resLiv())}<span class="nm">${esc(t.name)}</span>${r ? `<span class="hb"><i style="width:${r.hp * 100}%"></i></span>` : ''}<span class="ft">${foot}</span></button>`;
+  return `<button class="uc${sel && sel.kind === kind && sel.id == id ? ' sel' : ''}${lock ? ' lock' : ''}" ${lock ? '' : 'draggable="true"'} data-card="${kind}" data-id="${esc(id)}" title="${esc(t.name)}${r && r.coh ? ' · ' + esc(A.COT[r.coh.tpl].name) : ''}">${r && r.coh && A.COT[r.coh.tpl] ? `<span class="coh">${esc(A.COT[r.coh.tpl].short)}</span>` : ''}${A.portrait(t, 'player', r ? paintOf(r) : resLiv())}<span class="nm">${esc(t.name)}</span>${r ? `<span class="hb"><i style="width:${r.hp * 100}%"></i></span>` : ''}<span class="ft">${foot}</span></button>`;
 }
 function crewFor(t, r) {
   if (t.stats.men) return Array.from({ length: t.stats.men }, (_, i) => `Trooper ${i + 1}${r && i >= Math.ceil(r.hp * t.stats.men) ? ' (casualty)' : ''}`);
-  return { vehicle: ['Commander', 'Driver', 'Gunner'], walker: ['Pilot', 'Gunner'], strider_l: ['Pilot', 'Sensor officer'], strider_m: ['Pilot', 'Gunner', 'Sensor officer'], strider_r: ['Pilot', 'Gunner', 'Missile officer'], huntframe: ['Commander', 'Pilot', 'Gunner', 'Engineer'], battleframe: ['Commander', 'Pilot', 'Gunner', 'Turret gunner', 'Engineer'], siegeframe: ['Princeps', 'Pilot', 'Bombard master', 'Loader crew', 'Gunner', 'Engineer'], warframe: ['Commander', 'Pilot', 'Gunner', 'Missile officer', 'Engineer'], artillery: ['Section lead', 'Loader', 'Gunner'] }[t.cls] || ['Crew'];
+  return { vehicle: ['Commander', 'Driver', 'Gunner'], tank: ['Commander', 'Driver', 'Gunner', 'Loader'], walker: ['Pilot', 'Gunner'], strider_l: ['Pilot', 'Sensor officer'], strider_m: ['Pilot', 'Gunner', 'Sensor officer'], strider_r: ['Pilot', 'Gunner', 'Missile officer'], huntframe: ['Commander', 'Pilot', 'Gunner', 'Engineer'], battleframe: ['Commander', 'Pilot', 'Gunner', 'Turret gunner', 'Engineer'], siegeframe: ['Princeps', 'Pilot', 'Bombard master', 'Loader crew', 'Gunner', 'Engineer'], warframe: ['Commander', 'Pilot', 'Gunner', 'Missile officer', 'Engineer'], artillery: ['Section lead', 'Loader', 'Gunner'] }[t.cls] || ['Crew'];
 }
 function showShip() {
   const f = fleet(C.selF); if (!f) return showGalaxy();
@@ -372,7 +390,8 @@ function showShip() {
     <section class="panel ccol" data-drop="resv"><h3>Reserve <span>at ${esc(pl.name)} · ${resv.length} units</span></h3><div class="ucards">${resv.map(x => card('resv', x.id, T[x.type], x)).join('') || '<span class="dim">No units in reserve here. Recruit units, or unload them from a ship. Ships at this planet share this reserve, so it is how units move between ships.</span>'}</div>
       <div class="acts">${locked ? '<span class="bad" style="font-size:13px;margin-right:auto">No transfers during combat.</span>' : ''}<button class="btn" data-c="dismiss" ${r ? '' : 'disabled'}>Dismiss</button><button class="btn" data-c="board" ${r && r.ship == null && !locked && fits(T[r.type]) ? '' : 'disabled'}>Load onto ship →</button></div></section>
     <section class="panel ccol" data-drop="ship"><h3>${esc(f.name)}<span>${swatch(shipLiv(f))} ${cmdOf(mine)} / ${CP.shipCapacity} command</span></h3><div class="ucards">${mine.map(x => card('mine', x.id, T[x.type], x)).join('') || '<span class="dim">This ship is empty.</span>'}</div>
-      <div class="acts"><button class="btn" data-c="unload" ${r && r.ship == f.id && !locked ? '' : 'disabled'}>← Unload to reserve</button><button class="btn" data-c="resup" ${r && rc && C.supply >= rc ? '' : 'disabled'}>Resupply${r ? ` (${rc})` : ''}</button><button class="btn" data-c="resupall" ${allRes && C.supply >= allRes ? '' : 'disabled'}>Resupply all (${allRes})</button></div>
+      <div class="acts"><button class="btn" data-c="unload" ${r && r.ship == f.id && !locked ? '' : 'disabled'}>← Unload to reserve</button><button class="btn" data-c="resup" ${r && rc && C.supply >= rc ? '' : 'disabled'}>Resupply${r ? ` (${rc})` : ''}</button><button class="btn" data-c="resupall" ${allRes && C.supply >= allRes ? '' : 'disabled'}>Resupply all (${allRes})</button><button class="btn" data-c="cohorts" ${locked ? 'disabled' : ''} title="Bind the walkers aboard into cohorts: they deploy together and fight with a shared bonus">${mine.some(x => x.coh) ? 'Re-form cohorts' : 'Form cohorts'}</button>${mine.some(x => x.coh) ? `<button class="btn" data-c="nocohorts" ${locked ? 'disabled' : ''}>Stand down</button>` : ''}</div>
+      ${cohortList(mine)}
       ${others.length ? `<p class="dim" style="margin:6px 0 0">Also at ${esc(pl.name)}: ${others.map(o => `<a href="#" data-tab="${o.id}">${esc(o.name)}</a>`).join(', ')}. Unload here, then load from the other ship's tab.</p>` : ''}</section>
   </div>
   <div class="cdet">
@@ -394,16 +413,17 @@ function startBattle() {
   A.start('ground', { camp: true, roster: sent.map(u => ({ ...u, paint: paintOf(u) })), livery: { ...shipLiv(here[0] || C.fleets[0] || { liv: C.homeLiv || newLivery([]) }), pats: LV.patterns }, enemy: e ? e.units : [], fog: C.fog, seed: 1000 + n.id * 17 + C.turn, map: planetMap(n), aiMult: [.6, .85, 1.1, 1.4][C.diff ?? 1] || .85, resMult: [.6, 1, 1.4, 2][C.econ], colors: { player: COLS().p, enemy: COLS().e }, title: `${n.name} · ${p.attack ? 'assault' : 'defence'}` });
 }
 // each planet keeps one battlefield: its biome and map seed are fixed the first time it is fought over
-function planetMap(n) { if (!n.biome) n.biome = ['desert', 'urban', 'forest'][Math.floor(Math.random() * 3)]; if (!n.mapSeed) n.mapSeed = 1 + Math.floor(Math.random() * 1e9); return { seed: n.mapSeed, biome: n.biome, ruins: n.ruins || [] }; }
+function planetMap(n) { if (!n.biome) n.biome = ['desert', 'urban', 'forest'][Math.floor(Math.random() * 3)]; if (!n.mapSeed) n.mapSeed = 1 + Math.floor(Math.random() * 1e9); return { seed: n.mapSeed, biome: n.biome, ruins: n.mapV === 2 ? n.ruins || [] : [] }; }
 A.onEnd = res => {
   if (!C || !C.inBattle) return showFront('single');
   const b = C.inBattle, n = C.nodes[b.at];
-  if (res.map) n.ruins = res.map.ruins;
+  if (res.map) { n.ruins = res.map.ruins; n.mapV = 2; }
   const ships = new Set(b.ships), e = enemyAt(b.at);
   const fought = u => ships.has(u.ship) || (u.ship == null && u.at === b.at);
   C.units = C.units.filter(u => !fought(u) || res.surv.some(s => s.ref === u.id));
   const keep = s => s.paint ? { pat: s.paint.pat, pseed: s.paint.seed, liv: { p: s.paint.p, s: s.paint.s, t: s.paint.t } } : {};
-  res.surv.forEach(s => { const u = C.units.find(y => y.id === s.ref); if (u) { u.hp = s.hp; u.kills = s.kills; } else C.units.push(b.ships.length ? { id: C.seq++, type: s.type, hp: s.hp, kills: s.kills, ship: b.ships[0], ...keep(s) } : { id: C.seq++, type: s.type, hp: s.hp, kills: s.kills, ship: null, at: b.at, ...keep(s) }); });
+  res.surv.forEach(s => { const u = C.units.find(y => y.id === s.ref); if (u) { u.hp = s.hp; u.kills = s.kills; if (s.coh) u.coh = s.coh; else delete u.coh; } else C.units.push(b.ships.length ? { id: C.seq++, type: s.type, hp: s.hp, kills: s.kills, ship: b.ships[0], ...keep(s), ...(s.coh ? { coh: s.coh } : {}) } : { id: C.seq++, type: s.type, hp: s.hp, kills: s.kills, ship: null, at: b.at, ...keep(s), ...(s.coh ? { coh: s.coh } : {}) }); });
+  pruneCohorts();
   const msg = [];
   const gone = C.fleets.filter(f => ships.has(f.id) && !aboard(f.id).length);
   if (gone.length) { C.fleets = C.fleets.filter(f => !gone.includes(f)); msg.push(`<span class="bad">Lost with all hands: ${gone.map(f => esc(f.name)).join(', ')}.</span>`); }
@@ -466,6 +486,8 @@ function doAction(c) {
     switch (c) {
       case 'menu': save(); return showFront('single');
       case 'endturn': return endTurn();
+      case 'cohorts': banner = formShipCohorts(f); break;
+      case 'nocohorts': aboard(f.id).forEach(u => delete u.coh); banner = 'Cohorts stood down.'; break;
       case 'refit': { const t = T[r.type]; return openLoadout(t, { fit: r.fit, title: 'Refit ' + t.name, okLabel: 'Apply refit', onOk: fit => { r.fit = fit; banner = `${esc(t.name)} refitted.`; save(); showShip(); } }); }
       case 'research': banner = ''; rsel = new Set(); return showResearch();
       case 'runsel': rsel = new Set(); return showResearch();
@@ -490,7 +512,7 @@ function doAction(c) {
       case 'resupall': aboard(f.id).concat(reserveAt(f.at)).forEach(u => { C.supply -= resup(u); u.hp = 1; }); break;
       case 'dismiss': C.supply += Math.round(price(T[r.type]) * .3); C.units = C.units.filter(x => x !== r); sel = null; break;
     }
-    save(); return showShip();
+    pruneCohorts(); save(); return showShip();
   }
 }
 // ---------- drag and drop on the ship forces screen ----------

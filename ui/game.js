@@ -4,7 +4,7 @@ const D = window.GAME_DATA, AB = D.abilities;
 const TYPES = {}; D.units.forEach(u => TYPES[u.id] = u);
 const $ = id => document.getElementById(id);
 const cv = $('cv'), g = cv.getContext('2d'), mm = $('mm'), mg = mm.getContext('2d');
-const W = 2400, H = 1600;
+const W = 3000, H = 2000; // battle map size in px (about 940 × 625 m at 3.2 px per metre)
 const KEYS = ['Q','W','E','R','A','S','D','F','Z','X','C','V'];
 const ORDERS = ['move','attack','stop','hold'];
 const COL = { player: D.factions.player.color, enemy: D.factions.enemy.color, k: '#141b21', h: '#e8f1f7', g: '#ffd27a', m: '#6f7880', r: '#ff8a3d', tr: '#c3ccd3', ts: 'rgba(0,0,0,.32)', w: 'rgba(255,255,255,.3)' };
@@ -150,6 +150,7 @@ const ICONS = {
   shield: '<path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z"/>',
   emp: '<path d="M13 2L5 14h6l-1 8 8-12h-6z"/>',
   spawn: '<path d="M3 12l8-5v10zM17 7v10M12 12h10"/>',
+  cohort: '<path d="M12 3l3 5h-6zM5 13l3 5H2zM19 13l3 5h-6z"/><path d="M12 8v4M12 12l-5 3M12 12l5 3"/>',
   direct: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2"/><path d="M4 12h6M14 12h6M12 14v6"/>'
 };
 const icon = ab => `<svg viewBox="0 0 24 24" fill="none" stroke="#dfe6eb" stroke-width="1.8" stroke-linejoin="round">${ICONS[ab.icon] || ICONS.area}</svg>`;
@@ -232,7 +233,7 @@ function start(th, o = {}) {
   uid = 1;
   const r = rng(o.seed || (th === 'ground' ? 1337 : 4242)), sc = D.scenarios[th];
   if (o.colors) Object.assign(COL, o.colors); else { COL.player = D.factions.player.color; COL.enemy = D.factions.enemy.color; }
-  S = { th, o, camp: !!o.camp, fog: o.fog !== false, over: false, lost: [], killed: 0, time: 0, units: [], fx: [], smokes: [], later: [], queue: [], sel: [], insp: null, groups: {}, targeting: null, paused: false, res: {}, inc: 0, sig: '', pri: null, dc: null, map: null, wx: 'clear', focus: new Map(), mor: { player: 100, enemy: 100 }, hq: { x: 170, y: H - 170 }, ehq: { x: W - 170, y: 170 } };
+  S = { th, o, camp: !!o.camp, fog: o.fog !== false, over: false, lost: [], killed: 0, time: 0, units: [], fx: [], smokes: [], later: [], queue: [], sel: [], insp: null, groups: {}, targeting: null, paused: false, res: {}, inc: 0, sig: '', pri: null, dc: null, map: null, wx: 'clear', focus: new Map(), mor: { player: 100, enemy: 100 }, cohorts: [], hq: { x: 170, y: H - 170 }, ehq: { x: W - 170, y: 170 } };
   D.resources.forEach(x => S.res[x.id] = Math.round(x.start * (o.resMult || 1)));
   const P = [[.27, .62], [.5, .48], [.74, .36], [.36, .22], [.64, .8]];
   S.points = sc.points.map((n, i) => ({ name: n, tag: 'ABCDE'[i], x: P[i][0] * W, y: P[i][1] * H, r: 75, v: i === 0 ? 1 : i === 2 || i === 3 ? -1 : 0, own: i === 0 ? 'player' : i === 2 || i === 3 ? 'enemy' : null }));
@@ -251,6 +252,10 @@ function start(th, o = {}) {
   mine.forEach((rr, i) => { const u = mk(rr.type, 'player', S.hq.x + 90 + (i % 4) * 50, S.hq.y - 90 - Math.floor(i / 4) * 50); if (u) { u.ref = rr.id || null; if (rr.paint) u.paint = rr.paint; if (rr.fit) { arm(u, rr.fit); u.paint = { ...(u.paint || { p: COL.player }), fit: rr.fit }; } if (rr.hp != null) u.hp = Math.max(1, rr.hp * u.t.stats.hp); u.kills = rr.kills || 0; u.home = { x: u.x, y: u.y }; } });
   const anchors = [S.points[2], S.points[3], S.points[1], S.ehq];
   (o.enemy || sc.enemy).forEach((id, i) => { const a = anchors[i % 4], u = mk(id, 'enemy', a.x + (r() - .5) * 120, a.y + (r() - .5) * 120); if (u) u.home = { x: u.x, y: u.y }; });
+  // cohorts carried over from the campaign deploy together
+  const byCoh = {}; mine.forEach(rr => { if (rr.coh) { const u = S.units.find(x => x.team === 'player' && x.ref === (rr.id || null) && x.t.id === rr.type && !x.coTmp); if (u) { u.coTmp = 1; (byCoh[rr.coh.id] = byCoh[rr.coh.id] || { tpl: rr.coh.tpl, us: [] }).us.push(u); } } });
+  Object.values(byCoh).forEach((g, k) => { const lead = g.us.reduce((b, u) => u.t.stats.size > b.t.stats.size ? u : b); g.us.forEach((u, i) => { if (u !== lead) { u.x = lead.x + 40 + (i % 2) * 40; u.y = lead.y + 30 + Math.floor(i / 2) * 40; } }); const co = formCohort(g.us, g.tpl, true); if (co) co.key = Object.keys(byCoh)[k]; });
+  aiCohorts('enemy');
   if (S.map) for (const u of S.units) unstick(u);
   S.sel = S.units.filter(u => u.team === 'player');
   const wxN = S.map ? ` · ${S.map.name} · ${TM.WEATHER[S.wx].name}` : '';
@@ -320,8 +325,9 @@ function exec(u, id, x, y) {
 }
 const eligible = id => S.sel.filter(u => u.t.abilities.includes(id));
 function slots() {
-  const s = [...ORDERS, ...(S.pri ? S.pri.abilities.filter(a => AB[a]) : [])].slice(0, 11);
+  const s = [...ORDERS, ...(S.pri ? S.pri.abilities.filter(a => AB[a]) : [])].slice(0, 10);
   while (s.length < 12) s.push(null);
+  if (S.sel.filter(u => isWalker(u.t.cls)).length >= 2 || S.sel.some(u => u.co)) s[10] = 'cohort';
   if (S.sel.some(canDirect)) s[11] = 'direct';
   return s;
 }
@@ -329,6 +335,7 @@ function useSlot(i) {
   const id = slots()[i]; if (!id || !S.sel.length) return;
   const ab = AB[id];
   if (id === 'direct') return S.dc ? endDirect() : startDirect();
+  if (id === 'cohort') return cohortOrder();
   if (id === 'stop') { S.sel.forEach(u => { u.tx = null; u.tgt = null; u.tgo = null; u.pend = null; u.am = false; u.face = null; }); return; }
   if (id === 'hold') { const all = S.sel.every(u => u.hold); S.sel.forEach(u => u.hold = !all); S.sig = '!'; return; }
   if (ab.order || ab.target) {
@@ -382,7 +389,7 @@ function hitUnit(e, w, dmg, src, d) {
   }
   const def = e.t.def, z = def ? pickZone(w.traits.precise) : e.t.cls === 'tank' ? pickZone(false) : 'body', armr = def ? def.zones[z] : e.t.stats.armor;
   const pen = w.pen * (w.traits.sear && d <= w.range[0] ? 2 : 1), mult = armr ? clamp(pen / armr, .15, 1) : 1;
-  const dealt = dmg * mult * (buff(e, 'shield') ? .5 : 1) * (1 + .1 * vet(src));
+  const dealt = dmg * mult * (buff(e, 'shield') ? .5 : 1) * (1 + .1 * vet(src)) * (coB(e, 'bastion') && e.tx == null && !e.tgo && e !== S.dc ? .8 : 1);
   e.hp -= dealt;
   if ((def || e.t.cls === 'tank') && e.hp > 0) { e.zd[z] += dealt; if (e.zd[z] > e.t.stats.hp * WR.zoneShare[z] * .5 || (w.traits.shred && mult > .5 && Math.random() < .25)) critical(e, z); }
 }
@@ -420,7 +427,8 @@ function blockOf(u, e) {
 }
 function fireWeapon(u, m, e, bonus = 0) {
   const w = m.w, d = dist(u, e) - e.t.stats.size, M = S.map;
-  let acc = WR.baseHit + (d <= w.range[0] ? w.acc[0] : w.acc[1]) + e.t.stats.size * WR.sizeBonus - (u.crit.head ? .2 : 0) + bonus;
+  const coT = u.co && u.co.tgt === e;
+  let acc = WR.baseHit + (d <= w.range[0] ? w.acc[0] : w.acc[1]) + e.t.stats.size * WR.sizeBonus - (u.crit.head ? .2 : 0) + bonus + (coT && coB(u, 'wall') ? .1 : 0) + (coB(u, 'pack') && d > w.range[0] ? .15 : 0);
   acc = clamp(acc * (inSmoke(e) ? .55 : 1) * (inSmoke(u) ? .75 : 1) * wxv().acc, .05, .97);
   const col = FXC[w.fx || 'bullet'][u.team === 'player' ? 0 : 1], heavy = w.dmg >= 60 || w.fx === 'beam';
   const blk = arcs(w) || w.traits.melee ? null : (u.losFor === e ? u.losBlk : blockOf(u, e));
@@ -439,7 +447,7 @@ function fireWeapon(u, m, e, bonus = 0) {
       if (cv && Math.random() < cv.cover * (e.t.stats.size > 10 ? .5 : 1) * (w.traits.blast ? .5 : 1)) { hits = 0; tx = cv.r ? cv.x : clamp(e.x, cv.x - cv.w / 2, cv.x + cv.w / 2); ty = cv.r ? cv.y : clamp(e.y, cv.y - cv.h / 2, cv.y + cv.h / 2); hitObj(cv, w, u); S.fx.push({ k: 'puff', x: tx, y: ty, r: 4, t: .5, m: .5, c: '#b9b2a4' }); }
     }
     if (i < 4) S.fx.push({ k: 'tr', x1: u.x, y1: u.y, x2: tx, y2: ty, c: col, t: heavy ? .25 : .1, m: heavy ? .25 : .1, w: w.fx === 'beam' ? 1.5 + w.dmg / 90 : heavy ? 2.5 : 1.1 });
-    for (let h = 0; h < hits; h++) hitUnit(e, w, w.dmg, u, d);
+    for (let h = 0; h < hits; h++) hitUnit(e, w, w.dmg * (coT && coB(u, 'lance') ? 1.15 : 1), u, d);
     if (w.traits.blast) splash(u, w, tx, ty, e);
     else if (heavy) S.fx.push({ k: 'boom', x: tx, y: ty, r: 10, t: .3, m: .3 });
   }
@@ -466,7 +474,7 @@ function fireAtPoint(u, m, P) {
 // shields recharge, the reactor vents, and an overloaded reactor bites back
 function systems(u, dt) {
   const d = u.t.def; if (!d) return;
-  u.shT += dt; if (u.shT > d.shield.delay && u.sh < d.shield.max) u.sh = Math.min(d.shield.max, u.sh + d.shield.regen * dt);
+  const wall = coB(u, 'wall'); u.shT += dt; if (u.shT > d.shield.delay * (wall ? .5 : 1) && u.sh < d.shield.max) u.sh = Math.min(d.shield.max, u.sh + d.shield.regen * (wall ? 1.5 : 1) * dt);
   u.quiet = Math.max(0, u.quiet - dt);
   u.heat = Math.max(0, u.heat - d.reactor.vent * (u.crit.body ? .5 : 1) * dt);
   if (u.heat >= d.reactor.max) {
@@ -487,7 +495,7 @@ function scan(u) {
     for (const m of u.wp) if (d <= m.w.range[1] && m.ammo !== 0) eff = Math.max(eff, m.w.dmg * m.w.shots * clamp(m.w.pen / (ar || 1), .15, 1) / m.w.reload);
     if (!eff) continue;
     const blk = blockOf(u, e) && !u.wp.some(m => arcs(m.w));
-    const sc = eff / Math.max(60, e.hp + (e.sh || 0)) * 120 + (S.focus.get(e) || 0) * .25 + (e === u.scanT ? .4 : 0) - d / u.range * .6 + (e.t.stats.damage || 0) / 400 - (blk ? 2.5 : 0) + (e.cap ? .4 : 0);
+    const sc = eff / Math.max(60, e.hp + (e.sh || 0)) * 120 + (S.focus.get(e) || 0) * .25 + (e === u.scanT ? .4 : 0) + (u.co && u.co.tgt === e ? .6 : 0) - d / u.range * .6 + (e.t.stats.damage || 0) / 400 - (blk ? 2.5 : 0) + (e.cap ? .4 : 0);
     if (sc > bs) { bs = sc; best = e; }
   }
   u.scanT = best; return best;
@@ -495,7 +503,7 @@ function scan(u) {
 // ---- movement: paths round buildings, collisions, titans wading through terrain ----
 function speedOf(u) {
   const s = u.t.stats;
-  return s.speed * (u.crit.legs ? .6 : 1) * (buff(u, 'speed')?.mult || 1) * (buff(u, 'slow')?.mult || 1) * (u.gsp && u.tx != null ? Math.min(1, u.gsp / s.speed) : 1) * (u.wade > 0 ? .6 : 1);
+  return s.speed * (coB(u, 'pack') ? 1.2 : 1) * (u.crit.legs ? .6 : 1) * (buff(u, 'speed')?.mult || 1) * (buff(u, 'slow')?.mult || 1) * (u.gsp && u.tx != null ? Math.min(1, u.gsp / s.speed) : 1) * (u.wade > 0 ? .6 : 1);
 }
 function collide(u, dt) {
   const M = S.map; if (!M) return;
@@ -558,8 +566,8 @@ function dcStep(u, dt) {
   }
 }
 function stepUnit(u, dt) {
-  for (const k in u.cd) u.cd[k] = Math.max(0, u.cd[k] - dt);
-  const strain = u.t.def && u.heat > u.t.def.reactor.max * WR.strain ? .65 : 1;
+  for (const k in u.cd) u.cd[k] = Math.max(0, u.cd[k] - dt * (coB(u, 'bastion') && AB[k] && AB[k].effect === 'area' ? 1.3 : 1));
+  const strain = (u.t.def && u.heat > u.t.def.reactor.max * WR.strain ? .65 : 1) * (coB(u, 'lance') ? 1.1 : 1);
   for (const m of u.wp) m.rl -= dt * strain;
   systems(u, dt); u.wade = Math.max(0, (u.wade || 0) - dt);
   if (u === S.dc) return dcStep(u, dt);
@@ -596,6 +604,90 @@ function stepUnit(u, dt) {
     let da = Math.atan2(fireAt.y - u.y, fireAt.x - u.x) - (u.t.cls === 'tank' ? u.ta : u.a); da = Math.abs(Math.atan2(Math.sin(da), Math.cos(da)));
     if (da < (u.t.cls === 'tank' ? .25 : ARC)) for (const m of u.wp) if (m.rl <= 0 && m.ammo !== 0 && fd <= m.w.range[1]) fireWeapon(u, m, fireAt);
   }
+}
+// ---------- cohorts: walkers bound into one formation (data in units.js) ----------
+const CO = D.cohorts || { types: [], packages: [], linkRange: 280, discount: 1 };
+const COT = Object.fromEntries(CO.types.map(t => [t.id, t]));
+const coMin = tp => (tp.lead ? 1 : 0) + tp.wingN[0];
+const sizeOfCls = cls => (D.units.find(t => t.cls === cls) || { stats: { size: 0 } }).stats.size;
+// the best single cohort among some walkers: items are { cls, ... }; returns { tpl, idx } or null
+function matchCohort(items, only, lean) {
+  let best = null;
+  for (const tp of CO.types) {
+    if (only && tp.id !== only) continue;
+    const free = items.map((x, i) => i);
+    let lead = -1;
+    if (tp.lead) { const c = free.filter(i => tp.lead.includes(items[i].cls)).sort((a, b) => sizeOfCls(items[b].cls) - sizeOfCls(items[a].cls)); if (!c.length) continue; lead = c[0]; }
+    const wing = free.filter(i => i !== lead && tp.wing.includes(items[i].cls)).sort((a, b) => sizeOfCls(items[b].cls) - sizeOfCls(items[a].cls)).slice(0, lean ? tp.wingN[0] : tp.wingN[1]);
+    if (wing.length < tp.wingN[0]) continue;
+    const idx = (lead >= 0 ? [lead] : []).concat(wing), sc = idx.length + (tp.lead ? 2 : 0) + idx.reduce((a, i) => a + sizeOfCls(items[i].cls), 0) / 100;
+    if (!best || sc > best.sc) best = { tpl: tp.id, idx, sc };
+  }
+  return best;
+}
+// split a whole roster into as many cohorts as it can make
+function planCohorts(items) {
+  const left = items.map((x, i) => i), out = [];
+  // first make as many cohorts as possible at their smallest, then fill them up with what is left
+  for (;;) { const m = matchCohort(left.map(i => items[i]), null, true); if (!m) break; const idx = m.idx.map(k => left[k]); out.push({ tpl: m.tpl, idx }); for (const i of idx) left.splice(left.indexOf(i), 1); }
+  for (const i of left.slice()) { const c = out.find(o => COT[o.tpl].wing.includes(items[i].cls) && o.idx.length < (COT[o.tpl].lead ? 1 : 0) + COT[o.tpl].wingN[1]); if (c) { c.idx.push(i); left.splice(left.indexOf(i), 1); } }
+  return out;
+}
+let coSeq = 1;
+function formCohort(units, tpl, quiet) {
+  const tp = COT[tpl]; if (!tp || units.length < coMin(tp)) return null;
+  const co = { id: coSeq++, tpl: tp, team: units[0].team, members: units.slice(), lead: null, tgt: null };
+  for (const u of units) { if (u.co) leaveCohort(u); u.co = co; }
+  S.cohorts.push(co); cohortTick(co);
+  if (!quiet && co.team === 'player') log(`${tp.name} formed: ${tp.bonusName}.`, 'good');
+  return co;
+}
+function leaveCohort(u) { const co = u.co; if (!co) return; co.members = co.members.filter(m => m !== u); u.co = null; u.coLinked = false; }
+function breakCohort(co, why) {
+  for (const m of co.members) { m.co = null; m.coLinked = false; }
+  co.members = []; S.cohorts = S.cohorts.filter(c => c !== co);
+  if (why && co.team === 'player') log(`${co.tpl.name} ${why}.`, 'bad');
+}
+function cohortTick(co) {
+  co.members = co.members.filter(m => m.hp > 0);
+  if (co.members.length < coMin(co.tpl) || (co.tpl.lead && !co.members.some(m => co.tpl.lead.includes(m.t.cls)))) return breakCohort(co, 'broken: too few walkers left');
+  co.lead = co.members.reduce((b, m) => m.t.stats.size > b.t.stats.size ? m : b);
+  for (const m of co.members) m.coLinked = dist(m, co.lead) <= CO.linkRange;
+  // the cohort target: what most members are shooting at
+  const n = new Map(); for (const m of co.members) { const t = m.tgt || m.scanT; if (t && t.hp > 0) n.set(t, (n.get(t) || 0) + 1); }
+  co.tgt = [...n.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || null;
+}
+const coB = (u, k) => !!(u.co && u.coLinked && u.co.tpl.bonus === k);
+// the enemy binds its walkers into cohorts as it gets them
+function aiCohorts(team) {
+  const free = S.units.filter(u => u.team === team && !u.co && isWalker(u.t.cls));
+  for (const p of planCohorts(free.map(u => ({ cls: u.t.cls })))) formCohort(p.idx.map(i => free[i]), p.tpl, true);
+}
+// "Form cohort" order: bind the selection, or break a cohort that is selected whole
+function cohortOrder() {
+  const sel = S.sel.filter(u => u.team === 'player');
+  const cos = [...new Set(sel.map(u => u.co).filter(Boolean))];
+  if (cos.length === 1 && cos[0].members.every(m => sel.includes(m)) && sel.every(u => u.co === cos[0])) { breakCohort(cos[0]); return log('Cohort stood down.'); }
+  const free = sel.filter(u => isWalker(u.t.cls));
+  const m = matchCohort(free.map(u => ({ cls: u.t.cls })));
+  if (!m) return log('These walkers do not make a cohort. ' + CO.types.map(t => `${t.name}: ${t.lead ? '1 ' + t.lead.map(c => clsName(c)).join('/') + ' + ' : ''}${t.wingN[0]}–${t.wingN[1]} ${t.wing.map(c => clsName(c)).join('/')}`).join('; ') + '.', 'bad');
+  const co = formCohort(m.idx.map(i => free[i]), m.tpl);
+  S.sel = co.members.slice(); S.pri = co.lead.t;
+}
+const clsName = c => ({ strider_l: 'Sentry', strider_m: 'Bulwark', strider_r: 'Tempest', huntframe: 'Jackal', battleframe: 'Warden', siegeframe: 'Citadel', warframe: 'Colossus' })[c] || c;
+// a ready-made cohort bought in battle: the walkers arrive together, already bound
+const pkgCost = pk => { const c = {}; for (const id of pk.units) for (const r of D.resources) c[r.id] = (c[r.id] || 0) + (TYPES[id].cost[r.id] || 0); for (const k in c) c[k] = Math.round(c[k] * CO.discount); return c; };
+const pkgCmd = pk => pk.units.reduce((a, id) => a + TYPES[id].cmd, 0);
+const pkgBuild = pk => Math.max(...pk.units.map(id => TYPES[id].build)) + 4;
+function deployPkg(i) {
+  const pk = CO.packages[i]; if (!S || !pk) return;
+  const cost = pkgCost(pk);
+  if (cmdUsed() + pkgCmd(pk) > D.commandCap) return log('Command limit reached.', 'bad');
+  if (!D.resources.every(r => S.res[r.id] >= (cost[r.id] || 0))) return log('Not enough resources.', 'bad');
+  D.resources.forEach(r => S.res[r.id] -= cost[r.id] || 0);
+  const key = 'pk' + coSeq++ + '_' + pk.tpl, t = pkgBuild(pk);
+  pk.units.forEach(id => S.queue.push({ id, t, m: t, pk: key }));
+  log(`${COT[pk.tpl].name} requested. Arriving in ${t} s.`);
 }
 // ---------- AI (used by the enemy; also by the player side in test autoplay) ----------
 function aiState(team, mult) { return { team, mult, wave: 55 + Math.random() * 20, buy: 20, res: Object.fromEntries(D.resources.map(x => [x.id, x.start * .6 * mult])), think: 0 }; }
@@ -674,7 +766,8 @@ function aiThink(team, dt) {
     A.wave = 55 + Math.random() * 30;
     const pow = (x, y, t) => S.units.filter(u => u.team === t && Math.hypot(u.x - x, u.y - y) < 320).reduce((a, u) => a + u.hp, 0);
     const goal = S.points.filter(p => p.own !== team).sort((a, b) => (dist(a, home) / 3 + pow(a.x, a.y, foe)) - (dist(b, home) / 3 + pow(b.x, b.y, foe)))[0];
-    const grp = mine.filter(u => !u.retreat && !u.tgt && u !== S.dc && u.t.cls !== 'artillery').sort((a, b) => dist(a, goal || home) - dist(b, goal || home)).slice(0, 6);
+    let grp = mine.filter(u => !u.retreat && !u.tgt && u !== S.dc && u.t.cls !== 'artillery').sort((a, b) => dist(a, goal || home) - dist(b, goal || home)).slice(0, 6);
+    grp = [...new Set(grp.flatMap(u => u.co ? u.co.members.filter(m => !m.retreat && m !== S.dc) : [u]))];
     if (goal && grp.length >= 2) {
       grp.forEach(u => u.home = { x: goal.x + (Math.random() - .5) * 90, y: goal.y + (Math.random() - .5) * 90 });
       orderMove(grp, goal.x, goal.y, true);
@@ -706,12 +799,14 @@ function update(dt) {
   S.inc += dt;
   while (S.inc >= 1) { S.inc -= 1; const own = S.points.filter(p => p.own === 'player').length; D.resources.forEach(x => S.res[x.id] += x.base + x.perPoint * own); }
   for (const q of S.queue) q.t -= dt;
+  const pks = {};
   S.queue = S.queue.filter(q => {
     if (q.t > 0) return true;
     const u = mk(q.id, 'player', S.hq.x + (Math.random() - .5) * 60, S.hq.y + (Math.random() - .5) * 60);
-    if (u) { unstick(u); u.tx = S.hq.x + 160 + Math.random() * 80; u.ty = S.hq.y - 160 - Math.random() * 80; log(`${u.t.name} has arrived.`, 'good'); }
+    if (u) { unstick(u); u.tx = S.hq.x + 160 + Math.random() * 80; u.ty = S.hq.y - 160 - Math.random() * 80; if (q.pk) (pks[q.pk] = pks[q.pk] || []).push(u); else log(`${u.t.name} has arrived.`, 'good'); }
     return false;
   });
+  for (const k in pks) { const us = pks[k], co = formCohort(us, k.split('_')[1], true); if (co) { log(`${co.tpl.name} has arrived.`, 'good'); orderMove(us, S.hq.x + 220, S.hq.y - 220); const g = [1, 2, 3, 4, 5].find(n => !(S.groups[n] || []).length); if (g) { S.groups[g] = us.slice(); log(`${co.tpl.name} set as group ${g}.`); } } }
   // weather can turn during a long battle
   if (S.map && S.time > S.wxNext) { S.wxNext = S.time + 240 + Math.random() * 240; const n = TM.rollWeather(S.map.biome); if (n !== S.wx) { S.wx = n; log(`The weather turns: ${TM.WEATHER[n].name}.`); $('thName').textContent = (S.o.title || D.scenarios[S.th].name) + ` · ${S.map.name} · ${TM.WEATHER[n].name}`; } }
   // who can see whom (weather shortens sight)
@@ -720,12 +815,14 @@ function update(dt) {
   for (const p of P) p.seen = !S.fog || E.some(e => dist(p, e) <= sightOf(e)) || S.points.some(q => q.own === 'enemy' && dist(q, p) < 220) || dist(p, S.ehq) < 400;
   for (const u of S.units) u.cap = S.points.some(p => p.own !== u.team && dist(u, p) < p.r);
   S.focus = new Map(); for (const u of S.units) { const t = u.tgt || u.scanT; if (t) S.focus.set(t, (S.focus.get(t) || 0) + 1); }
+  for (const co of S.cohorts.slice()) cohortTick(co);
+  if ((S.coT = (S.coT || 0) - dt) <= 0) { S.coT = 5; aiCohorts('enemy'); if (S.o.auto) aiCohorts('player'); }
   aiThink('enemy', dt);
   if (S.o.auto) aiThink('player', dt);
   for (const u of S.units) stepUnit(u, dt);
   separate();
   // repairs at your own HQ, away from the fighting
-  for (const u of S.units) { const h = hqOf(u.team); if (Math.hypot(u.x - h.x, u.y - h.y) < 170 && S.time - (u.hitT || -9) > 5 && u.hp < u.t.stats.hp) u.hp = Math.min(u.t.stats.hp, u.hp + u.t.stats.hp * .02 * dt); }
+  for (const u of S.units) { const h = hqOf(u.team); if (Math.hypot(u.x - h.x, u.y - h.y) < 170 && S.time - (u.hitT || -9) > 5 && u.hp > 0 && u.hp < u.t.stats.hp) u.hp = Math.min(u.t.stats.hp, u.hp + u.t.stats.hp * .02 * dt); }
   // burning buildings smoke
   if (S.map && (S.smokeT = (S.smokeT || 0) - dt) <= 0) { S.smokeT = .35; for (const o of S.map.objs) if (!o.dead && o.k === 'bld' && o.st === 2 && Math.random() < .5) S.fx.push({ k: 'puff', x: o.x + (Math.random() - .5) * o.w * .5, y: o.y + (Math.random() - .5) * o.h * .5, r: 8 + Math.random() * 10, t: 2.5, m: 2.5, c: '#3b3631', dy: -6 }); }
   S.later = S.later.filter(l => (l.t -= dt) > 0 || (l.fn(), false));
@@ -778,7 +875,7 @@ function separate() {
 function endBattle(kind) {
   if (S.dc) endDirect();
   S.over = true; endTargeting(); menuOpen = false; $('pauseOv').hidden = true;
-  const surv = S.units.filter(u => u.team === 'player').map(u => ({ ref: u.ref || null, type: u.t.id, hp: u.hp / u.t.stats.hp, kills: u.kills, paint: u.paint }));
+  const surv = S.units.filter(u => u.team === 'player').map(u => ({ ref: u.ref || null, type: u.t.id, hp: u.hp / u.t.stats.hp, kills: u.kills, paint: u.paint, coh: u.co ? { id: u.co.key || 'b' + u.co.id, tpl: u.co.tpl.id } : null }));
   S.queue.forEach(q => surv.push({ ref: null, type: q.id, hp: 1, kills: 0 }));
   S.result = { kind, th: S.th, time: S.time, surv, map: S.map ? { seed: S.map.seed, biome: S.map.biome, ruins: S.map.objs.filter(o => o.dead && o.id <= S.map.baseN).map(o => o.id) } : null, esurv: S.units.filter(u => u.team === 'enemy').map(u => u.t.id), lost: S.lost.slice(), killed: S.killed };
   const head = { win: 'Victory', loss: 'Defeat', retreat: 'Withdrawn' }[kind];
@@ -923,6 +1020,18 @@ function render() {
     if (opt.sight) { g.strokeStyle = '#ffffff30'; g.beginPath(); g.arc(u.x, u.y, u.t.stats.sight, 0, 7); g.stroke(); g.strokeStyle = '#ff5a4e40'; g.beginPath(); g.arc(u.x, u.y, u.range || u.t.stats.range, 0, 7); g.stroke(); }
   }
   g.setLineDash([]);
+  // cohort links: thin lines from each member to its leader, and a tag over the leader
+  for (const co of S.cohorts) {
+    if (!co.lead || (co.team === 'enemy' && !co.lead.vis)) continue;
+    const c = co.team === 'player' ? '#45c8d8' : '#ff5a4e', on = co.members.some(m => selSet.has(m));
+    g.strokeStyle = c; g.globalAlpha = on ? .55 : .22; g.lineWidth = 1.2; g.setLineDash([3, 4]); g.beginPath();
+    for (const m of co.members) if (m !== co.lead && (m.vis || m.team === 'player')) { g.moveTo(co.lead.x, co.lead.y); g.lineTo(m.x, m.y); }
+    g.stroke(); g.setLineDash([]);
+    if (on) { g.globalAlpha = .18; g.beginPath(); g.arc(co.lead.x, co.lead.y, CO.linkRange, 0, 7); g.stroke(); }
+    g.globalAlpha = .9; g.font = '700 10px "Chakra Petch",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    const tx = co.lead.x, ty = co.lead.y + co.lead.t.stats.size + 12, tw = g.measureText(co.tpl.short).width + 8;
+    g.fillStyle = '#0b1116cc'; g.fillRect(tx - tw / 2, ty - 7, tw, 14); g.fillStyle = c; g.fillText(co.tpl.short, tx, ty + .5); g.globalAlpha = 1;
+  }
   for (const u of S.units) if (u.vis) drawUnit(u, selSet.has(u) || u === S.insp);
   for (const f of S.fx) {
     const a = f.t / f.m;
@@ -970,7 +1079,8 @@ function buildRes() {
 const costHTML = c => D.resources.filter(r => c[r.id]).map(r => `<span style="color:${esc(r.color)}">${c[r.id]}</span>`).join('');
 const canAfford = t => D.resources.every(r => S.res[r.id] >= (t.cost[r.id] || 0)) && cmdUsed() + t.cmd <= D.commandCap;
 function buildReq() {
-  $('reqList').innerHTML = D.units.filter(t => t.theater === S.th).map(t => `<button class="ru" data-buy="${esc(t.id)}" data-tip="unit:${esc(t.id)}">${portrait(t, 'player')}<span><span class="n">${esc(t.name)}</span><span class="c">${costHTML(t.cost)}<span>⌘${t.cmd}</span></span></span></button>`).join('');
+  const pk = S.th === 'ground' && CO.packages.length ? `<div class="rsec">Cohorts</div>` + CO.packages.map((p, i) => { const tp = COT[p.tpl]; return `<button class="ru pk" data-pkg="${i}" data-tip="pkg:${i}"><span class="pkp">${p.units.map(id => portrait(TYPES[id], 'player')).join('')}</span><span><span class="n">${esc(tp.name)}</span><span class="c">${costHTML(pkgCost(p))}<span>⌘${pkgCmd(p)}</span></span></span></button>`; }).join('') + `<div class="rsec">Units</div>` : '';
+  $('reqList').innerHTML = pk + D.units.filter(t => t.theater === S.th).map(t => `<button class="ru" data-buy="${esc(t.id)}" data-tip="unit:${esc(t.id)}">${portrait(t, 'player')}<span><span class="n">${esc(t.name)}</span><span class="c">${costHTML(t.cost)}<span>⌘${t.cmd}</span></span></span></button>`).join('');
 }
 function deploy(id) {
   const t = TYPES[id]; if (!S || !t) return;
@@ -1012,8 +1122,9 @@ function infoHTML() {
   const bf = [];
   if (focus.some(u => buff(u, 'speed'))) bf.push('Boosted'); if (focus.some(u => buff(u, 'shield'))) bf.push('Shielded'); if (focus.some(u => buff(u, 'slow'))) bf.push('Slowed'); if (focus.some(u => u.hold)) bf.push('Holding');
   if (S.map && focus.some(u => u.t.stats.size < 15 && TM.hasCover(S.map, u.x, u.y, u.t.stats.size))) bf.push('In cover'); if (focus.some(u => u.retreat)) bf.push('Falling back'); if (focus.some(u => u === S.dc)) bf.push('Direct control'); if (focus.some(u => u.tgo)) bf.push('Firing on terrain');
+  const fco = focus.find(u => u.co);
   return `<div class="por">${portrait(t, team, focus[0].paint)}<span class="ph">PLACEHOLDER</span></div>
-  <div class="ux"><h2>${esc(t.name)}${n > 1 ? ` ×${n}` : ''}</h2><div class="role">${esc(t.role)} · ${team === 'player' ? esc(D.factions.player.name) : '<span style="color:var(--foe)">Hostile</span>'}</div>
+  <div class="ux"><h2>${esc(t.name)}${n > 1 ? ` ×${n}` : ''}</h2><div class="role">${esc(t.role)} · ${team === 'player' ? esc(D.factions.player.name) : '<span style="color:var(--foe)">Hostile</span>'}${fco ? ` · <span style="color:var(--acc)" title="${esc(fco.co.tpl.desc)}">${esc(fco.co.tpl.name)}: ${esc(fco.co.tpl.bonusName)}${fco.coLinked ? '' : ' (out of link)'}</span>` : ''}</div>
   <div class="vet">${'▲'.repeat(vet(top))}${'△'.repeat(3 - vet(top))}</div>
   <div class="hpbar"><i style="width:${hp / max * 100}%"></i><span>${Math.ceil(hp)} / ${max}</span></div>
   ${t.def ? sysHTML(focus[0]) : `<ul class="weap">${t.weapons.map(w => `<li>${esc(w)}</li>`).join('')}</ul>`}<div class="buffs">${bf.map(b => `<span>${b}</span>`).join('')}</div></div>
@@ -1026,6 +1137,7 @@ function updateHUD() {
   $('clock').textContent = fmtT(S.time);
   $('pauseBtn').textContent = S.paused ? 'Resume' : 'Pause'; $('pauseBtn').classList.toggle('on', S.paused);
   document.querySelectorAll('[data-buy]').forEach(b => b.disabled = !canAfford(TYPES[b.dataset.buy]));
+  document.querySelectorAll('[data-pkg]').forEach(b => { const p = CO.packages[b.dataset.pkg], c = pkgCost(p); b.disabled = !(D.resources.every(r => S.res[r.id] >= (c[r.id] || 0)) && cmdUsed() + pkgCmd(p) <= D.commandCap); });
   $('queue').innerHTML = S.queue.length ? 'Inbound' + S.queue.map(q => `<div class="q"><span>${esc(TYPES[q.id].name)}</span><span>${Math.ceil(q.t)} s</span></div><div class="bar"><i style="width:${(1 - q.t / q.m) * 100}%"></i></div>`).join('') : '';
   if (S.dc && !S.sel.includes(S.dc)) endDirect();
   const sig = selSig(); if (sig !== S.sig) { S.sig = sig; buildSel(); }
@@ -1042,6 +1154,7 @@ function tipHTML(key) {
   const [kind, id] = key.split(':');
   if (kind === 'ab') { const ab = AB[id], i = slots().indexOf(id); return `<b>${esc(ab.name)} <small>[${KEYS[i] || ''}]</small></b>${esc(ab.desc || '')}${ab.cd ? `<br><small>Cooldown ${ab.cd} s${ab.range ? ` · range ${ab.range}` : ''}</small>` : ''}`; }
   if (kind === 'unit') { const t = TYPES[id], s = t.stats; return `<b>${esc(t.name)}</b>${esc(t.role)}<br><small>HP ${s.hp} · armor ${s.armor} · dmg ${s.damage} · range ${s.range}<br>Command ${t.cmd} · arrives in ${t.build} s</small>`; }
+  if (kind === 'pkg') { const p = CO.packages[id], tp = COT[p.tpl]; return `<b>${esc(tp.name)}</b>${p.units.map(u => esc(TYPES[u].name)).join(', ')}, arriving together and already bound.<br><b style="margin-top:4px">${esc(tp.bonusName)}</b>${esc(tp.desc)}<br><small>${Math.round((1 - CO.discount) * 100)}% cheaper than buying them one by one · arrives in ${pkgBuild(p)} s · links within ${CO.linkRange} px of the leader</small>`; }
   if (kind === 'res' && id === 'mor') return `<b>Morale</b>Yours, then the enemy's. Holding more capture points than the other side wears their morale down, and every unit lost costs morale. A side at zero morale, or with no units left, loses the battle.`;
   if (kind === 'res') { if (id === 'cmd') return `<b>Command</b>Units in the field and inbound, against your cap.`; const r = D.resources.find(x => x.id === id); return `<b>${esc(r.name)}</b><small>${r.base * 60}/min base, +${r.perPoint * 60}/min per captured point</small>`; }
   return '';
@@ -1082,7 +1195,7 @@ cv.addEventListener('pointerdown', e => {
   }
   if (e.button === 0) {
     if (S.targeting) return applyTarget(toWorld(e.clientX, e.clientY));
-    drag = { x0: e.clientX, y0: e.clientY, x1: e.clientX, y1: e.clientY, shift: e.shiftKey }; cv.setPointerCapture(e.pointerId);
+    drag = { x0: e.clientX, y0: e.clientY, x1: e.clientX, y1: e.clientY, shift: e.shiftKey, alt: e.altKey }; cv.setPointerCapture(e.pointerId);
   }
 });
 // right click: attack the unit or building under the cursor, or move; right-drag: line formation
@@ -1112,7 +1225,7 @@ addEventListener('pointerup', e => {
   if (!drag || !S) return; const d = drag; drag = null;
   if (Math.hypot(d.x1 - d.x0, d.y1 - d.y0) < 6) {
     const hit = pick(d.x0, d.y0);
-    if (hit && hit.team === 'player') { S.insp = null; if (d.shift) S.sel = S.sel.includes(hit) ? S.sel.filter(u => u !== hit) : [...S.sel, hit]; else S.sel = [hit]; S.pri = hit.t; }
+    if (hit && hit.team === 'player') { S.insp = null; const grp = hit.co && !d.alt ? hit.co.members.slice() : [hit]; if (d.shift) S.sel = S.sel.includes(hit) ? S.sel.filter(u => !grp.includes(u)) : [...new Set([...S.sel, ...grp])]; else S.sel = grp; S.pri = hit.t; }
     else if (hit) { S.sel = []; S.pri = null; S.insp = hit; }
     else if (!d.shift) { S.sel = []; S.insp = null; S.pri = null; }
   } else {
@@ -1143,6 +1256,7 @@ document.addEventListener('click', e => {
   if (t.dataset.res && S) { const res = S.result; $('resultOv').hidden = true; S = null; return API.onEnd && API.onEnd(res); }
   if (!S || S.over) return;
   if (t.dataset.buy) return deploy(t.dataset.buy);
+  if (t.dataset.pkg) return deployPkg(+t.dataset.pkg);
   if (t.dataset.i != null) return useSlot(+t.dataset.i);
   if (t.dataset.u) { const u = S.sel.find(x => x.id == t.dataset.u); if (!u) return; if (e.shiftKey) S.sel = S.sel.filter(x => x !== u); else if (S.pri !== u.t && S.sel.length > 1) S.pri = u.t; else { S.sel = [u]; S.pri = u.t; } return; }
   if (t.dataset.g) return recall(t.dataset.g);
@@ -1211,6 +1325,6 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 resize(); requestAnimationFrame(frame);
-const API = window.GameAPI = { get S() { return S; }, start, step: (dt, n = 1) => { for (let i = 0; i < n && S && !S.over; i++) update(dt); }, startDirect, endDirect, keys, mouse, toWorld, portrait, TYPES, opt, onEnd: null, onQuit: null, get speed() { return speed; }, set speed(v) { speed = v; markSpeed(); } };
+const API = window.GameAPI = { get S() { return S; }, start, step: (dt, n = 1) => { for (let i = 0; i < n && S && !S.over; i++) update(dt); }, startDirect, endDirect, keys, mouse, toWorld, planCohorts, COT, coMin, portrait, TYPES, opt, onEnd: null, onQuit: null, get speed() { return speed; }, set speed(v) { speed = v; markSpeed(); } };
 window.__game = API;
 }

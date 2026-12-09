@@ -75,6 +75,7 @@ window.GAME_DATA = {
     attack: { name: 'Attack move',   icon: 'attack', order: true, target: 'point', desc: 'Move, engaging any enemy met on the way.' },
     stop:   { name: 'Stop',          icon: 'stop',   order: true, desc: 'Cancel current orders.' },
     hold:   { name: 'Hold position', icon: 'hold',   order: true, toggle: true, desc: 'Do not chase targets. Fire only at what is in range.' },
+    cohort: { name: 'Form cohort', icon: 'cohort', desc: 'Bind the selected walkers into a cohort if they fit one (also C). Select a whole cohort and press again to break it up.' },
     direct: { name: 'Direct control', icon: 'direct', desc: 'Take the controls of one walker or tank (also G). W/S drive, A/D turn, the mouse aims, left click fires the arms or main gun, right click fires carapace and shoulder weapons or the coaxial gun, number keys use abilities. G or Esc hands it back.' },
 
     // Ground abilities (placeholders)
@@ -179,6 +180,31 @@ window.GAME_DATA = {
   ],
 
   // Starting forces and enemy garrisons per theater (unit ids)
+  // Cohorts: walkers bound into one fighting formation (an original take on titan maniples).
+  // A cohort needs its leader (if any) plus enough wing walkers, matched by silhouette class.
+  // Members within linkRange of the leader share the cohort's bonus. Below min members it breaks.
+  cohorts: {
+    linkRange: 280,
+    discount: 0.9,   // price of a ready-made cohort, against buying the walkers one by one
+    types: [
+      { id: 'hammer', name: 'Hammer Cohort', short: 'HMR', lead: ['battleframe', 'siegeframe', 'warframe'], wing: ['strider_l', 'strider_m', 'strider_r'], wingN: [2, 4], bonus: 'wall',
+        bonusName: 'Shield wall', desc: 'A battle titan with a knight escort. Linked members recharge ward shields 50% faster, half as long after a hit, and gain +10% accuracy on the cohort target.' },
+      { id: 'hunt', name: 'Hunt Cohort', short: 'HNT', lead: ['huntframe'], wing: ['huntframe', 'strider_l'], wingN: [1, 3], bonus: 'pack',
+        bonusName: 'Pack hunt', desc: 'Scout titans running with light knights. Linked members move 20% faster and gain +15% accuracy beyond short range.' },
+      { id: 'bastion', name: 'Bastion Cohort', short: 'BST', lead: ['siegeframe', 'warframe'], wing: ['strider_m', 'strider_r'], wingN: [2, 3], bonus: 'bastion',
+        bonusName: 'Bastion', desc: 'A siege titan screened by line knights. Linked members take 20% less damage while standing still, and strike abilities recharge 30% faster.' },
+      { id: 'lance', name: 'Lance Cohort', short: 'LNC', lead: null, wing: ['strider_l', 'strider_m', 'strider_r'], wingN: [3, 5], bonus: 'lance',
+        bonusName: 'Lance drill', desc: 'Three to five knights fighting as one. Linked members reload 10% faster and deal 15% more damage to the cohort target.' }
+    ],
+    // ready-made cohorts offered in battle requisition
+    packages: [
+      { tpl: 'lance', units: ['sd_sentry', 'sd_bulwark', 'sd_tempest'] },
+      { tpl: 'hunt', units: ['sd_jackal', 'sd_sentry', 'sd_sentry'] },
+      { tpl: 'hammer', units: ['sd_warden', 'sd_bulwark', 'sd_bulwark'] },
+      { tpl: 'bastion', units: ['sd_citadel', 'sd_bulwark', 'sd_tempest'] }
+    ]
+  },
+
   scenarios: {
     ground: {
       name: 'Surface theater', points: ['Ridge', 'Depot', 'Crossing', 'Relay', 'Quarry'],
