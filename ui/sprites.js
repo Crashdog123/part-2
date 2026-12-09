@@ -345,15 +345,27 @@ function drawWarframe(p, P, rng) {
   const fill = p.lin(-8, -10, 6, 10, [[0, P.lite], [.5, P.base], [1, P.dark]]);
   p.solid(() => p.poly(hull), fill, { bev: 1.2 });
   p.grime(() => p.poly(hull), rng, 1);
-  // stacked pauldrons
+  // rounded, domed shoulder pauldrons with layered rim bands
   for (const s of [-1, 1]) {
-    const pa = [[4.4, 8.4], [-5.2, 9.4], [-7.8, 14.8], [1.6, 15.8]].map(([x, y]) => [x, y * s]);
-    p.solid(() => p.poly(pa), p.lin(-6, s * 9, 2, s * 16, [[0, P.lite], [1, P.dark]]), { bev: 1 });
-    const pb = [[3, 10.6], [-5.6, 11.4], [-7.2, 14.6], [1.2, 15.3]].map(([x, y]) => [x, y * s]);
-    p.solid(() => p.poly(pb), p.lin(-6, s * 11, 2, s * 15, [[0, P.base], [1, P.deep]]), { bev: .6 });
-    c.beginPath(); c.moveTo(1.6, 15.8 * s); c.lineTo(-7.8, 14.8 * s); c.lineWidth = .4; c.strokeStyle = '#c3ccd3'; c.stroke();
-    p.rivetLine(1, 14.9 * s, -6.6, 14.1 * s, 5, .2);
-    p.grime(() => p.poly(pa), rng, .7);
+    const cx = -1.6, cy = s * 12.2;
+    const dome = () => { c.beginPath(); c.ellipse(cx, cy, 6.6, 4.6, 0, 0, 6.2832); };
+    const g = c.createRadialGradient(cx - 1.6, cy - s * 1.4, .4, cx, cy, 7);
+    g.addColorStop(0, P.lite); g.addColorStop(.55, P.base); g.addColorStop(1, P.deep);
+    p.solid(dome, g, { bev: 1.1 });
+    // inner raised band
+    const band = () => { c.beginPath(); c.ellipse(cx + .3, cy - s * .2, 4.6, 3, 0, 0, 6.2832); };
+    c.save(); band(); c.lineWidth = .5; c.strokeStyle = 'rgba(0,0,0,.45)'; c.stroke(); c.restore();
+    c.save(); c.translate(-.15, -.15); band(); c.lineWidth = .25; c.strokeStyle = 'rgba(255,255,255,.35)'; c.stroke(); c.restore();
+    // outer trim rim and rivets round the edge
+    dome(); c.lineWidth = .6; c.strokeStyle = '#11161a'; c.stroke(); dome(); c.lineWidth = .36; c.strokeStyle = '#c3ccd3'; c.stroke();
+    p.rivets([...Array(10)].map((_, i) => { const a = i / 10 * 6.2832; return [cx + Math.cos(a) * 5.7, cy + Math.sin(a) * 3.8]; }), .2);
+    // hazard chevrons on the outer half
+    c.save(); dome(); c.clip();
+    for (let i = 0; i < 5; i++) { const x = -6.6 + i * 1.5; c.beginPath(); c.moveTo(x, s * 17); c.lineTo(x + .7, s * 17); c.lineTo(x + 2.5, s * 14.6); c.lineTo(x + 1.8, s * 14.6); c.closePath(); c.fillStyle = i % 2 ? 'rgba(20,20,20,.6)' : 'rgba(230,225,210,.5)'; c.fill(); }
+    c.restore();
+    // central boss
+    p.solid(() => p.circ(cx + .4, cy - s * .2, 1.1), p.steel(cx - .7, cy - 1.3, cx + 1.5, cy + .9), { bev: .3 });
+    p.grime(dome, rng, .7);
   }
   // collar trim and cowl
   c.beginPath(); hull.slice(0, 4).forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.lineWidth = .45; c.strokeStyle = '#c3ccd3'; c.stroke();
@@ -361,7 +373,7 @@ function drawWarframe(p, P, rng) {
   p.solid(() => p.poly([[6.5, -4], [-2, -6.4], [-2, 6.4], [6.5, 4]]), p.steel(-2, -6, 6, 6), { bev: .8 });
   p.vent(-1.2, -3.4, 3, 6.8, 7);
   p.rivetLine(-1.6, -5.6, 5.8, -3.6, 5, .2); p.rivetLine(-1.6, 5.6, 5.8, 3.6, 5, .2);
-  p.cable([[-3, -8], [-1, -10], [1, -10.4], [3, -10.6]], .9); p.cable([[-3, 8], [-1, 10], [1, 10.4], [3, 10.6]], .9);
+  p.cable([[-3, -6.4], [-.5, -7.4], [2, -7.6], [4.4, -7.4]], .9); p.cable([[-3, 6.4], [-.5, 7.4], [2, 7.6], [4.4, 7.4]], .9);
   c.save(); c.translate(-2.4, 0); spine(p, P, { rack: 9 }); c.restore();
   for (const s of [-1, 1]) { p.solid(() => p.rrect(-13.4, s * 2 - 1.3, 2.6, 2.6, .5), p.darkSteel(-13, s * 2 - 1, -11, s * 2 + 1)); p.circ(-12.1, s * 2, .7); c.fillStyle = '#050505'; c.fill(); }
   head(p, P, 6.4, 1.1);
