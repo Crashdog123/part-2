@@ -938,6 +938,12 @@ function update(dt) {
   const dead = S.units.filter(u => u.hp <= 0);
   for (const u of dead) {
     S.fx.push({ k: 'boom', x: u.x, y: u.y, r: u.t.stats.size * 2.2, t: .9, m: .9 });
+    if (u.t.cls !== 'infantry') {
+      const n = Math.min(26, 8 + u.t.stats.size), col = (u.paint && u.paint.p) || COL[u.team];
+      for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, sp = 40 + Math.random() * 160 * (1 + u.t.stats.size / 30), big2 = Math.random() < .35; S.fx.push({ k: 'deb', x: u.x, y: u.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, rot: Math.random() * 6, vr: (Math.random() - .5) * 18, s: big2 ? u.t.stats.size * (.18 + Math.random() * .2) : 1 + Math.random() * 2, c: big2 && Math.random() < .5 ? col : Math.random() < .5 ? '#2b2825' : '#55504a', fire: Math.random() < .4, t: 0, m: 0 }); const d0 = S.fx[S.fx.length - 1]; d0.t = d0.m = .9 + Math.random() * .6; }
+      for (let i = 0; i < (u.t.stats.size > 14 ? 3 : 1); i++) { const dl = .15 + i * .2; S.later.push({ t: dl, fn: () => S.fx.push({ k: 'boom', x: u.x + (Math.random() - .5) * u.t.stats.size * 1.6, y: u.y + (Math.random() - .5) * u.t.stats.size * 1.6, r: u.t.stats.size * (1 + Math.random()), t: .7, m: .7 }) }); }
+      S.fx.push({ k: 'puff', x: u.x, y: u.y, r: u.t.stats.size * 1.4, t: 3, m: 3, c: '#2e2a26', dy: -8 });
+    }
     if (S.map && u.t.cls !== 'infantry') { TM.crater(S.map.ground.getContext('2d'), u.x, u.y, u.t.stats.size * .8); const hz = Math.abs(Math.cos(u.a)) > .7, L = u.t.stats.size * 2, B = u.t.stats.size * 1.2; TM.addWreck(S.map, { x: u.x, y: u.y, w: hz ? L : B, h: hz ? B : L, shade: Math.random(), type: u.t.id, a: +u.a.toFixed(2), ta: u.ta != null ? +u.ta.toFixed(2) : null, fit: u.fit || null }); }
     if (u.last && u.last.hp > 0) u.last.kills++;
     if (u.team === 'player') { S.lost.push(u.t.name); log(`${u.t.name} lost.`, 'bad'); } else S.killed++;
@@ -1100,13 +1106,34 @@ function wreckImg(t, fit) {
   for (let i = 0; i < 5; i++) { c.beginPath(); c.arc(50 + r() * 92, 50 + r() * 92, 3 + r() * 7, 0, 7); c.fill(); }
   return wreckCache[key] = { img: cv, F };
 }
+// the hulk is blown apart: a torn core where it stood, chunks of its own model thrown round a blast scorch
 function drawWreck(t2, o) {
   const t = TYPES[o.type]; if (!t) return;
   const W2 = wreckImg(t, o.fit); if (!W2) return;
-  const k = t.stats.size / 10, F = W2.F * k;
+  const k = t.stats.size / 10, F = W2.F * k, im = W2.img, N = 192;
+  let sd = (Math.round(o.x) * 73856093 ^ Math.round(o.y) * 19349663) >>> 0; const r = () => (sd = (sd * 1664525 + 1013904223) >>> 0) / 4294967296;
   t2.save(); t2.translate(o.x, o.y);
-  const gr = t2.createRadialGradient(0, 0, 0, 0, 0, F * .55); gr.addColorStop(0, 'rgba(20,16,12,.55)'); gr.addColorStop(1, 'rgba(20,16,12,0)'); t2.fillStyle = gr; t2.beginPath(); t2.arc(0, 0, F * .55, 0, 7); t2.fill();
-  t2.rotate(o.a || 0); t2.drawImage(W2.img, -F / 2, -F / 2, F, F); t2.restore();
+  // scorch and blast streaks
+  const gr = t2.createRadialGradient(0, 0, 0, 0, 0, F * .85); gr.addColorStop(0, 'rgba(16,12,9,.7)'); gr.addColorStop(.5, 'rgba(24,18,14,.35)'); gr.addColorStop(1, 'rgba(24,18,14,0)'); t2.fillStyle = gr; t2.beginPath(); t2.arc(0, 0, F * .85, 0, 7); t2.fill();
+  t2.strokeStyle = 'rgba(14,11,8,.35)'; t2.lineCap = 'round';
+  for (let i = 0; i < 16; i++) { const a = r() * 6.283, l = F * (.45 + r() * .6); t2.lineWidth = 1 + r() * 2.5; t2.beginPath(); t2.moveTo(Math.cos(a) * F * .2, Math.sin(a) * F * .2); t2.lineTo(Math.cos(a) * l, Math.sin(a) * l); t2.stroke(); }
+  t2.rotate(o.a || 0);
+  // thrown chunks: pieces cut from the model's outer parts, flung outward and turned
+  const parts = 4 + Math.floor(r() * 3);
+  for (let i = 0; i < parts; i++) {
+    const ang = i / parts * 6.283 + r() * .8, sx = N / 2 + Math.cos(ang) * N * .22 - N * .1, sy = N / 2 + Math.sin(ang) * N * .22 - N * .1, sw = N * (.14 + r() * .1), sh = N * (.12 + r() * .1);
+    const d = F * (.42 + r() * .45), px = Math.cos(ang) * d, py = Math.sin(ang) * d, w = sw / N * F, h = sh / N * F;
+    t2.save(); t2.translate(px, py); t2.rotate(r() * 6.283);
+    t2.fillStyle = 'rgba(0,0,0,.35)'; t2.fillRect(-w / 2 + 1, -h / 2 + 1.5, w, h);
+    t2.drawImage(im, sx, sy, sw, sh, -w / 2, -h / 2, w, h); t2.restore();
+  }
+  // torn core: the middle of the model inside a jagged outline
+  t2.save(); t2.beginPath();
+  for (let i = 0; i < 14; i++) { const a = i / 14 * 6.283, rr = F * (.2 + r() * .14); i ? t2.lineTo(Math.cos(a) * rr, Math.sin(a) * rr) : t2.moveTo(Math.cos(a) * rr, Math.sin(a) * rr); }
+  t2.closePath(); t2.clip(); t2.drawImage(im, -F / 2, -F / 2, F, F); t2.restore();
+  // small scrap and still-glowing embers
+  for (let i = 0; i < 22; i++) { const a = r() * 6.283, d = F * (.25 + r() * .7); t2.fillStyle = r() < .15 ? 'rgba(200,90,30,.7)' : r() < .5 ? '#2a2724' : '#4a4540'; t2.fillRect(Math.cos(a) * d, Math.sin(a) * d, 1 + r() * 2.2, 1 + r() * 1.6); }
+  t2.restore();
 }
 function drawShot(f, a) {
   const p = 1 - a, L = (t) => [f.x1 + (f.x2 - f.x1) * t, f.y1 + (f.y2 - f.y1) * t];
@@ -1224,6 +1251,11 @@ function render() {
     const a = f.t / f.m;
     if (f.k === 'tr') drawShot(f, a);
     else if (f.k === 'flash') { const r = f.r * (1.4 - a * .4); g.globalAlpha = a; g.save(); g.translate(f.x, f.y); g.rotate(f.a); const gr = g.createRadialGradient(r * .4, 0, 0, r * .4, 0, r * 1.6); gr.addColorStop(0, '#fffbe8'); gr.addColorStop(.35, f.c); gr.addColorStop(1, 'rgba(255,170,80,0)'); g.fillStyle = gr; g.beginPath(); g.ellipse(r * .7, 0, r * 1.6, r * .7, 0, 0, 7); g.fill(); g.restore(); }
+    else if (f.k === 'deb') { // a piece of the unit in flight: slows, tumbles, may trail fire
+      const e = f.m - f.t, dr = Math.exp(-e * 2.2), px = f.x + f.vx * (1 - dr) / 2.2, py = f.y + f.vy * (1 - dr) / 2.2, h = Math.sin(Math.min(1, e / .8) * Math.PI) * 10 * (f.s > 3 ? .6 : 1);
+      g.globalAlpha = Math.min(1, f.t * 2); g.save(); g.translate(px, py - h); g.rotate(f.rot + f.vr * (1 - dr) / 2.2);
+      g.fillStyle = f.c; g.fillRect(-f.s / 2, -f.s / 3, f.s, f.s * .66); g.restore();
+      if (f.fire && e < .8) { g.globalAlpha = (.8 - e) * .9; g.fillStyle = '#ffb347'; g.beginPath(); g.arc(px, py - h, 1.4, 0, 7); g.fill(); } }
     else if (f.k === 'slash') { g.globalAlpha = a; g.strokeStyle = '#fff'; g.lineWidth = 2.2; g.beginPath(); g.arc(f.x, f.y, f.r, f.a - 1.6 + (1 - a) * .8, f.a + (1 - a) * 1.6); g.stroke(); g.strokeStyle = '#ffd9a0'; g.lineWidth = 1; g.beginPath(); g.arc(f.x, f.y, f.r * .8, f.a - 1.2, f.a + 1.2); g.stroke(); }
     else if (f.k === 'boom') { // fireball: white-hot core, orange body, dark smoke rolling outward as it fades
       const R = f.r * (1.25 - a * .75);
