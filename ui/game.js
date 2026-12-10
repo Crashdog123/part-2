@@ -19,6 +19,18 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const rng = seed => () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
 const fmtT = t => String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(Math.floor(t % 60)).padStart(2, '0');
 const vet = u => u.kills >= 9 ? 3 : u.kills >= 5 ? 2 : u.kills >= 2 ? 1 : 0;
+// titans grow far more experienced than other units: ranks come from kills, battles fought and battles won
+// (a win counts three times). Each rank adds damage, accuracy, reload speed and toughness, and every battle
+// won adds a little more power. Relics from forge worlds are ancient machines with a large flat bonus.
+const TITAN_RANKS = [{ at: 0, name: 'Untested' }, { at: 3, name: 'Blooded' }, { at: 8, name: 'Proven' }, { at: 15, name: 'Veteran' }, { at: 25, name: 'Ace' }, { at: 40, name: 'Legend' }];
+const RELIC = { dmg: 1.3, taken: .75, reload: 1.15, acc: .08 };
+const isTitan = u => !!(u.t && u.t.def) && u.t.stats.size >= 19;
+const txp = u => (u.kills || 0) + 3 * (u.wins || 0) + (u.bat || 0);
+const trank = u => isTitan(u) ? TITAN_RANKS.reduce((r, x, i) => txp(u) >= x.at ? i : r, 0) : 0;
+const power = u => u ? (1 + .1 * vet(u)) * (1 + .07 * trank(u) + (isTitan(u) ? .01 * Math.min(25, u.wins || 0) : 0)) * (u.relic ? RELIC.dmg : 1) : 1;
+const toughness = u => (1 - .03 * trank(u)) * (u.relic ? RELIC.taken : 1);
+const quickness = u => (1 + .04 * trank(u)) * (u.relic ? RELIC.reload : 1);
+const accB = u => .02 * trank(u) + (u.relic ? RELIC.acc : 0);
 const buff = (u, k) => u.bf[k] && u.bf[k].until > S.time ? u.bf[k] : null;
 
 // ---------- shapes (shared by map and portraits), drawn at radius 10 pointing +x ----------
@@ -300,7 +312,7 @@ function start(th, o = {}) {
   S.sig = '!';
 }
 // a campaign unit's record: health, kills, paint and weapons carry into battle
-function applyRR(u, rr) { u.ref = rr.id || null; if (rr.paint) u.paint = rr.paint; if (rr.fit) { arm(u, rr.fit); u.paint = { ...(u.paint || { p: COL.player }), fit: rr.fit }; } if (rr.hp != null) u.hp = Math.max(1, rr.hp * u.t.stats.hp); u.kills = rr.kills || 0; }
+function applyRR(u, rr) { u.ref = rr.id || null; if (rr.paint) u.paint = rr.paint; if (rr.fit) { arm(u, rr.fit); u.paint = { ...(u.paint || { p: COL.player }), fit: rr.fit }; } if (rr.hp != null) u.hp = Math.max(1, rr.hp * u.t.stats.hp); u.kills = rr.kills || 0; u.wins = rr.wins || 0; u.bat = rr.bat || 0; if (rr.relic) u.relic = 1; }
 // deploy cohorts and units in roster order up to the command cap; the rest go to orbit, cohorts kept whole
 function splitOrbit(list, orbit) {
   const blocks = [], by = {};
@@ -441,13 +453,13 @@ const PACE = { loss: 1.1, dmg: .5, cap: 11, drain: .035, drainAfter: 90, rear: 1
 function hitUnit(e, w, dmg, src, d) {
   e.shT = 0; e.last = src; e.hitT = S.time;
   if (e.sh > 0 && !w.traits.melee) {
-    e.sh -= dmg * PACE.dmg * (w.traits.breaker ? 3 : 1); e.shHit = S.time;
+    e.sh -= dmg * PACE.dmg * (w.traits.breaker ? 3 : 1) * power(src); e.shHit = S.time;
     if (e.sh <= 0) { e.sh = 0; S.fx.push({ k: 'ring', x: e.x, y: e.y, r: e.t.stats.size * 1.3 + 6, c: '#7fd7ff', t: .6, m: .6 }); if (e.team === 'player') log(`${e.t.name}: ward shield down.`, 'bad'); }
     return;
   }
   const def = e.t.def, z = def ? pickZone(w.traits.precise) : e.t.cls === 'tank' ? pickZone(false) : 'body', armr = def ? def.zones[z] : e.t.stats.armor;
   const pen = w.pen * (w.traits.sear && d <= w.range[0] ? 2 : 1), mult = armr ? clamp(pen / armr, .15, 1) : 1;
-  const dealt = dmg * mult * (buff(e, 'shield') ? .5 : 1) * (1 + .1 * vet(src)) * (coB(e, 'bastion') && e.tx == null && !e.tgo && e !== S.dc ? .8 : 1) * (S.o.fort === e.team ? .8 : 1) * PACE.dmg * rearHit(e, src) * guardHit(e, src);
+  const dealt = dmg * mult * (buff(e, 'shield') ? .5 : 1) * power(src) * toughness(e) * (coB(e, 'bastion') && e.tx == null && !e.tgo && e !== S.dc ? .8 : 1) * (S.o.fort === e.team ? .8 : 1) * PACE.dmg * rearHit(e, src) * guardHit(e, src);
   e.hp -= dealt;
   if ((def || e.t.cls === 'tank') && e.hp > 0) { e.zd[z] += dealt; if (e.zd[z] > e.t.stats.hp * WR.zoneShare[z] * .5 || (w.traits.shred && mult > .5 && Math.random() < .25) || (src && src.dug && mult > .5 && Math.random() < HOLD.crit)) critical(e, z); }
 }
@@ -501,7 +513,7 @@ function fireWeapon(u, m, e, bonus = 0) {
   const w = m.w, d = dist(u, e) - e.t.stats.size, M = S.map;
   u.firedT = S.time; if (u.ambush && u.ambEnd == null) u.ambEnd = S.time + .25; const amb = u.ambush && S.time <= u.ambEnd; if (u.ambush && !amb) u.ambush = false; if (amb) bonus += HOLD.ambushAcc;
   const coT = u.co && u.co.tgt === e;
-  let acc = WR.baseHit + (d <= w.range[0] ? w.acc[0] : w.acc[1]) + e.t.stats.size * WR.sizeBonus - (u.crit.head ? .2 : 0) + bonus + (coT && coB(u, 'wall') ? .1 : 0) + (coB(u, 'pack') && d > w.range[0] ? .15 : 0);
+  let acc = WR.baseHit + (d <= w.range[0] ? w.acc[0] : w.acc[1]) + e.t.stats.size * WR.sizeBonus - (u.crit.head ? .2 : 0) + bonus + accB(u) + (coT && coB(u, 'wall') ? .1 : 0) + (coB(u, 'pack') && d > w.range[0] ? .15 : 0);
   acc = clamp(acc * (inSmoke(e) ? .55 : 1) * (inSmoke(u) ? .75 : 1) * wxv().acc, .05, .97);
   const col = FXC[w.fx || 'bullet'][u.team === 'player' ? 0 : 1], heavy = w.dmg >= 60 || w.fx === 'beam';
   const blk = arcs(w) || w.traits.melee ? null : (u.losFor === e ? u.losBlk : blockOf(u, e));
@@ -673,7 +685,7 @@ function dcStep(u, dt) {
 function stepUnit(u, dt) {
   for (const k in u.cd) u.cd[k] = Math.max(0, u.cd[k] - dt * (coB(u, 'bastion') && AB[k] && AB[k].effect === 'area' ? 1.3 : 1));
   const strain = (u.t.def && u.heat > u.t.def.reactor.max * WR.strain ? .65 : 1) * (coB(u, 'lance') ? 1.1 : 1);
-  for (const m of u.wp) m.rl -= dt * strain;
+  for (const m of u.wp) m.rl -= dt * strain * quickness(u);
   systems(u, dt); u.wade = Math.max(0, (u.wade || 0) - dt);
   // holding ground: a unit that has not moved for 10 s is dug in (harder to spot, first volley and crits hit harder)
   if (u.lx == null || Math.hypot(u.x - u.lx, u.y - u.ly) > 1.5 * dt * 20) { u.lx = u.x; u.ly = u.y; u.still = 0; u.dug = false; u.ambush = false; u.ambEnd = null; }
@@ -1373,7 +1385,7 @@ function infoHTML() {
   const fco = focus.find(u => u.co);
   return `<div class="por">${portrait(t, team, focus[0].paint)}<span class="ph">PLACEHOLDER</span></div>
   <div class="ux"><h2>${esc(t.name)}${n > 1 ? ` ×${n}` : ''}</h2><div class="role">${esc(t.role)} · ${team === 'player' ? esc(D.factions.player.name) : '<span style="color:var(--foe)">Hostile</span>'}${fco ? ` · <span style="color:var(--acc)" title="${esc(fco.co.tpl.desc)}">${esc(fco.co.tpl.name)}: ${esc(fco.co.tpl.bonusName)}${fco.coLinked ? '' : ' (out of link)'}</span>` : ''}</div>
-  <div class="vet">${'▲'.repeat(vet(top))}${'△'.repeat(3 - vet(top))}</div>
+  <div class="vet">${'▲'.repeat(vet(top))}${'△'.repeat(3 - vet(top))}${n === 1 && isTitan(top) ? ` <span class="trk" title="Titan rank from kills, battles fought and battles won: +7% damage, +2% accuracy, +4% reload speed and 3% less damage taken per rank, plus 1% damage per battle won">${esc(TITAN_RANKS[trank(top)].name)} · power ${Math.round(power(top) * 100)}%</span>` : ''}${n === 1 && top.relic ? ` <span class="trk rel" title="Ancient relic machine: +30% damage, 25% less damage taken, 15% faster reloads, +8% accuracy">RELIC</span>` : ''}</div>
   <div class="hpbar"><i style="width:${hp / max * 100}%"></i><span>${Math.ceil(hp)} / ${max}</span></div>
   ${t.def ? sysHTML(focus[0]) : `<ul class="weap">${t.weapons.map(w => `<li>${esc(w)}</li>`).join('')}</ul>`}<div class="buffs">${bf.map(b => `<span>${b}</span>`).join('')}</div></div>
   ${t.def || t.guns ? wpnHTML(focus[0]) : `<dl class="stats"><dt>Armor</dt><dd>${s.armor}</dd><dt>Penetration</dt><dd>${s.pen}</dd><dt>Damage</dt><dd>${s.damage}${s.men ? ' ×' + s.men : ''}</dd><dt>Reload</dt><dd>${s.reload} s</dd><dt>Range</dt><dd>${s.range}</dd><dt>Speed</dt><dd>${s.speed}</dd><dt>Sight</dt><dd>${s.sight}</dd><dt>Kills</dt><dd>${focus.reduce((a, u) => a + u.kills, 0)}</dd></dl>`}`;
@@ -1576,6 +1588,6 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 resize(); requestAnimationFrame(frame);
-const API = window.GameAPI = { get S() { return S; }, start, step: (dt, n = 1) => { for (let i = 0; i < n && S && !S.over; i++) update(dt); }, startDirect, endDirect, keys, mouse, toWorld, centerOn, view, planCohorts, COT, coMin, portrait, TYPES, opt, onEnd: null, onQuit: null, get speed() { return speed; }, set speed(v) { speed = v; markSpeed(); } };
+const API = window.GameAPI = { get S() { return S; }, start, step: (dt, n = 1) => { for (let i = 0; i < n && S && !S.over; i++) update(dt); }, startDirect, endDirect, keys, mouse, toWorld, centerOn, view, planCohorts, COT, coMin, portrait, TYPES, opt, rankOf: rr => { const u = { t: TYPES[rr.type], kills: rr.kills || 0, wins: rr.wins || 0, bat: rr.bat || 0, relic: rr.relic }; return { titan: isTitan(u), rank: trank(u), name: TITAN_RANKS[trank(u)].name, next: (TITAN_RANKS[trank(u) + 1] || {}).at, xp: txp(u), power: power(u) }; }, RELIC, onEnd: null, onQuit: null, get speed() { return speed; }, set speed(v) { speed = v; markSpeed(); } };
 window.__game = API;
 }

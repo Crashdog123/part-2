@@ -497,9 +497,16 @@ function pruneCohorts() {
   const g = {}; C.units.forEach(u => { if (u.coh) (g[u.coh.id] = g[u.coh.id] || []).push(u); });
   for (const k in g) { const tp = A.COT[g[k][0].coh.tpl]; if (!tp || g[k].length < A.coMin(tp) || new Set(g[k].map(u => u.ship ?? 'r' + u.at)).size > 1) g[k].forEach(u => delete u.coh); }
 }
+// titan rank and relic bonus, shown on the ship screen
+function expRow(r) {
+  const k = A.rankOf(r); let o = '';
+  if (k.titan) o += `<dt>Titan rank</dt><dd><b>${esc(k.name)}</b> · ${k.xp} XP${k.next ? ` (next at ${k.next})` : ' (max)'} · power ${Math.round(k.power * 100)}%</dd>`;
+  if (r.relic) o += `<dt>Relic</dt><dd class="good">Ancient machine: +${Math.round((A.RELIC.dmg - 1) * 100)}% damage, ${Math.round((1 - A.RELIC.taken) * 100)}% less damage taken, ${Math.round((A.RELIC.reload - 1) * 100)}% faster reloads</dd>`;
+  return o;
+}
 function card(kind, id, t, r) {
   const lock = kind === 'res' && tier(t) > unlocked();
-  const foot = r ? `<span>${t.stats.men ? Math.max(1, Math.ceil(r.hp * t.stats.men)) + ' men' : Math.round(r.hp * 100) + '%'}</span><span class="v">${'▲'.repeat(vet(r.kills))}</span>` : `<span>${buyPrice(t)}</span><span>⌘${t.cmd}</span>`;
+  const foot = r ? `<span>${t.stats.men ? Math.max(1, Math.ceil(r.hp * t.stats.men)) + ' men' : Math.round(r.hp * 100) + '%'}</span><span class="v">${'▲'.repeat(vet(r.kills))}${(k => k.titan && k.rank ? ` ★${k.rank}` : '')(A.rankOf(r))}</span>` : `<span>${buyPrice(t)}</span><span>⌘${t.cmd}</span>`;
   return `<button class="uc${sel && sel.kind === kind && sel.id == id ? ' sel' : ''}${lock ? ' lock' : ''}" ${lock ? '' : 'draggable="true"'} data-card="${kind}" data-id="${esc(id)}" title="${esc(t.name)}${r && r.coh ? ' · ' + esc(A.COT[r.coh.tpl].name) : ''}">${r && r.relic ? '<span class="rel">RELIC</span>' : ''}${r && r.coh && A.COT[r.coh.tpl] ? `<span class="coh">${esc(A.COT[r.coh.tpl].short)}</span>` : ''}${A.portrait(t, 'player', r ? paintOf(r) : resLiv())}<span class="nm">${esc(t.name)}</span>${r ? `<span class="hb"><i style="width:${r.hp * 100}%"></i></span>` : ''}<span class="ft">${foot}</span></button>`;
 }
 function crewFor(t, r) {
@@ -534,7 +541,7 @@ function showShip() {
   <div class="cdet">
     <section class="panel"><h3>${s ? esc(s.name) : 'Crew'}</h3>${s ? `<ul class="crew">${crewFor(s, r).map(c => `<li>${esc(c)}</li>`).join('')}</ul>${fitPanel(s, r, locked)}` : '<span class="dim">Select a unit card.</span>'}</section>
     <section class="panel prev">${s ? A.portrait(s, 'player', r ? paintOf(r) : resLiv()) + `<span class="cap">${esc(s.name)}</span><span class="phl">PLACEHOLDER</span>` : chart(5, 600, 300)}</section>
-    <section class="panel"><h3>Specifications</h3>${s ? `<dl class="stats" style="grid-template-columns:auto 1fr"><dt>Role</dt><dd>${esc(s.role)}</dd>${r ? `<dt>Paint</dt><dd>${PATNAME[paintOf(r).pat] || 'Plain'} ${swatch(r.liv || C.homeLiv)}</dd>` : ''}<dt>Health</dt><dd>${s.stats.hp}</dd>${s.def ? defStats(s) : `<dt>Armor / pen</dt><dd>${s.stats.armor} / ${s.stats.pen}</dd><dt>Damage</dt><dd>${s.stats.damage}</dd>`}<dt>Range</dt><dd>${s.stats.range}</dd><dt>Speed</dt><dd>${s.stats.speed}</dd><dt>Command</dt><dd>${s.cmd}</dd>${r ? `<dt>Kills</dt><dd>${r.kills}</dd>` : ''}</dl>${s.def ? '' : `<ul class="weap">${s.weapons.map(w => `<li>${esc(w)}</li>`).join('')}</ul>`}${sel.kind === 'res' && tier(s) > unlocked() ? `<p class="bad" style="font-size:13px">Unlocks after ${tier(s) * 2} victories.</p>` : ''}` : ''}</section>
+    <section class="panel"><h3>Specifications</h3>${s ? `<dl class="stats" style="grid-template-columns:auto 1fr"><dt>Role</dt><dd>${esc(s.role)}</dd>${r ? `<dt>Paint</dt><dd>${PATNAME[paintOf(r).pat] || 'Plain'} ${swatch(r.liv || C.homeLiv)}</dd>` : ''}<dt>Health</dt><dd>${s.stats.hp}</dd>${s.def ? defStats(s) : `<dt>Armor / pen</dt><dd>${s.stats.armor} / ${s.stats.pen}</dd><dt>Damage</dt><dd>${s.stats.damage}</dd>`}<dt>Range</dt><dd>${s.stats.range}</dd><dt>Speed</dt><dd>${s.stats.speed}</dd><dt>Command</dt><dd>${s.cmd}</dd>${r ? `<dt>Kills</dt><dd>${r.kills}</dd><dt>Battles</dt><dd>${r.bat || 0} fought, ${r.wins || 0} won</dd>${expRow(r)}` : ''}</dl>${s.def ? '' : `<ul class="weap">${s.weapons.map(w => `<li>${esc(w)}</li>`).join('')}</ul>`}${sel.kind === 'res' && tier(s) > unlocked() ? `<p class="bad" style="font-size:13px">Unlocks after ${tier(s) * 2} victories.</p>` : ''}` : ''}</section>
   </div>
   <div class="panel cfoot"><button class="btn" data-c="galaxy">← Galaxy map</button><button class="btn" data-c="research">Research · ${C.rp ?? RS.points.start} RP</button></div>`;
   save(); // keeps lazily rolled paint
@@ -560,7 +567,7 @@ A.onEnd = res => {
   const fought = u => ships.has(u.ship) || (u.ship == null && u.at === b.at);
   C.units = C.units.filter(u => !fought(u) || res.surv.some(s => s.ref === u.id));
   const keep = s => s.paint ? { pat: s.paint.pat, pseed: s.paint.seed, liv: { p: s.paint.p, s: s.paint.s, t: s.paint.t } } : {};
-  res.surv.forEach(s => { const u = C.units.find(y => y.id === s.ref); if (u) { u.hp = s.hp; u.kills = s.kills; if (s.coh) u.coh = s.coh; else delete u.coh; } else C.units.push(b.ships.length ? { id: C.seq++, type: s.type, hp: s.hp, kills: s.kills, ship: b.ships[0], ...keep(s), ...(s.coh ? { coh: s.coh } : {}) } : { id: C.seq++, type: s.type, hp: s.hp, kills: s.kills, ship: null, at: b.at, ...keep(s), ...(s.coh ? { coh: s.coh } : {}) }); });
+  res.surv.forEach(s => { const u = C.units.find(y => y.id === s.ref); if (u) { u.hp = s.hp; u.kills = s.kills; u.bat = (u.bat || 0) + 1; if (res.kind === 'win') u.wins = (u.wins || 0) + 1; if (s.coh) u.coh = s.coh; else delete u.coh; } else C.units.push(b.ships.length ? { id: C.seq++, type: s.type, hp: s.hp, kills: s.kills, ship: b.ships[0], ...keep(s), ...(s.coh ? { coh: s.coh } : {}) } : { id: C.seq++, type: s.type, hp: s.hp, kills: s.kills, ship: null, at: b.at, ...keep(s), ...(s.coh ? { coh: s.coh } : {}) }); });
   pruneCohorts();
   const msg = [];
   const gone = C.fleets.filter(f => ships.has(f.id) && !aboard(f.id).length);
