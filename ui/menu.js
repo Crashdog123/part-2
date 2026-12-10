@@ -458,7 +458,7 @@ function endTurn() {
   }
   // enemy fleets advance
   for (const e of C.efleets) {
-    if (held('dock', 'enemy').some(n => n.id === e.at) && e.units.length < 14) e.units.push(e.units[Math.floor(Math.random() * e.units.length)]);
+    if (held('dock', 'enemy').some(n => n.id === e.at) && e.units.length < 24) e.units.push(e.units[Math.floor(Math.random() * e.units.length)]);
     for (let k = 0; k < 2 + held('relay', 'enemy').length; k++) {
       if (Math.random() > .6 + C.diff * .12) break;
       const nx = step(e.at, id => C.nodes[id].own !== 'enemy' || C.fleets.some(f => f.at === id) || reserveAt(id).length > 0);

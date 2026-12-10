@@ -39,14 +39,14 @@ window.GAME_DATA = {
   ],
 
   resources: [
-    { id: 'credits', name: 'Credits', start: 1500, base: 6, perPoint: 4, color: '#f0c75e' },
-    { id: 'alloys',  name: 'Alloys',  start: 400,  base: 2, perPoint: 2, color: '#a8c3d6' },
-    { id: 'fuel',    name: 'Fuel',    start: 300,  base: 1, perPoint: 2, color: '#7ed6a5' }
+    { id: 'credits', name: 'Credits', start: 2600, base: 6, perPoint: 4, color: '#f0c75e' },
+    { id: 'alloys',  name: 'Alloys',  start: 700,  base: 2, perPoint: 2, color: '#a8c3d6' },
+    { id: 'fuel',    name: 'Fuel',    start: 520,  base: 1, perPoint: 2, color: '#7ed6a5' }
   ],
   commandCap: 40,
   // command available in a battle: quick battles use `quick`; in a conquest it is base + perShip for
   // every ship present (capped at max), for each side
-  battleCap: { quick: 70, base: 30, perShip: 15, max: 100 },
+  battleCap: { quick: 140, base: 40, perShip: 25, max: 220 },
 
   // Galaxy campaign rules (all editable)
   // Paint schemes. Each ship's detachment gets one livery (primary, secondary and
@@ -64,7 +64,7 @@ window.GAME_DATA = {
     fleetMoves: 3,        // jumps each ship can make per turn before it is exhausted
     shipCapacity: 30,     // command points of units one ship can carry
     shipCost: 900,        // supply to commission a new ship at your HQ
-    maxShips: 8,
+    maxShips: 12,
     startShips: [         // starting ships and the units aboard
       { name: 'Vanguard', units: ['ph_g_rifle', 'ph_g_rifle', 'ph_g_buggy', 'sd_sentry'] },
       { name: 'Bastion',  units: ['ph_g_rifle', 'ph_g_buggy'] }
@@ -227,12 +227,12 @@ window.GAME_DATA = {
 
   scenarios: {
     ground: {
-      name: 'Surface theater', points: ['Ridge', 'Depot', 'Crossing', 'Relay', 'Quarry'],
-      player: ['ph_g_rifle', 'ph_g_rifle', 'ph_g_buggy', 'sd_sentry'],
-      enemy:  ['ph_g_rifle', 'ph_g_rifle', 'ph_g_rifle', 'sd_sentry', 'sd_bulwark', 'ph_g_buggy', 'ph_g_arty']
+      name: 'Surface theater', points: ['Ridge', 'Depot', 'Crossing', 'Relay', 'Quarry', 'Watchtower', 'Foundry'],
+      player: ['ph_g_rifle', 'ph_g_rifle', 'ph_g_rifle', 'ph_g_rifle', 'ph_g_rifle', 'ph_g_buggy', 'ph_g_buggy', 'ph_g_tank', 'ph_g_tank', 'sd_sentry', 'sd_bulwark', 'ph_g_arty'],
+      enemy:  ['ph_g_rifle', 'ph_g_rifle', 'ph_g_rifle', 'ph_g_rifle', 'ph_g_rifle', 'sd_sentry', 'sd_sentry', 'sd_bulwark', 'ph_g_buggy', 'ph_g_buggy', 'ph_g_tank', 'ph_g_arty', 'ph_g_arty']
     },
     space: {
-      name: 'Orbital theater', points: ['Beacon', 'Gate', 'Belt', 'Station', 'Moon'],
+      name: 'Orbital theater', points: ['Beacon', 'Gate', 'Belt', 'Station', 'Moon', 'Wreckfield', 'Outpost'],
       player: ['ph_s_fighter', 'ph_s_corvette', 'ph_s_corvette', 'ph_s_frigate'],
       enemy:  ['ph_s_fighter', 'ph_s_fighter', 'ph_s_corvette', 'ph_s_frigate', 'ph_s_frigate', 'ph_s_cruiser']
     }

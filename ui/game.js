@@ -4,7 +4,7 @@ const D = window.GAME_DATA, AB = D.abilities;
 const TYPES = {}; D.units.forEach(u => TYPES[u.id] = u);
 const $ = id => document.getElementById(id);
 const cv = $('cv'), g = cv.getContext('2d'), mm = $('mm'), mg = mm.getContext('2d');
-const W = 3000, H = 2000; // battle map size in px (about 940 × 625 m at 3.2 px per metre)
+const W = 4500, H = 3000; // battle map size in px (about 1400 × 940 m at 3.2 px per metre)
 const KEYS = ['Q','W','E','R','A','S','D','F','Z','X','C','V'];
 const ORDERS = ['move','attack','stop','hold'];
 const COL = { player: D.factions.player.color, enemy: D.factions.enemy.color, k: '#141b21', h: '#e8f1f7', g: '#ffd27a', m: '#6f7880', r: '#ff8a3d', tr: '#c3ccd3', ts: 'rgba(0,0,0,.32)', w: 'rgba(255,255,255,.3)' };
@@ -258,13 +258,13 @@ function start(th, o = {}) {
   if (o.colors) Object.assign(COL, o.colors); else { COL.player = D.factions.player.color; COL.enemy = D.factions.enemy.color; }
   S = { th, o, camp: !!o.camp, fog: o.fog !== false, over: false, lost: [], killed: 0, time: 0, units: [], fx: [], smokes: [], later: [], queue: [], sel: [], insp: null, groups: {}, targeting: null, paused: false, res: {}, inc: 0, sig: '', pri: null, dc: null, map: null, wx: 'clear', focus: new Map(), mor: { player: 100, enemy: 100 }, cohorts: [], hq: { x: 170, y: H - 170 }, ehq: { x: W - 170, y: 170 } };
   D.resources.forEach(x => S.res[x.id] = Math.round(x.start * (o.resMult || 1)));
-  const P = [[.27, .62], [.5, .48], [.74, .36], [.36, .22], [.64, .8]];
-  S.points = sc.points.map((n, i) => ({ name: n, tag: 'ABCDE'[i], x: P[i][0] * W, y: P[i][1] * H, r: 75, v: i === 0 ? 1 : i === 2 || i === 3 ? -1 : 0, own: i === 0 ? 'player' : i === 2 || i === 3 ? 'enemy' : null }));
+  const P = [[.27, .62], [.5, .48], [.74, .36], [.36, .22], [.64, .8], [.13, .3], [.87, .7]]; // two flank points on the larger map
+  S.points = sc.points.map((n, i) => ({ name: n, tag: 'ABCDEFG'[i], x: P[i][0] * W, y: P[i][1] * H, r: 75, v: i === 0 ? 1 : i === 2 || i === 3 ? -1 : 0, own: i === 0 ? 'player' : i === 2 || i === 3 ? 'enemy' : null }));
   if (th === 'ground' && TM) {
     // a seeded battlefield: the same planet always gives the same map
     const mo = o.map || { seed: 1 + Math.floor(Math.random() * 1e9), biome: BIOME_IDS[Math.floor(Math.random() * 3)] }, pt = S.points, xy = p => [p.x, p.y];
     const keep = [...pt.map(p => ({ x: p.x, y: p.y, r: p.r + 40 })), { x: S.hq.x, y: S.hq.y, r: 170 }, { x: S.ehq.x, y: S.ehq.y, r: 170 }, { x: S.hq.x + 190, y: S.hq.y - 190, r: 170 }, { x: S.ehq.x - 120, y: S.ehq.y + 120, r: 130 }];
-    const links = [[xy(S.hq), xy(pt[0])], [xy(pt[0]), xy(pt[1])], [xy(pt[1]), xy(pt[2])], [xy(pt[2]), xy(S.ehq)], [xy(pt[3]), xy(pt[1])], [xy(pt[1]), xy(pt[4])]];
+    const links = [[xy(S.hq), xy(pt[0])], [xy(pt[0]), xy(pt[1])], [xy(pt[1]), xy(pt[2])], [xy(pt[2]), xy(S.ehq)], [xy(pt[3]), xy(pt[1])], [xy(pt[1]), xy(pt[4])], ...(pt[5] ? [[xy(pt[5]), xy(pt[3])], [xy(pt[5]), xy(S.hq)]] : []), ...(pt[6] ? [[xy(pt[6]), xy(pt[4])], [xy(pt[6]), xy(S.ehq)]] : [])];
     S.map = TM.gen({ seed: mo.seed, biome: mo.biome, W, H, keep, links }); S.map.drawWreck = drawWreck; S.map.baseN = S.map.nid - 1; TM.ruin(S.map, mo.ruins); (mo.wrecks || []).forEach(w => TM.addWreck(S.map, w));
     S.ter = S.map.ground; S.wx = o.weather || TM.rollWeather(mo.biome); S.wxNext = 200 + Math.random() * 260;
   } else S.ter = th === 'ground' ? genGround(r) : genSpace(r);
@@ -275,7 +275,7 @@ function start(th, o = {}) {
   // campaign battles: what the ships brought is all there is. Forces beyond the command cap wait in orbit
   // and are called down as room frees up; nothing new can be bought mid-battle.
   // command cap: quick battles get a large fixed cap; in a conquest each ship at the battle adds command
-  const BC = D.battleCap || { quick: 70, base: 30, perShip: 15, max: 100 }, shipCap = n => Math.min(BC.max, BC.base + BC.perShip * Math.max(1, n || 1));
+  const BC = D.battleCap || { quick: 140, base: 40, perShip: 25, max: 220 }, shipCap = n => Math.min(BC.max, BC.base + BC.perShip * Math.max(1, n || 1));
   S.cap = S.camp ? { player: shipCap(o.ships), enemy: shipCap(o.eships) } : { player: o.cap || BC.quick, enemy: o.cap || BC.quick };
   S.orbit = []; S.eorbit = [];
   const mine = S.camp ? splitOrbit(all, S.orbit) : all;
@@ -906,7 +906,7 @@ function aiSpawn(team, t) {
 // pick a reinforcement: anti-armour when the other side fields armour, anti-infantry against infantry
 function aiBuy(team, mine, foes) {
   const A = S.ai[team], used = mine.reduce((a, u) => a + u.t.cmd, 0);
-  if (used >= S.cap[team] - 2 || mine.length >= (S.camp ? 18 : 30)) return;
+  if (used >= S.cap[team] - 2 || mine.length >= (S.camp ? 36 : 60)) return;
   const armHP = foes.filter(f => (f.t.def ? f.t.def.zones.body : f.t.stats.armor) >= 25).reduce((a, f) => a + f.hp, 0), allHP = foes.reduce((a, f) => a + f.hp, 0) || 1, armour = armHP / allHP;
   const bigOnes = mine.filter(big).length;
   const pool = D.units.filter(t => t.theater === S.th && D.resources.every(r => A.res[r.id] >= (t.cost[r.id] || 0)) && used + t.cmd <= S.cap[team] && !(t.stats.size >= 19 && bigOnes >= 1));
