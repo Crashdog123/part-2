@@ -135,7 +135,7 @@ function addLanes(nodes, set, r) {
 }
 // planets worth holding: about a third of the galaxy carries one of these, at least one of each kind
 const TRAITS = {
-  forge:   { name: 'Forge world',       c: '#e0a040', g: 'F', you: '+150 supply each turn, and units recruited here cost half.', foe: 'The enemy raises new fleets faster.' },
+  forge:   { name: 'Forge world',       c: '#e0a040', g: 'F', you: '+150 supply each turn. Recruiting and resupply here cost half.', foe: 'The enemy raises new fleets faster.' },
   lab:     { name: 'Research station',  c: '#8fd0ff', g: 'R', you: '+1 research point each turn.', foe: 'Enemy fleets are raised with heavier units.' },
   yard:    { name: 'Orbital shipyard',  c: '#b0c4d8', g: 'S', you: 'Ships cost 40% less and can be commissioned here.', foe: 'Enemy fleets are raised two units larger.' },
   relay:   { name: 'Lane relay',        c: '#c88cff', g: 'L', you: 'Every ship gets one extra jump each turn.', foe: 'Enemy fleets get one extra jump each turn.' },
@@ -345,7 +345,8 @@ const forgeHere = () => { const f = C && fleet(C.selF); return !!f && C.nodes[f.
 const buyPrice = t => forgeHere() ? Math.round(price(t) / 2) : price(t);
 // reserves can only be kept at your Home World or a forge world you hold
 const depotOK = id => id != null && C.nodes[id] && C.nodes[id].own === 'player' && (id === 0 || C.nodes[id].trait === 'forge');
-const resup = u => Math.round((1 - u.hp) * price(T[u.type]) * .5);
+// resupply (repairs and replacements) costs half again at a forge world you hold
+const resup = u => Math.round((1 - u.hp) * price(T[u.type]) * .5 * (forgeHere() ? .5 : 1));
 function step(from, goal) {
   const prev = { [from]: null }, q = [from];
   while (q.length) { const c = q.shift(); if (goal(c)) { let s = c; while (prev[s] != null && prev[s] !== from) s = prev[s]; return s === from ? null : s; } for (const n of nbrs(c)) if (!(n in prev)) { prev[n] = c; q.push(n); } }
@@ -529,7 +530,7 @@ function showShip() {
     <div><small>Supply ${C.supply}</small></div></div>
   ${banner ? `<div class="banner">${banner}</div>` : ''}
   <div class="cmain">
-    <section class="panel ccol"><h3>Reinforcements <span>${forgeHere() ? '<b class="good">Forge world: half price</b> · ' : ''}Supply ${C.supply} · drag a card to recruit</span></h3><div class="ucards">${res.map(t => card('res', t.id, t)).join('')}</div>
+    <section class="panel ccol"><h3>Reinforcements <span>${forgeHere() ? '<b class="good" title="Recruiting and resupply both cost half at a forge world you hold">Forge world: half price recruits and resupply</b> · ' : ''}Supply ${C.supply} · drag a card to recruit</span></h3><div class="ucards">${res.map(t => card('res', t.id, t)).join('')}</div>
       <div class="acts"><button class="btn" data-c="recruit" ${canBuy && depotOK(f.at) ? '' : 'disabled'} title="${depotOK(f.at) ? '' : 'Reserves can only be kept at your Home World or a forge world you hold'}">Recruit to reserve${sel && sel.kind === 'res' ? ' (' + buyPrice(s) + ')' : ''}</button><button class="btn" data-c="recruitship" ${canBuy && fits(s) ? '' : 'disabled'}>Recruit to ship</button></div></section>
     <section class="panel ccol" data-drop="resv"><h3>Reserve <span>at ${esc(pl.name)} · ${resv.length} units${depotOK(f.at) ? '' : ' · <span class="bad">no depot here</span>'}</span></h3><div class="ucards">${resv.map(x => card('resv', x.id, T[x.type], x)).join('') || `<span class="dim">${depotOK(f.at) ? 'No units in reserve here. Recruit units, or unload them from a ship to keep them here.' : 'Reserves are only kept at your Home World or a forge world you hold. Use Move to … to pass units between ships here.'}</span>`}</div>
       <div class="acts">${locked ? '<span class="bad" style="font-size:13px;margin-right:auto">No transfers during combat.</span>' : ''}<button class="btn" data-c="dismiss" ${r ? '' : 'disabled'}>Dismiss</button><button class="btn" data-c="board" ${r && r.ship == null && !locked && fits(T[r.type]) ? '' : 'disabled'}>Load onto ship →</button></div></section>
