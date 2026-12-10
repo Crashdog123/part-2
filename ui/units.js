@@ -44,6 +44,9 @@ window.GAME_DATA = {
     { id: 'fuel',    name: 'Fuel',    start: 300,  base: 1, perPoint: 2, color: '#7ed6a5' }
   ],
   commandCap: 40,
+  // command available in a battle: quick battles use `quick`; in a conquest it is base + perShip for
+  // every ship present (capped at max), for each side
+  battleCap: { quick: 70, base: 30, perShip: 15, max: 100 },
 
   // Galaxy campaign rules (all editable)
   // Paint schemes. Each ship's detachment gets one livery (primary, secondary and

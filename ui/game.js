@@ -266,12 +266,15 @@ function start(th, o = {}) {
   const all = o.roster || sc.player.map(id => ({ type: id }));
   // campaign battles: what the ships brought is all there is. Forces beyond the command cap wait in orbit
   // and are called down as room frees up; nothing new can be bought mid-battle.
+  // command cap: quick battles get a large fixed cap; in a conquest each ship at the battle adds command
+  const BC = D.battleCap || { quick: 70, base: 30, perShip: 15, max: 100 }, shipCap = n => Math.min(BC.max, BC.base + BC.perShip * Math.max(1, n || 1));
+  S.cap = S.camp ? { player: shipCap(o.ships), enemy: shipCap(o.eships) } : { player: o.cap || BC.quick, enemy: o.cap || BC.quick };
   S.orbit = []; S.eorbit = [];
   const mine = S.camp ? splitOrbit(all, S.orbit) : all;
   mine.forEach((rr, i) => { const u = mk(rr.type, 'player', S.hq.x + 90 + (i % 4) * 50, S.hq.y - 90 - Math.floor(i / 4) * 50); if (u) { applyRR(u, rr); u.home = { x: u.x, y: u.y }; } });
   const anchors = [S.points[2], S.points[3], S.points[1], S.ehq];
   let eList = o.enemy || sc.enemy;
-  if (S.camp) { let used = 0; eList = eList.filter(id => { const c = TYPES[id] ? TYPES[id].cmd : 0; if (used + c <= D.commandCap) { used += c; return true; } S.eorbit.push(id); return false; }); }
+  if (S.camp) { let used = 0; eList = eList.filter(id => { const c = TYPES[id] ? TYPES[id].cmd : 0; if (used + c <= S.cap.enemy) { used += c; return true; } S.eorbit.push(id); return false; }); }
   eList.forEach((id, i) => { const a = anchors[i % 4], u = mk(id, 'enemy', a.x + (r() - .5) * 120, a.y + (r() - .5) * 120); if (u) u.home = { x: u.x, y: u.y }; });
   // cohorts carried over from the campaign deploy together
   const byCoh = {}; mine.forEach(rr => { if (rr.coh) { const u = S.units.find(x => x.team === 'player' && x.ref === (rr.id || null) && x.t.id === rr.type && !x.coTmp); if (u) { u.coTmp = 1; (byCoh[rr.coh.id] = byCoh[rr.coh.id] || { tpl: rr.coh.tpl, us: [] }).us.push(u); } } });
@@ -295,14 +298,14 @@ function splitOrbit(list, orbit) {
   const blocks = [], by = {};
   list.forEach(rr => { if (!TYPES[rr.type]) return; if (rr.coh) { if (!by[rr.coh.id]) blocks.push(by[rr.coh.id] = { coh: rr.coh, us: [] }); by[rr.coh.id].us.push(rr); } else blocks.push({ coh: null, us: [rr] }); });
   let used = 0; const out = [];
-  for (const b of blocks) { const c = b.us.reduce((a, rr) => a + TYPES[rr.type].cmd, 0); if (used + c <= D.commandCap) { used += c; out.push(...b.us); } else orbit.push(b); }
+  for (const b of blocks) { const c = b.us.reduce((a, rr) => a + TYPES[rr.type].cmd, 0); if (used + c <= S.cap.player) { used += c; out.push(...b.us); } else orbit.push(b); }
   return out;
 }
 const orbCmd = b => b.us.reduce((a, rr) => a + TYPES[rr.type].cmd, 0);
 const orbDrop = b => Math.round(Math.min(30, 8 + Math.max(...b.us.map(rr => TYPES[rr.type].build)) * .5));
 function callOrbit(i) {
   const b = S.orbit[i]; if (!b) return;
-  if (cmdUsed() + orbCmd(b) > D.commandCap) return log('Command limit reached. Lose or withdraw units first.', 'bad');
+  if (cmdUsed() + orbCmd(b) > S.cap.player) return log('Command limit reached. Lose or withdraw units first.', 'bad');
   S.orbit.splice(i, 1);
   const t = orbDrop(b), key = b.coh ? b.coh.id + '_' + b.coh.tpl : null;
   b.us.forEach(rr => S.queue.push({ id: rr.type, t, m: t, rr, pk: key, orb: 1 }));
@@ -775,7 +778,7 @@ const pkgBuild = pk => Math.max(...pk.units.map(id => TYPES[id].build)) + 4;
 function deployPkg(i) {
   const pk = CO.packages[i]; if (!S || !pk) return;
   const cost = pkgCost(pk);
-  if (cmdUsed() + pkgCmd(pk) > D.commandCap) return log('Command limit reached.', 'bad');
+  if (cmdUsed() + pkgCmd(pk) > S.cap.player) return log('Command limit reached.', 'bad');
   if (!D.resources.every(r => S.res[r.id] >= (cost[r.id] || 0))) return log('Not enough resources.', 'bad');
   D.resources.forEach(r => S.res[r.id] -= cost[r.id] || 0);
   const key = 'pk' + coSeq++ + '_' + pk.tpl, t = pkgBuild(pk);
@@ -875,8 +878,8 @@ function aiThink(team, dt) {
 // campaign battles: drop in what is waiting in orbit as command frees up
 function aiOrbit(team, mine) {
   const used = mine.reduce((a, u) => a + u.t.cmd, 0) + (team === 'player' ? S.queue.reduce((a, q) => a + TYPES[q.id].cmd, 0) : 0);
-  if (team === 'player') { const i = S.orbit.findIndex(b => used + orbCmd(b) <= D.commandCap); if (i >= 0) callOrbit(i); return; }
-  const i = S.eorbit.findIndex(id => used + TYPES[id].cmd <= D.commandCap); if (i < 0) return;
+  if (team === 'player') { const i = S.orbit.findIndex(b => used + orbCmd(b) <= S.cap.player); if (i >= 0) callOrbit(i); return; }
+  const i = S.eorbit.findIndex(id => used + TYPES[id].cmd <= S.cap.enemy); if (i < 0) return;
   const id = S.eorbit.splice(i, 1)[0]; aiSpawn(team, TYPES[id]);
 }
 function aiSpawn(team, t) {
@@ -889,10 +892,10 @@ function aiSpawn(team, t) {
 // pick a reinforcement: anti-armour when the other side fields armour, anti-infantry against infantry
 function aiBuy(team, mine, foes) {
   const A = S.ai[team], used = mine.reduce((a, u) => a + u.t.cmd, 0);
-  if (used >= D.commandCap - 2 || mine.length >= 18) return;
+  if (used >= S.cap[team] - 2 || mine.length >= (S.camp ? 18 : 30)) return;
   const armHP = foes.filter(f => (f.t.def ? f.t.def.zones.body : f.t.stats.armor) >= 25).reduce((a, f) => a + f.hp, 0), allHP = foes.reduce((a, f) => a + f.hp, 0) || 1, armour = armHP / allHP;
   const bigOnes = mine.filter(big).length;
-  const pool = D.units.filter(t => t.theater === S.th && D.resources.every(r => A.res[r.id] >= (t.cost[r.id] || 0)) && used + t.cmd <= D.commandCap && !(t.stats.size >= 19 && bigOnes >= 1));
+  const pool = D.units.filter(t => t.theater === S.th && D.resources.every(r => A.res[r.id] >= (t.cost[r.id] || 0)) && used + t.cmd <= S.cap[team] && !(t.stats.size >= 19 && bigOnes >= 1));
   if (!pool.length) return;
   const score = t => { const ws = fitOf(t), at = Math.max(...ws.map(m => m.w.pen)) / 100, soft = ws.reduce((a, m) => a + m.w.shots * (m.w.traits.blast ? 2 : 1), 0) / 8; return ((at * armour + soft * (1 - armour) * .6) * t.stats.hp / 400 + .3) / Math.sqrt(t.cost.credits + 50) * (.7 + Math.random() * .6); };
   const t = pool.sort((a, b) => score(b) - score(a))[0];
@@ -1301,13 +1304,13 @@ function buildRes() {
     `<div class="chip mor" data-tip="res:mor"><span class="mb"><i id="m_p"></i></span><b id="m_t">100 · 100</b><span class="mb foe"><i id="m_e"></i></span></div>`;
 }
 const costHTML = c => D.resources.filter(r => c[r.id]).map(r => `<span style="color:${esc(r.color)}">${c[r.id]}</span>`).join('');
-const canAfford = t => D.resources.every(r => S.res[r.id] >= (t.cost[r.id] || 0)) && cmdUsed() + t.cmd <= D.commandCap;
+const canAfford = t => D.resources.every(r => S.res[r.id] >= (t.cost[r.id] || 0)) && cmdUsed() + t.cmd <= S.cap.player;
 function buildReq() {
   $('reqHead').firstChild.textContent = S.camp ? 'In orbit ' : 'Requisition ';
   if (S.camp) {
     $('reqList').innerHTML = S.orbit.length ? `<div class="rsec">Call down</div>` + S.orbit.map((b, i) => { const tp = b.coh && COT[b.coh.tpl], hp = Math.round(b.us.reduce((a, rr) => a + (rr.hp ?? 1), 0) / b.us.length * 100);
       return `<button class="ru${tp ? ' pk' : ''}" data-orb="${i}" data-tip="orb:${i}">${tp ? `<span class="pkp">${b.us.map(rr => portrait(TYPES[rr.type], 'player', rr.paint)).join('')}</span>` : portrait(TYPES[b.us[0].type], 'player', b.us[0].paint)}<span><span class="n">${esc(tp ? tp.name : TYPES[b.us[0].type].name)}</span><span class="c"><span>${hp}%</span><span>${orbDrop(b)} s</span><span>⌘${orbCmd(b)}</span></span></span></button>`; }).join('')
-      : `<p class="dim orbn">Your whole force is on the ground. In a conquest you fight with what your ships brought: units over the command cap of ${D.commandCap} wait in orbit here and drop in as losses free up command.</p>`;
+      : `<p class="dim orbn">Your whole force is on the ground. In a conquest you fight with what your ships brought: units over your command cap of ${S.cap.player} (more ships at the battle raise it) wait in orbit here and drop in as losses free up command.</p>`;
     return;
   }
   const pk = S.th === 'ground' && CO.packages.length ? `<div class="rsec">Cohorts</div>` + CO.packages.map((p, i) => { const tp = COT[p.tpl]; return `<button class="ru pk" data-pkg="${i}" data-tip="pkg:${i}"><span class="pkp">${p.units.map(id => portrait(TYPES[id], 'player')).join('')}</span><span><span class="n">${esc(tp.name)}</span><span class="c">${costHTML(pkgCost(p))}<span>⌘${pkgCmd(p)}</span></span></span></button>`; }).join('') + `<div class="rsec">Units</div>` : '';
@@ -1315,7 +1318,7 @@ function buildReq() {
 }
 function deploy(id) {
   const t = TYPES[id]; if (!S || !t) return;
-  if (!canAfford(t)) return log(cmdUsed() + t.cmd > D.commandCap ? 'Command limit reached.' : 'Not enough resources.', 'bad');
+  if (!canAfford(t)) return log(cmdUsed() + t.cmd > S.cap.player ? 'Command limit reached.' : 'Not enough resources.', 'bad');
   D.resources.forEach(r => S.res[r.id] -= t.cost[r.id] || 0);
   S.queue.push({ id, t: t.build, m: t.build }); log(`${t.name} requested. Arriving in ${t.build} s.`);
 }
@@ -1363,13 +1366,13 @@ function infoHTML() {
 }
 function updateHUD() {
   if (!S.camp) D.resources.forEach(r => { $('r_' + r.id).textContent = Math.floor(S.res[r.id]); $('i_' + r.id).textContent = '+' + (r.base + r.perPoint * S.points.filter(p => p.own === 'player').length) * 60 + '/m'; });
-  $('r_cmd').textContent = cmdUsed() + ' / ' + D.commandCap;
+  $('r_cmd').textContent = cmdUsed() + ' / ' + S.cap.player;
   $('m_p').style.width = S.mor.player + '%'; $('m_e').style.width = S.mor.enemy + '%'; $('m_t').textContent = Math.ceil(S.mor.player) + ' · ' + Math.ceil(S.mor.enemy);
   $('clock').textContent = fmtT(S.time);
   $('pauseBtn').textContent = S.paused ? 'Resume' : 'Pause'; $('pauseBtn').classList.toggle('on', S.paused);
   document.querySelectorAll('[data-buy]').forEach(b => b.disabled = !canAfford(TYPES[b.dataset.buy]));
-  document.querySelectorAll('[data-orb]').forEach(b => { const o = S.orbit[b.dataset.orb]; b.disabled = !o || cmdUsed() + orbCmd(o) > D.commandCap; });
-  document.querySelectorAll('[data-pkg]').forEach(b => { const p = CO.packages[b.dataset.pkg], c = pkgCost(p); b.disabled = !(D.resources.every(r => S.res[r.id] >= (c[r.id] || 0)) && cmdUsed() + pkgCmd(p) <= D.commandCap); });
+  document.querySelectorAll('[data-orb]').forEach(b => { const o = S.orbit[b.dataset.orb]; b.disabled = !o || cmdUsed() + orbCmd(o) > S.cap.player; });
+  document.querySelectorAll('[data-pkg]').forEach(b => { const p = CO.packages[b.dataset.pkg], c = pkgCost(p); b.disabled = !(D.resources.every(r => S.res[r.id] >= (c[r.id] || 0)) && cmdUsed() + pkgCmd(p) <= S.cap.player); });
   $('queue').innerHTML = S.queue.length ? 'Inbound' + S.queue.map(q => `<div class="q"><span>${esc(TYPES[q.id].name)}</span><span>${Math.ceil(q.t)} s</span></div><div class="bar"><i style="width:${(1 - q.t / q.m) * 100}%"></i></div>`).join('') : '';
   if (S.dc && !S.sel.includes(S.dc)) endDirect();
   const sig = selSig(); if (sig !== S.sig) { S.sig = sig; buildSel(); }
@@ -1389,7 +1392,7 @@ function tipHTML(key) {
   if (kind === 'pkg') { const p = CO.packages[id], tp = COT[p.tpl]; return `<b>${esc(tp.name)}</b>${p.units.map(u => esc(TYPES[u].name)).join(', ')}, arriving together and already bound.<br><b style="margin-top:4px">${esc(tp.bonusName)}</b>${esc(tp.desc)}<br><small>${Math.round((1 - CO.discount) * 100)}% cheaper than buying them one by one · arrives in ${pkgBuild(p)} s · links within ${CO.linkRange} px of the leader</small>`; }
   if (kind === 'orb') { const b = S.orbit[id]; if (!b) return ''; const tp = b.coh && COT[b.coh.tpl]; return `<b>${esc(tp ? tp.name : TYPES[b.us[0].type].name)}</b>${tp ? b.us.map(rr => esc(TYPES[rr.type].name)).join(', ') + ', landing together and already bound.<br>' : ''}<small>From your ships in orbit. Costs no supply: it needs ${orbCmd(b)} free command and lands in ${orbDrop(b)} s.</small>`; }
   if (kind === 'res' && id === 'mor') return `<b>Morale</b>Yours, then the enemy's. Holding more capture points than the other side wears their morale down, and every unit lost costs morale. A side at zero morale, or with no units left, loses the battle.`;
-  if (kind === 'res') { if (id === 'cmd') return `<b>Command</b>Units in the field and inbound, against your cap.`; const r = D.resources.find(x => x.id === id); return `<b>${esc(r.name)}</b><small>${r.base * 60}/min base, +${r.perPoint * 60}/min per captured point</small>`; }
+  if (kind === 'res') { if (id === 'cmd') return `<b>Command</b>Units in the field and inbound, against your cap of ${S.cap.player}.${S.camp ? ` In a conquest every ship at the battle adds ${(D.battleCap || {}).perShip || 15} command. The enemy's cap is ${S.cap.enemy}.` : ''}`; const r = D.resources.find(x => x.id === id); return `<b>${esc(r.name)}</b><small>${r.base * 60}/min base, +${r.perPoint * 60}/min per captured point</small>`; }
   return '';
 }
 
