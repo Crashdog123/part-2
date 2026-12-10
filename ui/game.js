@@ -382,7 +382,7 @@ function exec(u, id, x, y) {
   else if (ab.effect === 'smoke') { S.smokes.push({ x, y, r: ab.radius, until: S.time + ab.dur }); S.fx.push({ k: 'tr', x1: u.x, y1: u.y, x2: x, y2: y, c: '#cfd6db', t: .3, m: .3 }); }
   else if (ab.effect === 'spawn') { const n = mk(ab.spawn, u.team, u.x + 30, u.y + 30); if (n && u.team === 'player') log(`${n.t.name} launched.`, 'good'); }
   else if (ab.effect === 'area') {
-    const d = ab.delay || .3; S.fx.push({ k: 'tgt', x, y, r: ab.radius, t: d, m: d }); S.fx.push({ k: 'tr', x1: u.x, y1: u.y, x2: x, y2: y, c: '#ffb36b', t: .25, m: .25 });
+    const d = ab.delay || .3; S.fx.push({ k: 'tgt', x, y, r: ab.radius, t: d, m: d }); const mz = u.wp.find(m => m.slot && m.slot.id === 'top') || u.wp[0], o0 = mz ? muzzle(u, mz) : u; S.fx.push({ k: 'tr', x1: o0.x, y1: o0.y, x2: x, y2: y, c: '#ffb36b', t: .25, m: .25 });
     S.later.push({ t: d, fn: () => {
       S.fx.push({ k: 'boom', x, y, r: ab.radius, t: .7, m: .7 });
       S.units.forEach(e => { if (e.team === u.team) return; const dd = Math.hypot(e.x - x, e.y - y); if (dd > ab.radius + e.t.stats.size) return; e.hp -= ab.dmg * (1 - .5 * Math.min(1, dd / ab.radius)) * (buff(e, 'shield') ? .5 : 1); e.last = u; e.hitT = S.time; if (ab.slow) e.bf.slow = { mult: ab.slow, until: S.time + 6 }; });
@@ -519,7 +519,7 @@ function fireWeapon(u, m, e, bonus = 0) {
   const blk = arcs(w) || w.traits.melee ? null : (u.losFor === e ? u.losBlk : blockOf(u, e));
   for (let i = 0; i < w.shots; i++) {
     if (blk) { // a building is in the way: the shot strikes it instead
-      if (i < 4) shotFX(u, m, blk.x, blk.y, col, i);
+      if (i < fxCap(m.w)) shotFX(u, m, blk.x, blk.y, col, i);
       hitObj(blk.o, w, u); if (w.traits.blast) splash(u, w, blk.x, blk.y, null); else if (heavy) S.fx.push({ k: 'boom', x: blk.x, y: blk.y, r: 8, t: .3, m: .3 });
       continue;
     }
@@ -531,7 +531,7 @@ function fireWeapon(u, m, e, bonus = 0) {
       const cv = TM.coverFor(M, e.x, e.y, e.t.stats.size, u.x, u.y);
       if (cv && Math.random() < Math.min(.85, cv.cover * PACE.cover) * (e.t.stats.size > 10 ? .5 : 1) * (w.traits.blast ? .5 : 1)) { hits = 0; tx = cv.r ? cv.x : clamp(e.x, cv.x - cv.w / 2, cv.x + cv.w / 2); ty = cv.r ? cv.y : clamp(e.y, cv.y - cv.h / 2, cv.y + cv.h / 2); hitObj(cv, w, u); S.fx.push({ k: 'puff', x: tx, y: ty, r: 4, t: .5, m: .5, c: '#b9b2a4' }); }
     }
-    if (i < 4) shotFX(u, m, tx, ty, col, i);
+    if (i < fxCap(m.w)) shotFX(u, m, tx, ty, col, i);
     for (let h = 0; h < hits; h++) hitUnit(e, w, w.dmg * (coT && coB(u, 'lance') ? 1.15 : 1) * (amb ? HOLD.ambushDmg : 1), u, d);
     if (w.traits.blast) splash(u, w, tx, ty, e);
     else if (heavy) S.fx.push({ k: 'boom', x: tx, y: ty, r: 10, t: .3, m: .3 });
@@ -543,29 +543,52 @@ function spend(u, m) { if (m.ammo > 0) m.ammo--; if (u.t.def && u.t.def.reactor)
 // where a weapon's shot leaves the model: the barrel tip of that arm, carapace or turret (sprite frame units)
 const ARMY = { strider_l: 7, strider_m: 8.7, strider_r: 8.7, huntframe: 7.6, battleframe: 11.2, siegeframe: 12.3, warframe: 11.5 };
 const TANKM = { std: [-1, 18], heavy: [-1, 21.7], td: [-2.5, 21.5], msl: [-2, 3] };
+// where each drawn weapon's barrel ends, in sprite units forward of the arm mount (sprites.js)
+const WID = new Map(Object.entries(WD.WEAPONS).map(([k, v]) => [v, k]));
+const visId = w => { const id = WID.get(w); return (w && w.look) || id; };
+const TIPX = { twin_autocannon: 14.1, siege_cannon: 18.7, quake_mortar: 19.5, rotary_cannon: 16, heavy_rotary: 16.6, twin_heavy_rotary: 17, rail_rifle: 18.6, thermal_lance: 17.4, arc_lance: 17.4, heavy_arc_lance: 17.4, flame_projector: 14.6, inferno_gun: 14.6, plasma_scourge: 18.3, fusion_cannon: 18.3 };
+const gatling = w => !!(w && w.traits.storm && w.shots >= 6);
+const fxCap = w => gatling(w) ? 16 : 4;
+// carapace weapons: [forward, lateral spread] in sprite units, by class and drawn weapon
+function topTip(c, id) {
+  if (c === 'battleframe') return id === 'las_turret' ? [9.8, 1.2] : id === 'flak_battery' ? [5, 1.5] : [1.8, 2];
+  if (c === 'siegeframe') return id === 'grand_bombard' ? [21, 0] : [0, 2];
+  if (c === 'warframe') return id === 'spinal_lance' ? [17, 0] : id === 'flak_battery' ? [-2, 3] : [-2.4, 2];
+  if (c === 'huntframe') return [2, 1];
+  return id === 'light_las' || id === 'flak_pod' ? [4.8, .55] : [0, 1.5];
+}
 function muzzle(u, m) {
   const c = u.t.cls, sz = u.t.stats.size, at = (a, fw, lat) => ({ x: u.x + Math.cos(a) * fw - Math.sin(a) * lat, y: u.y + Math.sin(a) * fw + Math.cos(a) * lat });
+  const jit = (m.bar = ((m.bar || 0) + 1) % 4) - 1.5; // walk across the barrel cluster, shot by shot
   if (c === 'tank') {
     const [rx, tip] = TANKM[u.t.look || 'std'], q = sz * .075, coax = m.slot && m.slot.id === 'coax';
     const r = at(u.a, rx * q, 0), a = u.ta ?? u.a; return { x: r.x + Math.cos(a) * (coax ? 8 : tip - rx) * q - Math.sin(a) * (coax ? 2 : 0) * q, y: r.y + Math.sin(a) * (coax ? 8 : tip - rx) * q + Math.cos(a) * (coax ? 2 : 0) * q };
   }
   if (ARMY[c] != null && m.slot) {
-    const q = sz * .0625, id = m.slot.id;
-    if (id === 'left' || id === 'right') return at(u.a, (m.w.traits.melee ? 11 : 15) * q, (id === 'left' ? -1 : 1) * ARMY[c] * q);
-    if (id === 'lp' || id === 'rp') return at(u.a, 4 * q, (id === 'lp' ? -1 : 1) * 11 * q);
-    return at(u.a, 8 * q, 0);
+    const q = sz * .0625 * (c === 'strider_l' ? .86 : 1), id = m.slot.id, v = visId(m.w);
+    if (id === 'left' || id === 'right') return at(u.a, m.w.traits.melee ? 11 * q : (TIPX[v] || 15) * q, ((id === 'left' ? -1 : 1) * ARMY[c] + (gatling(m.w) ? jit * .55 : 0)) * q);
+    if (id === 'lp' || id === 'rp') return at(u.a, 6.5 * q, (id === 'lp' ? -1 : 1) * 11 * q);
+    const [fw, sp] = topTip(c, v); return at(u.a, fw * q, (jit > 0 ? sp : -sp) * q);
   }
+  if (c === 'infantry') { const n = Math.max(1, aliveN(u)), f = FORM[Math.floor(Math.random() * Math.min(n, FORM.length))], k = sz / 10 * 1.1; return at(u.a, (f[0] + 2.2) * k, f[1] * k); }
   if (c === 'vehicle') return at(u.a, 2.4 * sz * .075, 0);
   if (c === 'artillery') return at(u.a, 17.6 * sz * .085, 0);
   return { x: u.x, y: u.y };
 }
 // a shot's trace: beams light the whole line, shells and bullets fly as streaks, missiles trail smoke
 function shotFX(u, m, x2, y2, col, i) {
+  // rotary guns: every round gets its own tracer, fed out one after another across the volley
+  if (gatling(m.w)) { const dl = i * Math.min(.07, Math.min(.9, m.w.reload * .55) / m.w.shots); x2 += (Math.random() - .5) * 8; y2 += (Math.random() - .5) * 8; if (dl > 0) { S.later.push({ t: dl, fn: () => u.hp > 0 && shotFX1(u, m, x2, y2, col, 0, true) }); return; } return shotFX1(u, m, x2, y2, col, 0, true); }
+  if (i > 0) { S.later.push({ t: i * .05, fn: () => u.hp > 0 && shotFX1(u, m, x2, y2, col, i) }); return; }
+  return shotFX1(u, m, x2, y2, col, i);
+}
+function shotFX1(u, m, x2, y2, col, i, gat) {
   const w = m.w, o = muzzle(u, m), fx = w.fx || 'bullet', heavy = w.dmg >= 60 || fx === 'beam';
   if (w.traits.melee) { S.fx.push({ k: 'slash', x: x2, y: y2, a: Math.atan2(y2 - u.y, x2 - u.x), r: u.t.stats.size * .7, t: .25, m: .25 }); return; }
-  const d = Math.hypot(x2 - o.x, y2 - o.y), life = fx === 'beam' ? .3 : fx === 'missile' ? Math.min(.9, .25 + d / 700) : fx === 'flame' ? .35 : fx === 'shell' ? Math.min(.45, .08 + d / 1400) : Math.min(.18, .05 + d / 2600);
-  S.fx.push({ k: 'tr', fx, x1: o.x, y1: o.y, x2, y2, c: col, t: life, m: life, w: fx === 'beam' ? 1.2 + w.dmg / 110 : heavy ? 2.2 : 1, dl: i * .04 });
-  if (i === 0) S.fx.push({ k: 'flash', x: o.x, y: o.y, a: Math.atan2(y2 - o.y, x2 - o.x), r: fx === 'beam' ? 3 + w.dmg / 60 : 2.5 + Math.sqrt(w.dmg) * .5, c: col, t: .12, m: .12 });
+  const d = Math.hypot(x2 - o.x, y2 - o.y), life = fx === 'beam' ? .3 : fx === 'missile' ? Math.min(.9, .25 + d / 700) : fx === 'flame' ? .35 : fx === 'shell' ? Math.min(.45, .08 + d / 1400) : Math.min(.18, .05 + d / 2600) * (gat ? 1.5 : 1);
+  S.fx.push({ k: 'tr', fx, x1: o.x, y1: o.y, x2, y2, c: col, t: life, m: life, w: fx === 'beam' ? 1.2 + w.dmg / 110 : gat ? (heavy ? 1.8 : 1.1) : heavy ? 2.2 : 1 });
+  S.fx.push({ k: 'flash', x: o.x, y: o.y, a: Math.atan2(y2 - o.y, x2 - o.x), r: (fx === 'beam' ? 3 + w.dmg / 60 : 2.5 + Math.sqrt(w.dmg) * .5) * (gat ? .8 : i ? .85 : 1), c: col, t: gat ? .06 : .12, m: gat ? .06 : .12 });
+  if (gat && Math.random() < .5) S.fx.push({ k: 'puff', x: o.x, y: o.y, r: 1.6, t: .35, m: .35, c: '#8d8a84', dy: -2 });
   if (fx === 'missile' || (fx === 'shell' && w.dmg >= 150)) S.fx.push({ k: 'puff', x: o.x, y: o.y, r: 3 + w.dmg / 80, t: .8, m: .8, c: '#8d8a84', dy: -4 });
 }
 function fireAtPoint(u, m, P) {
@@ -578,7 +601,7 @@ function fireAtPoint(u, m, P) {
     const sc = Math.hypot(P.x - u.x, P.y - u.y) * .03 + 4, tx = P.x + (Math.random() - .5) * sc, ty = P.y + (Math.random() - .5) * sc;
     const blk = S.map && !arcs(w) && !big(u) ? TM.lineBlock(S.map, u.x, u.y, tx, ty, 0) : null;
     const ex = blk ? blk.x : tx, ey = blk ? blk.y : ty;
-    if (i < 4) shotFX(u, m, ex, ey, col, i);
+    if (i < fxCap(m.w)) shotFX(u, m, ex, ey, col, i);
     if (S.map) { const ob = blk ? blk.o : [...TM.near(S.map, ex, ey, 2)].find(o => !o.dead && TM.inside(o, ex, ey, 2)); if (ob) hitObj(ob, w, u); }
     if (w.traits.blast) splash(u, w, ex, ey, null); else S.fx.push({ k: 'puff', x: ex, y: ey, r: 4, t: .4, m: .4, c: '#b9b2a4' });
   }
@@ -1588,6 +1611,6 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 resize(); requestAnimationFrame(frame);
-const API = window.GameAPI = { get S() { return S; }, start, step: (dt, n = 1) => { for (let i = 0; i < n && S && !S.over; i++) update(dt); }, startDirect, endDirect, keys, mouse, toWorld, centerOn, view, planCohorts, COT, coMin, portrait, TYPES, opt, rankOf: rr => { const u = { t: TYPES[rr.type], kills: rr.kills || 0, wins: rr.wins || 0, bat: rr.bat || 0, relic: rr.relic }; return { titan: isTitan(u), rank: trank(u), name: TITAN_RANKS[trank(u)].name, next: (TITAN_RANKS[trank(u) + 1] || {}).at, xp: txp(u), power: power(u) }; }, RELIC, onEnd: null, onQuit: null, get speed() { return speed; }, set speed(v) { speed = v; markSpeed(); } };
+const API = window.GameAPI = { get S() { return S; }, start, step: (dt, n = 1) => { for (let i = 0; i < n && S && !S.over; i++) update(dt); }, startDirect, endDirect, muzzle, keys, mouse, toWorld, centerOn, view, planCohorts, COT, coMin, portrait, TYPES, opt, rankOf: rr => { const u = { t: TYPES[rr.type], kills: rr.kills || 0, wins: rr.wins || 0, bat: rr.bat || 0, relic: rr.relic }; return { titan: isTitan(u), rank: trank(u), name: TITAN_RANKS[trank(u)].name, next: (TITAN_RANKS[trank(u) + 1] || {}).at, xp: txp(u), power: power(u) }; }, RELIC, onEnd: null, onQuit: null, get speed() { return speed; }, set speed(v) { speed = v; markSpeed(); } };
 window.__game = API;
 }
