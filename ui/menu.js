@@ -223,7 +223,7 @@ function paintOf(u) {
 }
 const WDm = window.WEAPON_DATA || { WEAPONS: {}, UNITS: {}, TRAITS: {} };
 const wTraits = w => Object.entries(w.traits).map(([k, v]) => (WDm.TRAITS[k] || { name: k }).name + (v > 1 ? ` ${v}` : '')).join(', ');
-const wLine = w => `${esc(w.name)} <span class="dim">· ${w.shots > 1 ? w.shots + '×' : ''}${w.dmg} dmg, pen ${w.pen}, ${w.range[0]}/${w.range[1]} m${w.heat ? ', heat ' + w.heat : ''}${Object.keys(w.traits).length ? ' · ' + esc(wTraits(w)) : ''}</span>`;
+const wLine = w => w.traits.guard ? `${esc(w.name)} <span class="dim">· shield arm, hits from the front do ${w.traits.guard}% less damage</span>` : `${esc(w.name)} <span class="dim">· ${w.shots > 1 ? w.shots + '×' : ''}${w.dmg} dmg, pen ${w.pen}, ${w.range[0]}/${w.range[1]} m${w.heat ? ', heat ' + w.heat : ''}${Object.keys(w.traits).length ? ' · ' + esc(wTraits(w)) : ''}</span>`;
 const defStats = t => { const d = t.def; return d ? `<dt>Ward shield</dt><dd>${d.shield.max} (+${d.shield.regen}/s)</dd><dt>Armour H/B/L</dt><dd>${d.zones.head} / ${d.zones.body} / ${d.zones.legs}</dd><dt>Reactor</dt><dd>${d.reactor.max} heat, vents ${d.reactor.vent}/s</dd>` : ''; };
 function fitPanel(t, r, locked) { // the walker's weapons; the Colossus can refit out of combat
   const d = t.def; if (!d) return '';
@@ -270,7 +270,7 @@ function showResearch() {
     const users = n.unlocks ? D.units.filter(t => t.def && t.def.slots.some(sl => (sl.options || []).includes(n.unlocks))).map(t => t.name.split(' ')[0]) : [];
     return `<button class="rn${done ? ' done' : ok ? '' : ' locked'}${rsel.has(n.id) ? ' sel' : ''}" data-rn="${n.id}" style="left:${p.x}px;top:${p.y}px;width:${cw}px;height:${ch}px" title="${esc(n.desc || (w ? wTraits(w) : ''))}">
       <b>${esc(nodeName(n))}</b>
-      ${done ? '<span class="rk">✓ Researched</span>' : ok ? `<span class="rimg">${w ? `${w.shots > 1 ? w.shots + '×' : ''}${w.dmg} dmg · pen ${w.pen}<br>${w.range[1]} m${Object.keys(w.traits).length ? ' · ' + esc(wTraits(w)) : ''}` : esc(n.desc)}</span>` : lock}
+      ${done ? '<span class="rk">✓ Researched</span>' : ok ? `<span class="rimg">${w ? w.traits.guard ? `Shield arm<br>${w.traits.guard}% less damage from the front` : `${w.shots > 1 ? w.shots + '×' : ''}${w.dmg} dmg · pen ${w.pen}<br>${w.range[1]} m${Object.keys(w.traits).length ? ' · ' + esc(wTraits(w)) : ''}` : esc(n.desc)}</span>` : lock}
       <small>${n.doctrine ? 'Doctrine' : esc(users.slice(0, 3).join(', '))}</small><i class="rc${!done && n.cost > C.rp ? ' bad' : ''}">${done ? '' : n.cost + ' RP'}</i></button>`; }).join('');
   $('camp').innerHTML = `<div class="panel rtree"><div class="rhead"><b>Research tree · Walker weapons</b><span>${C.rp} research points · earn ${RS.points.win} per victory, ${RS.points.loss} per defeat</span><button class="btn" data-c="galaxy" aria-label="Close">✕</button></div>
     ${banner ? `<div class="banner">${banner}</div>` : ''}
@@ -288,15 +288,28 @@ document.addEventListener('click', e => {
 });
 // ---------- loadout menu (opens when a walker is bought, or to refit a Colossus) ----------
 let lo = null;
+// named build patterns from weapons.js: one click sets every slot
+const patsOf = t => (WDm.PATTERNS || {})[t.id] || [];
+function patCheck(t, p) {
+  const fit = { ...defaultFit(t), ...p.fit };
+  for (const sl of t.def.slots) { const w = fit[sl.id]; if (!w || w === sl.fit) continue; const o = slotChoices(t, sl, fit).find(x => x.id === w); if (!o) return { fit, why: 'Not available on this walker' }; if (!o.ok) return { fit, why: o.why }; }
+  const pr = fitProblem(t, fit); return { fit, why: pr ? 'Needs Matched pair' : '' };
+}
+function patRow(t, fit) {
+  const ps = patsOf(t); if (!ps.length) return '';
+  const same = f => t.def.slots.every(sl => (f[sl.id] || null) === (fit[sl.id] || null));
+  return `<div class="lopat"><h4>Build patterns</h4><div class="lopats">${ps.map((p, i) => { const c = patCheck(t, p);
+    return `<button class="lop${same(c.fit) ? ' sel' : ''}${c.why ? ' locked' : ''}" data-lo="pat" data-i="${i}" ${c.why ? 'disabled' : ''} title="${esc(p.desc)}"><b>${esc(p.name)}</b><small>${c.why ? '🔒 ' + esc(c.why) : esc(p.desc)}</small></button>`; }).join('')}</div></div>`;
+}
 function openLoadout(t, opts) { lo = { t, fit: { ...defaultFit(t), ...(opts.fit || {}) }, ...opts }; renderLoadout(); }
 function renderLoadout() {
   const { t, fit } = lo, prob = fitProblem(t, fit), f = fleet(C.selF);
   const L = f ? { ...shipLiv(f), pat: 'plain', seed: 1 } : {};
   const pv = window.Sprites ? `<img class="lopv" alt="" src="${Sprites.url(t.cls, L.p || '#3d6fb0', { ...L, fit })}">` : '';
   $('dlg').innerHTML = `<div class="panel lo"><div class="rhead"><b>${esc(lo.title || 'Configure ' + t.name)}</b><span>${t.def.refit ? 'This walker can be refitted later, out of combat.' : 'The loadout is fixed once the walker is bought.'}</span><button class="btn" data-lo="cancel" aria-label="Close">✕</button></div>
-    <div class="lobody"><div class="loslots">${t.def.slots.map(sl => { const ch = slotChoices(t, sl, fit);
+    ${patRow(t, fit)}<div class="lobody"><div class="loslots">${t.def.slots.map(sl => { const ch = slotChoices(t, sl, fit);
       return `<div class="los"><h4>${esc(sl.name)}${sl.needs && !researched(sl.needs) ? ' <span class="dim">· locked</span>' : ''}</h4><div class="loopts">${sl.fit ? '' : `<button class="loo${!fit[sl.id] ? ' sel' : ''}" data-lo="pick" data-slot="${sl.id}" data-w="" ${sl.needs && !researched(sl.needs) ? 'disabled' : ''}><b>Empty</b><small>No shoulder weapon</small></button>`}${ch.map(o => { const w = WDm.WEAPONS[o.id];
-        return `<button class="loo${fit[sl.id] === o.id ? ' sel' : ''}${o.ok ? '' : ' locked'}" data-lo="pick" data-slot="${sl.id}" data-w="${o.id}" ${o.ok ? '' : 'disabled'} title="${esc(wTraits(w))}"><b>${esc(w.name)}</b><small>${o.ok ? `${w.shots > 1 ? w.shots + '×' : ''}${w.dmg} dmg · pen ${w.pen} · ${w.range[1]} m${w.heat ? ' · heat ' + w.heat : ''}${Object.keys(w.traits).length ? '<br>' + esc(wTraits(w)) : ''}` : '🔒 ' + esc(o.why)}</small></button>`; }).join('')}</div></div>`; }).join('')}</div>
+        return `<button class="loo${fit[sl.id] === o.id ? ' sel' : ''}${o.ok ? '' : ' locked'}" data-lo="pick" data-slot="${sl.id}" data-w="${o.id}" ${o.ok ? '' : 'disabled'} title="${esc(wTraits(w))}"><b>${esc(w.name)}</b><small>${o.ok ? w.traits.guard ? `Shield arm: ${w.traits.guard}% less damage from the front` : `${w.shots > 1 ? w.shots + '×' : ''}${w.dmg} dmg · pen ${w.pen} · ${w.range[1]} m${w.heat ? ' · heat ' + w.heat : ''}${Object.keys(w.traits).length ? '<br>' + esc(wTraits(w)) : ''}` : '🔒 ' + esc(o.why)}</small></button>`; }).join('')}</div></div>`; }).join('')}</div>
       <div class="loside">${pv}<p class="dim" style="margin:6px 0 0;font-size:12px">${C.rp || 0} research points. Unlock more weapons in the research tree.</p></div></div>
     <div class="rfoot">${prob ? `<span class="bad">${prob}</span>` : '<span></span>'}<span><button class="btn" data-lo="cancel">Cancel</button> <button class="btn primary" data-lo="ok" ${prob ? 'disabled' : ''}>${esc(lo.okLabel || 'Confirm')}</button></span></div></div>`;
   $('dlg').hidden = false;
@@ -306,6 +319,7 @@ document.addEventListener('click', e => {
   const d = b.dataset;
   if (d.lo === 'cancel') { lo = null; $('dlg').hidden = true; return; }
   if (d.lo === 'pick') { lo.fit[d.slot] = d.w || null; return renderLoadout(); }
+  if (d.lo === 'pat') { const c = patCheck(lo.t, patsOf(lo.t)[+d.i]); if (!c.why) lo.fit = { ...lo.fit, ...c.fit }; return renderLoadout(); }
   if (d.lo === 'ok') { const done = lo.onOk, fit = { ...lo.fit }; lo = null; $('dlg').hidden = true; done(fit); }
 });
 const swatch = L => L ? `<span class="sws" title="Livery">${[L.p, L.s, L.t].map(c => `<i style="background:${c}"></i>`).join('')}</span>` : '';

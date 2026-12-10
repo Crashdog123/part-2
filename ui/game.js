@@ -214,13 +214,21 @@ const fitOf = (t, fit) => t.def ? t.def.slots.map(sl => ({ slot: sl, w: WD.WEAPO
   : t.guns ? t.guns.map((id, i) => ({ slot: { id: i ? 'coax' : 'main', name: i ? 'Coaxial' : 'Main gun' }, w: WD.WEAPONS[id] })).filter(m => m.w) : [{ slot: null, w: baseWeapon(t) }];
 function arm(u, fit) {
   u.fit = fit || null;
-  u.wp = fitOf(u.t, fit).map(m => ({ ...m, rl: Math.random() * m.w.reload, ammo: m.w.traits.limited || -1 }));
+  const all = fitOf(u.t, fit);
+  u.guard = Math.max(0, ...all.map(m => m.w.traits.guard || 0)) / 100; // a shield arm: fewer hits from the front get through
+  u.wp = all.filter(m => !m.w.traits.guard).map(m => ({ ...m, rl: Math.random() * m.w.reload, ammo: m.w.traits.limited || -1 }));
   u.range = Math.max(...u.wp.map(m => m.w.range[1]));
   u.melee = Math.max(0, ...u.wp.filter(m => m.w.traits.melee).map(m => m.w.range[1]));
   const d = u.t.def;
   u.sh = d ? d.shield.max : 0; u.shT = 99; u.heat = 0; u.quiet = 0; u.zd = { head: 0, body: 0, legs: 0 }; u.crit = {};
 }
 // hostile walkers: about half swap an arm for a close-combat weapon
+// hostile walkers: some field one of the named build patterns from weapons.js
+function patFit(t) {
+  const ps = ((WD.PATTERNS || {})[t.id] || []).filter(p => Object.keys(p.fit).length);
+  if (!t.def || !ps.length || Math.random() > .4) return null;
+  return { ...Object.fromEntries(t.def.slots.map(x => [x.id, x.fit])), ...ps[Math.floor(Math.random() * ps.length)].fit };
+}
 function brawlFit(t) {
   if (!t.def || Math.random() > .5) return null;
   const arms = t.def.slots.filter(sl => (sl.options || []).some(o => WD.WEAPONS[o] && WD.WEAPONS[o].traits.melee) && !(WD.WEAPONS[sl.fit] && WD.WEAPONS[sl.fit].traits.melee));
@@ -231,7 +239,7 @@ function brawlFit(t) {
 function mk(id, team, x, y) {
   const t = TYPES[id]; if (!t) return null;
   const u = { id: uid++, t, team, x: clamp(x, 20, W - 20), y: clamp(y, 20, H - 20), a: team === 'player' ? -.7 : 2.4, ta: team === 'player' ? -.7 : 2.4, scanAt: 0, aiT: Math.random() * .5, hp: t.stats.hp, tx: null, ty: null, tgt: null, am: false, hold: false, rl: Math.random() * t.stats.reload, cd: {}, bf: {}, pend: null, kills: 0, vis: team === 'player', home: null, last: null };
-  const rf = team === 'enemy' ? brawlFit(t) : null; arm(u, rf);
+  const rf = team === 'enemy' ? (patFit(t) || brawlFit(t)) : null; arm(u, rf);
   const L = S.liv && S.liv[team]; if (L) u.paint = { ...L, pat: L.pats[Math.floor(Math.random() * L.pats.length)], seed: 1 + Math.floor(Math.random() * 1e6), ...(rf ? { fit: rf } : {}) };
   S.units.push(u); return u;
 }
@@ -439,9 +447,15 @@ function hitUnit(e, w, dmg, src, d) {
   }
   const def = e.t.def, z = def ? pickZone(w.traits.precise) : e.t.cls === 'tank' ? pickZone(false) : 'body', armr = def ? def.zones[z] : e.t.stats.armor;
   const pen = w.pen * (w.traits.sear && d <= w.range[0] ? 2 : 1), mult = armr ? clamp(pen / armr, .15, 1) : 1;
-  const dealt = dmg * mult * (buff(e, 'shield') ? .5 : 1) * (1 + .1 * vet(src)) * (coB(e, 'bastion') && e.tx == null && !e.tgo && e !== S.dc ? .8 : 1) * (S.o.fort === e.team ? .8 : 1) * PACE.dmg * rearHit(e, src);
+  const dealt = dmg * mult * (buff(e, 'shield') ? .5 : 1) * (1 + .1 * vet(src)) * (coB(e, 'bastion') && e.tx == null && !e.tgo && e !== S.dc ? .8 : 1) * (S.o.fort === e.team ? .8 : 1) * PACE.dmg * rearHit(e, src) * guardHit(e, src);
   e.hp -= dealt;
   if ((def || e.t.cls === 'tank') && e.hp > 0) { e.zd[z] += dealt; if (e.zd[z] > e.t.stats.hp * WR.zoneShare[z] * .5 || (w.traits.shred && mult > .5 && Math.random() < .25) || (src && src.dug && mult > .5 && Math.random() < HOLD.crit)) critical(e, z); }
+}
+// a shield arm blunts hits that come from the front half
+function guardHit(e, src) {
+  if (!e.guard || !src || src.x == null) return 1;
+  let da = Math.atan2(src.y - e.y, src.x - e.x) - e.a; da = Math.atan2(Math.sin(da), Math.cos(da));
+  return Math.abs(da) < 1.3 ? 1 - e.guard : 1;
 }
 // shots into the back of a walker or tank find thinner armour
 function rearHit(e, src) {
@@ -1346,7 +1360,7 @@ function sysHTML(u) {
     <div class="zones">${['head', 'body', 'legs'].map(z).join('')}</div>`;
 }
 function wpnHTML(u) {
-  return `<table class="wtab"><tr><th>Weapon</th><th>Range</th><th>Shots</th><th>Dmg</th><th>Pen</th><th>Heat</th><th></th></tr>${u.wp.map(m => { const w = m.w; return `<tr title="${esc(traitTxt(w))}"><td>${esc(w.name)}<small>${esc(traitTxt(w))}</small></td><td>${w.range[0]}/${w.range[1]}</td><td>${w.shots}</td><td>${w.dmg}</td><td>${w.pen}</td><td>${w.heat}</td><td>${m.ammo === 0 ? '<b class="bad">empty</b>' : u.quiet ? '—' : m.rl <= 0 ? '●' : '○'}${m.ammo > 0 ? ` ${m.ammo}` : ''}</td></tr>`; }).join('')}</table>`;
+  return `<table class="wtab"><tr><th>Weapon</th><th>Range</th><th>Shots</th><th>Dmg</th><th>Pen</th><th>Heat</th><th></th></tr>${u.wp.map(m => { const w = m.w; return `<tr title="${esc(traitTxt(w))}"><td>${esc(w.name)}<small>${esc(traitTxt(w))}</small></td><td>${w.range[0]}/${w.range[1]}</td><td>${w.shots}</td><td>${w.dmg}</td><td>${w.pen}</td><td>${w.heat}</td><td>${m.ammo === 0 ? '<b class="bad">empty</b>' : u.quiet ? '—' : m.rl <= 0 ? '●' : '○'}${m.ammo > 0 ? ` ${m.ammo}` : ''}</td></tr>`; }).join('')}${u.guard ? `<tr><td colspan="7">Shield arm<small>Hits from the front do ${Math.round(u.guard * 100)}% less damage</small></td></tr>` : ''}</table>`;
 }
 function infoHTML() {
   const focus = S.pri ? S.sel.filter(u => u.t === S.pri) : S.insp ? [S.insp] : [];

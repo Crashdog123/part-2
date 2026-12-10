@@ -137,6 +137,11 @@ function armDraw(p, id, y, k) {
     case 'fusion_cannon': return W.fusion(p, y);
     case 'breach_fist': case 'crusher_claw': return W.fist(p, y);
     case 'ripper_claw': return W.cleaver(p, y);
+    case 'piston_spike': return W.spike(p, y, k);
+    case 'grapple_claw': return W.claw(p, y, k);
+    case 'reaver_axe': return W.axe(p, y, k);
+    case 'charge_lance': return W.spear(p, y, k);
+    case 'bastion_shield': return W.shield(p, y, k);
   }
 }
 // small shoulder weapons, drawn on top of a pauldron centred at (x, y)
@@ -204,6 +209,51 @@ const W = {
     p.barrel(6.5, y, 5.5, .55 * k, { bands: [1.5, 3.5] });
     p.solid(() => p.poly([[11.8, y - .9 * k], [14, y - 1.5 * k], [14, y + 1.5 * k], [11.8, y + .9 * k]]), p.darkSteel(12, y - 1, 14, y + 1), { bev: .2 });
     const { c } = p, g = c.createRadialGradient(14.6, y, 0, 14.6, y, 2 * k); g.addColorStop(0, 'rgba(255,220,120,.9)'); g.addColorStop(.5, 'rgba(255,120,30,.5)'); g.addColorStop(1, 'rgba(255,80,0,0)'); p.circ(14.6, y, 2 * k); c.fillStyle = g; c.fill();
+  },
+  // piston-driven spike: a ram on a long cylinder
+  spike(p, y, k = 1) {
+    armHousing(p, -1.5, y - 2 * k, 7.5, 4 * k);
+    p.solid(() => p.rect(5.6, y - 1.3 * k, 4.2, 2.6 * k), p.darkSteel(5.6, y - 1.3, 9.8, y + 1.3), { bev: .25 });
+    p.barrel(9.6, y, 3.2, .75 * k, { bands: [1.2] });
+    p.solid(() => p.poly([[12.6, y - 1.25 * k], [14.2, y - 1.25 * k], [19.4, y], [14.2, y + 1.25 * k], [12.6, y + 1.25 * k]]), p.steel(12.6, y - 1.2, 19, y + 1.2), { bev: .3, line: .16 });
+    p.rivets([[13.2, y - .7 * k], [13.2, y + .7 * k]], .16);
+  },
+  // three hooked talons on a heavy wrist
+  claw(p, y, k = 1) {
+    armHousing(p, -1.5, y - 2.2 * k, 8, 4.4 * k);
+    p.solid(() => p.rrect(6, y - 2.4 * k, 4, 4.8 * k, .8), p.darkSteel(6, y - 2, 10, y + 2), { bev: .35 });
+    for (const f of [-1.6, 0, 1.6]) { const fy = y + f * k; p.solid(() => p.poly([[9.6, fy - .55], [13.4, fy - .5 + f * .25], [15.6, fy + f * .5], [14.6, fy + .2 + f * .45], [13, fy + .45], [9.6, fy + .55]]), p.steel(9.6, fy - .6, 15, fy + .6), { bev: .2, line: .15 }); }
+    p.rivets([[7, y - 1.6 * k], [7, y + 1.6 * k]], .18);
+  },
+  // long-hafted axe: crescent head on the outer side
+  axe(p, y, k = 1) {
+    const s = y < 0 ? -1 : 1, { c } = p;
+    armHousing(p, -1.5, y - 1.8 * k, 6.2, 3.6 * k);
+    p.solid(() => p.rect(4.2, y - .4 * k, 13.4, .8 * k), p.lin(0, y - .4, 0, y + .4, [[0, '#6b4a2a'], [.5, '#3b2814'], [1, '#1b1208']]), { bev: .15, line: .14 });
+    const hx = 13.2, pts = [[hx, y], [hx - .6, y + s * 1.2 * k], [hx + .4, y + s * 4.2 * k], [hx + 3.2, y + s * 4.6 * k], [hx + 4.4, y + s * 2.4 * k], [hx + 3.4, y]];
+    p.solid(() => p.poly(pts), p.lin(hx, y, hx, y + s * 4.6, [[0, '#4b545b'], [.6, '#9aa3aa'], [1, '#dfe5ea']]), { bev: .3 });
+    c.beginPath(); c.moveTo(hx + .4, y + s * 4.2 * k); c.lineTo(hx + 3.2, y + s * 4.6 * k); c.lineTo(hx + 4.4, y + s * 2.4 * k); c.lineWidth = .3; c.strokeStyle = '#ff9b4a'; c.shadowColor = '#ff7a2a'; c.shadowBlur = 1.2; c.stroke(); c.shadowBlur = 0;
+    p.solid(() => p.poly([[17.6, y - .5 * k], [19.4, y], [17.6, y + .5 * k]]), p.steel(17.6, y - .5, 19.4, y + .5), { bev: .1, line: .12 });
+  },
+  // jousting lance: vamplate disc and a long tapering point with a charged tip
+  spear(p, y, k = 1) {
+    const { c } = p;
+    armHousing(p, -1.5, y - 1.8 * k, 6.2, 3.6 * k);
+    p.solid(() => p.circ(5.6, y, 2.1 * k), p.darkSteel(3.6, y - 2, 7.6, y + 2), { bev: .3 });
+    p.solid(() => p.poly([[6.4, y - 1.1 * k], [22, y - .25 * k], [24, y], [22, y + .25 * k], [6.4, y + 1.1 * k]]), p.steel(6, y - 1.1, 24, y + 1.1), { bev: .25, line: .15 });
+    for (const bx of [9, 12]) { p.rect(bx, y - .9 * k, .4, 1.8 * k); c.fillStyle = TRIM; c.fill(); }
+    const g = c.createRadialGradient(23.8, y, 0, 23.8, y, 1.4); g.addColorStop(0, '#e8fbff'); g.addColorStop(1, 'rgba(120,200,255,0)'); p.circ(23.8, y, 1.4); c.fillStyle = g; c.fill();
+  },
+  // a tall shield plate held out in front on the outer side
+  shield(p, y, k = 1) {
+    const s = y < 0 ? -1 : 1, { c } = p;
+    armHousing(p, -1.5, y - 1.8 * k, 6.2, 3.6 * k);
+    const x0 = 5, x1 = 10, yi = y - s * 3 * k, yo = y + s * 5.4 * k;
+    const pts = [[x0, yi], [x1, yi - s * .6], [x1 + 1.4, y + s * .9 * k], [x1, yo], [x0, yo + s * .4], [x0 - .8, y + s * .9 * k]];
+    p.solid(() => p.poly(pts), p.lin(x0, yi, x1, yo, [[0, '#a3abb2'], [.45, '#6c757d'], [1, '#2c3338']]), { bev: .5 });
+    c.beginPath(); pts.forEach(([px, py], i) => i ? c.lineTo(px, py) : c.moveTo(px, py)); c.closePath(); c.lineWidth = .35; c.strokeStyle = TRIM; c.stroke();
+    p.solid(() => p.circ(x0 + 2.2, y + s * .9 * k, 1.1 * k), p.darkSteel(x0 + 1, y, x0 + 3.4, y + 2), { bev: .2 });
+    p.rivets([[x0 + .4, yi + s * .5], [x1 - .3, yi], [x0 + .4, yo - s * .3], [x1 - .3, yo - s * .4]], .17);
   },
   fist(p, y) {
     armHousing(p, -1, y - 3, 10, 6);
