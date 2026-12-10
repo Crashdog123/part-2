@@ -257,7 +257,7 @@ function start(th, o = {}) {
     const mo = o.map || { seed: 1 + Math.floor(Math.random() * 1e9), biome: BIOME_IDS[Math.floor(Math.random() * 3)] }, pt = S.points, xy = p => [p.x, p.y];
     const keep = [...pt.map(p => ({ x: p.x, y: p.y, r: p.r + 40 })), { x: S.hq.x, y: S.hq.y, r: 170 }, { x: S.ehq.x, y: S.ehq.y, r: 170 }, { x: S.hq.x + 190, y: S.hq.y - 190, r: 170 }, { x: S.ehq.x - 120, y: S.ehq.y + 120, r: 130 }];
     const links = [[xy(S.hq), xy(pt[0])], [xy(pt[0]), xy(pt[1])], [xy(pt[1]), xy(pt[2])], [xy(pt[2]), xy(S.ehq)], [xy(pt[3]), xy(pt[1])], [xy(pt[1]), xy(pt[4])]];
-    S.map = TM.gen({ seed: mo.seed, biome: mo.biome, W, H, keep, links }); S.map.baseN = S.map.nid - 1; TM.ruin(S.map, mo.ruins); (mo.wrecks || []).forEach(w => TM.addWreck(S.map, w));
+    S.map = TM.gen({ seed: mo.seed, biome: mo.biome, W, H, keep, links }); S.map.drawWreck = drawWreck; S.map.baseN = S.map.nid - 1; TM.ruin(S.map, mo.ruins); (mo.wrecks || []).forEach(w => TM.addWreck(S.map, w));
     S.ter = S.map.ground; S.wx = o.weather || TM.rollWeather(mo.biome); S.wxNext = 200 + Math.random() * 260;
   } else S.ter = th === 'ground' ? genGround(r) : genSpace(r);
   S.ai = { enemy: aiState('enemy', o.aiMult || .85), player: aiState('player', 1) };
@@ -348,12 +348,14 @@ function orderLine(list, a, b, am) {
   order.forEach((u, i) => { const t = n === 1 ? .5 : i / (n - 1); u.tx = clamp(a.x + lx * t, 10, W - 10); u.ty = clamp(a.y + ly * t, 10, H - 10); u.am = !!am; u.tgt = null; u.tgo = null; u.pend = null; u.path = null; u.face = face; u.gsp = n > 1 ? slow : 0; u.stuckN = 0; });
   S.fx.push({ k: 'line', x1: a.x, y1: a.y, x2: b.x, y2: b.y, f: face, t: .8, m: .8, c: am ? '#ff9a4e' : '#45c8d8' });
 }
+const HEALS = 2; // repairs a unit gets per battle, from its own ability or at the HQ
 function exec(u, id, x, y) {
   const ab = AB[id]; u.cd[id] = ab.cd || 0;
   if (ab.effect === 'speed') u.bf.speed = { mult: ab.mult, until: S.time + ab.dur };
   else if (ab.effect === 'vent') { u.heat = 0; u.sh = 0; u.shT = 0; S.fx.push({ k: 'ring', x: u.x, y: u.y, r: u.t.stats.size + 18, c: '#ffd27a', t: .8, m: .8 }); }
   else if (ab.effect === 'shield') u.bf.shield = { until: S.time + ab.dur };
-  else if (ab.effect === 'heal') { u.hp = Math.min(u.t.stats.hp, u.hp + u.t.stats.hp * ab.amount); S.fx.push({ k: 'ring', x: u.x, y: u.y, r: u.t.stats.size + 14, c: '#7ed6a5', t: .8, m: .8 }); }
+  else if (ab.effect === 'heal' && (u.heals || 0) >= HEALS) { if (u.team === 'player') log(`${u.t.name} has no repairs left this battle.`, 'bad'); }
+  else if (ab.effect === 'heal') { u.heals = (u.heals || 0) + 1; u.hp = Math.min(u.t.stats.hp, u.hp + u.t.stats.hp * ab.amount); S.fx.push({ k: 'ring', x: u.x, y: u.y, r: u.t.stats.size + 14, c: '#7ed6a5', t: .8, m: .8 }); }
   else if (ab.effect === 'smoke') { S.smokes.push({ x, y, r: ab.radius, until: S.time + ab.dur }); S.fx.push({ k: 'tr', x1: u.x, y1: u.y, x2: x, y2: y, c: '#cfd6db', t: .3, m: .3 }); }
   else if (ab.effect === 'spawn') { const n = mk(ab.spawn, u.team, u.x + 30, u.y + 30); if (n && u.team === 'player') log(`${n.t.name} launched.`, 'good'); }
   else if (ab.effect === 'area') {
@@ -488,7 +490,7 @@ function fireWeapon(u, m, e, bonus = 0) {
   const blk = arcs(w) || w.traits.melee ? null : (u.losFor === e ? u.losBlk : blockOf(u, e));
   for (let i = 0; i < w.shots; i++) {
     if (blk) { // a building is in the way: the shot strikes it instead
-      if (i < 4) S.fx.push({ k: 'tr', x1: u.x, y1: u.y, x2: blk.x, y2: blk.y, c: col, t: heavy ? .25 : .1, m: heavy ? .25 : .1, w: heavy ? 2.2 : 1.1 });
+      if (i < 4) shotFX(u, m, blk.x, blk.y, col, i);
       hitObj(blk.o, w, u); if (w.traits.blast) splash(u, w, blk.x, blk.y, null); else if (heavy) S.fx.push({ k: 'boom', x: blk.x, y: blk.y, r: 8, t: .3, m: .3 });
       continue;
     }
@@ -500,7 +502,7 @@ function fireWeapon(u, m, e, bonus = 0) {
       const cv = TM.coverFor(M, e.x, e.y, e.t.stats.size, u.x, u.y);
       if (cv && Math.random() < Math.min(.85, cv.cover * PACE.cover) * (e.t.stats.size > 10 ? .5 : 1) * (w.traits.blast ? .5 : 1)) { hits = 0; tx = cv.r ? cv.x : clamp(e.x, cv.x - cv.w / 2, cv.x + cv.w / 2); ty = cv.r ? cv.y : clamp(e.y, cv.y - cv.h / 2, cv.y + cv.h / 2); hitObj(cv, w, u); S.fx.push({ k: 'puff', x: tx, y: ty, r: 4, t: .5, m: .5, c: '#b9b2a4' }); }
     }
-    if (i < 4) S.fx.push({ k: 'tr', x1: u.x, y1: u.y, x2: tx, y2: ty, c: col, t: heavy ? .25 : .1, m: heavy ? .25 : .1, w: w.fx === 'beam' ? 1.5 + w.dmg / 90 : heavy ? 2.5 : 1.1 });
+    if (i < 4) shotFX(u, m, tx, ty, col, i);
     for (let h = 0; h < hits; h++) hitUnit(e, w, w.dmg * (coT && coB(u, 'lance') ? 1.15 : 1) * (amb ? HOLD.ambushDmg : 1), u, d);
     if (w.traits.blast) splash(u, w, tx, ty, e);
     else if (heavy) S.fx.push({ k: 'boom', x: tx, y: ty, r: 10, t: .3, m: .3 });
@@ -509,6 +511,34 @@ function fireWeapon(u, m, e, bonus = 0) {
 }
 function spend(u, m) { if (m.ammo > 0) m.ammo--; if (u.t.def && u.t.def.reactor) u.heat += m.w.heat * (u.crit.body ? 1.3 : 1); m.rl = m.w.reload; }
 // direct control: a shot at a point on the map (a unit there, a building, or open ground)
+// where a weapon's shot leaves the model: the barrel tip of that arm, carapace or turret (sprite frame units)
+const ARMY = { strider_l: 7, strider_m: 8.7, strider_r: 8.7, huntframe: 7.6, battleframe: 11.2, siegeframe: 12.3, warframe: 11.5 };
+const TANKM = { std: [-1, 18], heavy: [-1, 21.7], td: [-2.5, 21.5], msl: [-2, 3] };
+function muzzle(u, m) {
+  const c = u.t.cls, sz = u.t.stats.size, at = (a, fw, lat) => ({ x: u.x + Math.cos(a) * fw - Math.sin(a) * lat, y: u.y + Math.sin(a) * fw + Math.cos(a) * lat });
+  if (c === 'tank') {
+    const [rx, tip] = TANKM[u.t.look || 'std'], q = sz * .075, coax = m.slot && m.slot.id === 'coax';
+    const r = at(u.a, rx * q, 0), a = u.ta ?? u.a; return { x: r.x + Math.cos(a) * (coax ? 8 : tip - rx) * q - Math.sin(a) * (coax ? 2 : 0) * q, y: r.y + Math.sin(a) * (coax ? 8 : tip - rx) * q + Math.cos(a) * (coax ? 2 : 0) * q };
+  }
+  if (ARMY[c] != null && m.slot) {
+    const q = sz * .0625, id = m.slot.id;
+    if (id === 'left' || id === 'right') return at(u.a, (m.w.traits.melee ? 11 : 15) * q, (id === 'left' ? -1 : 1) * ARMY[c] * q);
+    if (id === 'lp' || id === 'rp') return at(u.a, 4 * q, (id === 'lp' ? -1 : 1) * 11 * q);
+    return at(u.a, 8 * q, 0);
+  }
+  if (c === 'vehicle') return at(u.a, 2.4 * sz * .075, 0);
+  if (c === 'artillery') return at(u.a, 17.6 * sz * .085, 0);
+  return { x: u.x, y: u.y };
+}
+// a shot's trace: beams light the whole line, shells and bullets fly as streaks, missiles trail smoke
+function shotFX(u, m, x2, y2, col, i) {
+  const w = m.w, o = muzzle(u, m), fx = w.fx || 'bullet', heavy = w.dmg >= 60 || fx === 'beam';
+  if (w.traits.melee) { S.fx.push({ k: 'slash', x: x2, y: y2, a: Math.atan2(y2 - u.y, x2 - u.x), r: u.t.stats.size * .7, t: .25, m: .25 }); return; }
+  const d = Math.hypot(x2 - o.x, y2 - o.y), life = fx === 'beam' ? .3 : fx === 'missile' ? Math.min(.9, .25 + d / 700) : fx === 'flame' ? .35 : fx === 'shell' ? Math.min(.45, .08 + d / 1400) : Math.min(.18, .05 + d / 2600);
+  S.fx.push({ k: 'tr', fx, x1: o.x, y1: o.y, x2, y2, c: col, t: life, m: life, w: fx === 'beam' ? 1.2 + w.dmg / 110 : heavy ? 2.2 : 1, dl: i * .04 });
+  if (i === 0) S.fx.push({ k: 'flash', x: o.x, y: o.y, a: Math.atan2(y2 - o.y, x2 - o.x), r: fx === 'beam' ? 3 + w.dmg / 60 : 2.5 + Math.sqrt(w.dmg) * .5, c: col, t: .12, m: .12 });
+  if (fx === 'missile' || (fx === 'shell' && w.dmg >= 150)) S.fx.push({ k: 'puff', x: o.x, y: o.y, r: 3 + w.dmg / 80, t: .8, m: .8, c: '#8d8a84', dy: -4 });
+}
 function fireAtPoint(u, m, P) {
   const w = m.w;
   let e = null, bd = 1e9;
@@ -519,7 +549,7 @@ function fireAtPoint(u, m, P) {
     const sc = Math.hypot(P.x - u.x, P.y - u.y) * .03 + 4, tx = P.x + (Math.random() - .5) * sc, ty = P.y + (Math.random() - .5) * sc;
     const blk = S.map && !arcs(w) && !big(u) ? TM.lineBlock(S.map, u.x, u.y, tx, ty, 0) : null;
     const ex = blk ? blk.x : tx, ey = blk ? blk.y : ty;
-    if (i < 4) S.fx.push({ k: 'tr', x1: u.x, y1: u.y, x2: ex, y2: ey, c: col, t: .2, m: .2, w: w.fx === 'beam' ? 1.5 + w.dmg / 90 : 1.6 });
+    if (i < 4) shotFX(u, m, ex, ey, col, i);
     if (S.map) { const ob = blk ? blk.o : [...TM.near(S.map, ex, ey, 2)].find(o => !o.dead && TM.inside(o, ex, ey, 2)); if (ob) hitObj(ob, w, u); }
     if (w.traits.blast) splash(u, w, ex, ey, null); else S.fx.push({ k: 'puff', x: ex, y: ey, r: 4, t: .4, m: .4, c: '#b9b2a4' });
   }
@@ -764,7 +794,7 @@ function aiAbilities(u, foes) {
     let go = false, x = u.x, y = u.y;
     switch (ab.effect) {
       case 'vent': go = u.t.def && u.heat > u.t.def.reactor.max * .72 && !(underFire && u.sh > u.t.def.shield.max * .3); break;
-      case 'heal': go = hpF < .5; break;
+      case 'heal': go = hpF < .5 && (u.heals || 0) < HEALS; break;
       case 'shield': go = underFire && hpF < .75; break;
       case 'speed': go = !!u.retreat || (u.tx != null && Math.hypot(u.tx - u.x, u.ty - u.y) > 350); break;
       case 'smoke': go = (u.retreat || (underFire && hpF < .5)) && ab.range; if (go && u.retreat) { const h = hqOf(u.team), d = Math.hypot(h.x - u.x, h.y - u.y) || 1; x = u.x + (h.x - u.x) / d * 40; y = u.y + (h.y - u.y) / d * 40; } break;
@@ -792,12 +822,12 @@ function aiThink(team, dt) {
     aiAbilities(u, foes);
     const hpF = u.hp / u.t.stats.hp;
     // pull badly damaged units back to the HQ for repairs
-    if (!u.retreat && hpF < .3 && Math.hypot(u.x - home.x, u.y - home.y) > 260 && S.time - (u.hitT || -9) < 6) {
+    if (!u.retreat && hpF < .3 && (u.heals || 0) < HEALS && Math.hypot(u.x - home.x, u.y - home.y) > 260 && S.time - (u.hitT || -9) < 6) {
       u.retreat = true; u.tgt = null; u.hold = false; orderMove([u], home.x + (team === 'enemy' ? -90 : 90), home.y + (team === 'enemy' ? 90 : -90)); u.am = false;
       if (team === 'enemy' && u.vis) log(`Hostile ${u.t.name} is falling back.`, 'good');
       continue;
     }
-    if (u.retreat) { if (hpF > .85) { u.retreat = false; u.tx = null; } else continue; }
+    if (u.retreat) { if (hpF > .85 || ((u.heals || 0) >= HEALS && S.time - (u.repT ?? -9) > 3 && Math.hypot(u.x - home.x, u.y - home.y) < 200)) { u.retreat = false; u.tx = null; } else continue; }
     if (u.tgt || u.pend) { if (u.home && Math.hypot(u.x - u.home.x, u.y - u.home.y) > 1000) { u.tgt = null; u.tx = u.home.x; u.ty = u.home.y; } continue; }
     if (u.tx != null) continue;
     // chase what we can see, focusing on targets already under fire
@@ -898,14 +928,17 @@ function update(dt) {
   for (const u of S.units) stepUnit(u, dt);
   separate();
   // repairs at your own HQ, away from the fighting
-  for (const u of S.units) { const h = hqOf(u.team); if (Math.hypot(u.x - h.x, u.y - h.y) < 170 && S.time - (u.hitT || -9) > 5 && u.hp > 0 && u.hp < u.t.stats.hp) u.hp = Math.min(u.t.stats.hp, u.hp + u.t.stats.hp * .02 * dt); }
+  // each stay at the HQ that repairs a unit counts as one of its two repairs
+  for (const u of S.units) { const h = hqOf(u.team); if (Math.hypot(u.x - h.x, u.y - h.y) < 170 && S.time - (u.hitT || -9) > 5 && u.hp > 0 && u.hp < u.t.stats.hp) {
+    if (S.time - (u.repT ?? -9) > 2) { if ((u.heals || 0) >= HEALS) continue; u.heals = (u.heals || 0) + 1; if (u.team === 'player' && u.heals === HEALS) log(`${u.t.name}: last repair of this battle.`); }
+    u.repT = S.time; u.hp = Math.min(u.t.stats.hp, u.hp + u.t.stats.hp * .02 * dt); } }
   // burning buildings smoke
   if (S.map && (S.smokeT = (S.smokeT || 0) - dt) <= 0) { S.smokeT = .35; for (const o of S.map.objs) if (!o.dead && o.k === 'bld' && o.st === 2 && Math.random() < .5) S.fx.push({ k: 'puff', x: o.x + (Math.random() - .5) * o.w * .5, y: o.y + (Math.random() - .5) * o.h * .5, r: 8 + Math.random() * 10, t: 2.5, m: 2.5, c: '#3b3631', dy: -6 }); }
   S.later = S.later.filter(l => (l.t -= dt) > 0 || (l.fn(), false));
   const dead = S.units.filter(u => u.hp <= 0);
   for (const u of dead) {
     S.fx.push({ k: 'boom', x: u.x, y: u.y, r: u.t.stats.size * 2.2, t: .9, m: .9 });
-    if (S.map && u.t.cls !== 'infantry') { TM.crater(S.map.ground.getContext('2d'), u.x, u.y, u.t.stats.size * .8); const hz = Math.abs(Math.cos(u.a)) > .7, L = u.t.stats.size * 2, B = u.t.stats.size * 1.2; TM.addWreck(S.map, { x: u.x, y: u.y, w: hz ? L : B, h: hz ? B : L, shade: Math.random() }); }
+    if (S.map && u.t.cls !== 'infantry') { TM.crater(S.map.ground.getContext('2d'), u.x, u.y, u.t.stats.size * .8); const hz = Math.abs(Math.cos(u.a)) > .7, L = u.t.stats.size * 2, B = u.t.stats.size * 1.2; TM.addWreck(S.map, { x: u.x, y: u.y, w: hz ? L : B, h: hz ? B : L, shade: Math.random(), type: u.t.id, a: +u.a.toFixed(2), ta: u.ta != null ? +u.ta.toFixed(2) : null, fit: u.fit || null }); }
     if (u.last && u.last.hp > 0) u.last.kills++;
     if (u.team === 'player') { S.lost.push(u.t.name); log(`${u.t.name} lost.`, 'bad'); } else S.killed++;
     S.mor[u.team] = Math.max(0, S.mor[u.team] - u.t.cmd * PACE.loss);
@@ -955,7 +988,7 @@ function endBattle(kind) {
   const fromRR = rr => ({ ref: rr.id || null, type: rr.type, hp: rr.hp ?? 1, kills: rr.kills || 0, paint: rr.paint, coh: rr.coh || null });
   S.queue.forEach(q => surv.push(q.rr ? fromRR(q.rr) : { ref: null, type: q.id, hp: 1, kills: 0 }));
   S.orbit.forEach(b => b.us.forEach(rr => surv.push(fromRR(rr))));
-  S.result = { kind, th: S.th, time: S.time, surv, map: S.map ? { seed: S.map.seed, biome: S.map.biome, ruins: S.map.objs.filter(o => o.dead && o.id <= S.map.baseN).map(o => o.id), wrecks: S.map.objs.filter(o => o.bw && !o.dead).slice(-60).map(o => ({ x: Math.round(o.x), y: Math.round(o.y), w: Math.round(o.w), h: Math.round(o.h), shade: +o.shade.toFixed(2) })) } : null, esurv: S.units.filter(u => u.team === 'enemy').map(u => u.t.id).concat(S.eorbit), lost: S.lost.slice(), killed: S.killed };
+  S.result = { kind, th: S.th, time: S.time, surv, map: S.map ? { seed: S.map.seed, biome: S.map.biome, ruins: S.map.objs.filter(o => o.dead && o.id <= S.map.baseN).map(o => o.id), wrecks: S.map.objs.filter(o => o.bw && !o.dead).slice(-60).map(o => ({ x: Math.round(o.x), y: Math.round(o.y), w: Math.round(o.w), h: Math.round(o.h), shade: +o.shade.toFixed(2), type: o.type, a: o.a, ta: o.ta, fit: o.fit })) } : null, esurv: S.units.filter(u => u.team === 'enemy').map(u => u.t.id).concat(S.eorbit), lost: S.lost.slice(), killed: S.killed };
   const head = { win: 'Victory', loss: 'Defeat', retreat: 'Withdrawn' }[kind];
   $('resultOv').innerHTML = `<div class="panel menu"><h2 class="${kind === 'win' ? 'good' : 'bad'}">${head}</h2>
   <dl><dt>Duration</dt><dd>${fmtT(S.time)}</dd><dt>Hostiles destroyed</dt><dd>${S.killed}</dd><dt>Morale</dt><dd>${Math.ceil(S.mor.player)} vs ${Math.ceil(S.mor.enemy)}</dd><dt>Units lost</dt><dd>${S.lost.length ? esc(S.lost.join(', ')) : 'None'}</dd><dt>Survivors</dt><dd>${surv.length}</dd></dl>
@@ -1047,6 +1080,54 @@ function drawTank(u) {
   g.fillStyle = dk; g.beginPath(); g.arc(-2, -1.3, 1.1, 0, 7); g.fill(); g.fillStyle = '#5b6670'; g.fillRect(-3.8, 1.2, 2, 1.2);
 }
 // weather drawn over the battlefield, in screen space
+// a destroyed unit's hulk: its own model, burnt black, scorched round the edges, armour torn
+const wreckCache = {};
+function wreckImg(t, fit) {
+  const key = t.id + (fit ? JSON.stringify(fit) : ''); if (wreckCache[key]) return wreckCache[key];
+  let src = null, F = SPR;
+  if (window.Sprites) {
+    if (Sprites.has(t.cls)) src = Sprites.get(t.cls, '#5a5550', 192, fit ? { fit } : null).img;
+    else if (t.cls === 'tank') { src = Sprites.tank(t.look || 'std', 'full', '#5a5550', 192).img; F = TSP; }
+    else if (t.cls === 'vehicle' || t.cls === 'artillery') { src = Sprites.light(t.cls === 'vehicle' ? 'buggy' : 'arty', '#5a5550', 192).img; F = t.cls === 'vehicle' ? 30 : 34; }
+  }
+  if (!src) return null;
+  const cv = document.createElement('canvas'); cv.width = cv.height = 192; const c = cv.getContext('2d');
+  c.drawImage(src, 0, 0); c.globalCompositeOperation = 'source-atop';
+  c.fillStyle = 'rgba(18,14,11,.72)'; c.fillRect(0, 0, 192, 192);
+  let sd = t.id.length * 977; const r = () => (sd = (sd * 1664525 + 1013904223) >>> 0) / 4294967296;
+  for (let i = 0; i < 14; i++) { const x = 40 + r() * 112, y = 40 + r() * 112, gr = c.createRadialGradient(x, y, 0, x, y, 8 + r() * 18); gr.addColorStop(0, r() < .3 ? 'rgba(160,70,20,.55)' : 'rgba(0,0,0,.6)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = gr; c.fillRect(x - 30, y - 30, 60, 60); }
+  c.globalCompositeOperation = 'destination-out'; // blown-out holes
+  for (let i = 0; i < 5; i++) { c.beginPath(); c.arc(50 + r() * 92, 50 + r() * 92, 3 + r() * 7, 0, 7); c.fill(); }
+  return wreckCache[key] = { img: cv, F };
+}
+function drawWreck(t2, o) {
+  const t = TYPES[o.type]; if (!t) return;
+  const W2 = wreckImg(t, o.fit); if (!W2) return;
+  const k = t.stats.size / 10, F = W2.F * k;
+  t2.save(); t2.translate(o.x, o.y);
+  const gr = t2.createRadialGradient(0, 0, 0, 0, 0, F * .55); gr.addColorStop(0, 'rgba(20,16,12,.55)'); gr.addColorStop(1, 'rgba(20,16,12,0)'); t2.fillStyle = gr; t2.beginPath(); t2.arc(0, 0, F * .55, 0, 7); t2.fill();
+  t2.rotate(o.a || 0); t2.drawImage(W2.img, -F / 2, -F / 2, F, F); t2.restore();
+}
+function drawShot(f, a) {
+  const p = 1 - a, L = (t) => [f.x1 + (f.x2 - f.x1) * t, f.y1 + (f.y2 - f.y1) * t];
+  g.lineCap = 'round';
+  if (f.fx === 'beam') { // glow, then a white-hot core that thins as it fades
+    g.globalAlpha = a * .35; g.strokeStyle = f.c; g.lineWidth = f.w * 4; g.beginPath(); g.moveTo(f.x1, f.y1); g.lineTo(f.x2, f.y2); g.stroke();
+    g.globalAlpha = a; g.strokeStyle = f.c; g.lineWidth = f.w * 1.6; g.stroke(); g.strokeStyle = '#ffffff'; g.lineWidth = Math.max(.6, f.w * .6 * a); g.stroke();
+  } else if (f.fx === 'flame') {
+    const [hx, hy] = L(Math.min(1, p * 1.4));
+    for (let i = 0; i < 3; i++) { g.globalAlpha = a * (.5 - i * .12); g.strokeStyle = ['#ffe08a', '#ff9a3c', '#c2410c'][i]; g.lineWidth = 3 + i * 3; g.beginPath(); g.moveTo(f.x1, f.y1); g.lineTo(hx, hy); g.stroke(); }
+  } else if (f.fx === 'missile') {
+    const [hx, hy] = L(p), [sx, sy] = L(Math.max(0, p - .45));
+    g.globalAlpha = .35 * a + .15; g.strokeStyle = '#a9a49b'; g.lineWidth = 2.4; g.beginPath(); g.moveTo(sx, sy); g.lineTo(hx, hy); g.stroke();
+    g.globalAlpha = 1; g.fillStyle = '#fff3c4'; g.beginPath(); g.arc(hx, hy, 1.4, 0, 7); g.fill(); g.fillStyle = f.c; g.beginPath(); g.arc(hx, hy, 2.6, 0, 7); g.globalAlpha = .5; g.fill();
+  } else { // bullets and shells: a bright streak flying from the muzzle
+    const [hx, hy] = L(Math.min(1, p * 1.1)), [sx, sy] = L(Math.max(0, p * 1.1 - (f.fx === 'shell' ? .18 : .3)));
+    g.globalAlpha = Math.min(1, .4 + a); g.strokeStyle = f.c; g.lineWidth = f.w; g.beginPath(); g.moveTo(sx, sy); g.lineTo(hx, hy); g.stroke();
+    if (f.fx === 'shell') { g.fillStyle = '#fff6dc'; g.beginPath(); g.arc(hx, hy, f.w * .7, 0, 7); g.fill(); }
+  }
+  g.lineCap = 'butt';
+}
 function drawWeather(now) {
   const k = S.wx; if (!S.map || !k || k === 'clear') return;
   const w = innerWidth, h = innerHeight, t = now / 1000;
@@ -1141,8 +1222,13 @@ function render() {
   for (const u of S.units) if (u.vis) drawUnit(u, selSet.has(u) || u === S.insp);
   for (const f of S.fx) {
     const a = f.t / f.m;
-    if (f.k === 'tr') { g.strokeStyle = f.c; g.globalAlpha = a; g.lineWidth = f.w || 1.5; g.beginPath(); g.moveTo(f.x1, f.y1); g.lineTo(f.x2, f.y2); g.stroke(); }
-    else if (f.k === 'boom') { g.globalAlpha = a; g.fillStyle = '#ffb36b'; g.beginPath(); g.arc(f.x, f.y, f.r * (1.2 - a * .7), 0, 7); g.fill(); g.fillStyle = '#fff3d6'; g.beginPath(); g.arc(f.x, f.y, f.r * .4 * a, 0, 7); g.fill(); }
+    if (f.k === 'tr') drawShot(f, a);
+    else if (f.k === 'flash') { const r = f.r * (1.4 - a * .4); g.globalAlpha = a; g.save(); g.translate(f.x, f.y); g.rotate(f.a); const gr = g.createRadialGradient(r * .4, 0, 0, r * .4, 0, r * 1.6); gr.addColorStop(0, '#fffbe8'); gr.addColorStop(.35, f.c); gr.addColorStop(1, 'rgba(255,170,80,0)'); g.fillStyle = gr; g.beginPath(); g.ellipse(r * .7, 0, r * 1.6, r * .7, 0, 0, 7); g.fill(); g.restore(); }
+    else if (f.k === 'slash') { g.globalAlpha = a; g.strokeStyle = '#fff'; g.lineWidth = 2.2; g.beginPath(); g.arc(f.x, f.y, f.r, f.a - 1.6 + (1 - a) * .8, f.a + (1 - a) * 1.6); g.stroke(); g.strokeStyle = '#ffd9a0'; g.lineWidth = 1; g.beginPath(); g.arc(f.x, f.y, f.r * .8, f.a - 1.2, f.a + 1.2); g.stroke(); }
+    else if (f.k === 'boom') { // fireball: white-hot core, orange body, dark smoke rolling outward as it fades
+      const R = f.r * (1.25 - a * .75);
+      g.globalAlpha = Math.min(1, (1 - a) * 1.6) * .5; const sm = g.createRadialGradient(f.x, f.y, R * .5, f.x, f.y, R * 1.25); sm.addColorStop(0, 'rgba(50,44,38,0)'); sm.addColorStop(.6, 'rgba(50,44,38,.8)'); sm.addColorStop(1, 'rgba(50,44,38,0)'); g.fillStyle = sm; g.beginPath(); g.arc(f.x, f.y, R * 1.25, 0, 7); g.fill();
+      g.globalAlpha = a; const fb = g.createRadialGradient(f.x, f.y, 0, f.x, f.y, R); fb.addColorStop(0, '#fff6d8'); fb.addColorStop(.25, '#ffd27a'); fb.addColorStop(.6, 'rgba(240,120,40,.75)'); fb.addColorStop(1, 'rgba(200,70,20,0)'); g.fillStyle = fb; g.beginPath(); g.arc(f.x, f.y, R, 0, 7); g.fill(); }
     else if (f.k === 'ring') { g.globalAlpha = a; g.strokeStyle = f.c; g.lineWidth = 2; g.beginPath(); g.arc(f.x, f.y, f.r * (1.6 - a * .6), 0, 7); g.stroke(); }
     else if (f.k === 'puff') { g.globalAlpha = a * .55; g.fillStyle = f.c || '#999'; g.beginPath(); g.arc(f.x, f.y + (f.dy || 0) * (f.m - f.t), f.r * (1.6 - a * .6), 0, 7); g.fill(); }
     else if (f.k === 'line') { g.globalAlpha = a; g.strokeStyle = f.c; g.lineWidth = 2; g.beginPath(); g.moveTo(f.x1, f.y1); g.lineTo(f.x2, f.y2); const mx = (f.x1 + f.x2) / 2, my = (f.y1 + f.y2) / 2; g.moveTo(mx, my); g.lineTo(mx + Math.cos(f.f) * 24, my + Math.sin(f.f) * 24); g.stroke(); }
@@ -1233,7 +1319,7 @@ function infoHTML() {
   const t = focus[0].t, team = focus[0].team, s = t.stats, n = focus.length;
   const hp = focus.reduce((a, u) => a + u.hp, 0), max = s.hp * n, top = focus.reduce((b, u) => u.kills > b.kills ? u : b);
   const bf = [];
-  if (focus.some(u => buff(u, 'speed'))) bf.push('Boosted'); if (focus.some(u => buff(u, 'shield'))) bf.push('Shielded'); if (focus.some(u => buff(u, 'slow'))) bf.push('Slowed'); if (focus.some(u => u.hold)) bf.push('Holding'); if (focus.some(u => u.dug)) bf.push(focus.some(u => u.ambush) ? 'Dug in · ambush ready' : 'Dug in');
+  if (focus.some(u => buff(u, 'speed'))) bf.push('Boosted'); if (focus.some(u => buff(u, 'shield'))) bf.push('Shielded'); if (focus.some(u => buff(u, 'slow'))) bf.push('Slowed'); if (focus.some(u => u.hold)) bf.push('Holding'); if (focus.some(u => (u.heals || 0) >= HEALS)) bf.push('No repairs left'); else if (focus.some(u => u.heals)) bf.push(`Repairs left: ${HEALS - Math.max(...focus.map(u => u.heals || 0))}`); if (focus.some(u => u.dug)) bf.push(focus.some(u => u.ambush) ? 'Dug in · ambush ready' : 'Dug in');
   if (S.map && focus.some(u => u.t.stats.size < 15 && TM.hasCover(S.map, u.x, u.y, u.t.stats.size))) bf.push('In cover'); if (focus.some(u => u.retreat)) bf.push('Falling back'); if (focus.some(u => u === S.dc)) bf.push('Direct control'); if (focus.some(u => u.tgo)) bf.push('Firing on terrain');
   const fco = focus.find(u => u.co);
   return `<div class="por">${portrait(t, team, focus[0].paint)}<span class="ph">PLACEHOLDER</span></div>

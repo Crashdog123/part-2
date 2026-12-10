@@ -400,6 +400,13 @@ function zoomAt(f, cx, cy) {
   const sv = $('gsvg'); if (sv) sv.setAttribute('viewBox', `${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
 }
 function svgPt(e) { const sv = $('gsvg'), r = sv.getBoundingClientRect(), sc = Math.max(vb.w / r.width, vb.h / r.height), ox = (r.width * sc - vb.w) / 2, oy = (r.height * sc - vb.h) / 2; return { x: vb.x + (e.clientX - r.left) * sc - ox, y: vb.y + (e.clientY - r.top) * sc - oy, sc }; }
+// double-click a ship (in the list or on the map) to jump the map to it
+// (the list re-renders on each click, so the double click is detected by timing, not the browser's dblclick)
+let lastFleetClick = { id: null, t: 0 };
+function jumpToShip(id) {
+  const f = fleet(id); if (!f) return;
+  C.selF = f.id; C.group = [f.id]; mapPick = f.at; fitView(true); zoomAt(.7, C.nodes[f.at].x, C.nodes[f.at].y); vb.x = C.nodes[f.at].x - vb.w / 2; vb.y = C.nodes[f.at].y - vb.h / 2; save(); showGalaxy();
+}
 document.addEventListener('wheel', e => { if (!e.target.closest || !e.target.closest('.gmap') || !$('gsvg')) return; e.preventDefault(); const p = svgPt(e); zoomAt(e.deltaY < 0 ? .85 : 1.18, p.x, p.y); }, { passive: false });
 document.addEventListener('pointerdown', e => { if (e.button !== 0 || !e.target.closest || !e.target.closest('#gsvg')) return; drag = { x: e.clientX, y: e.clientY, vx: vb.x, vy: vb.y, sc: svgPt(e).sc }; dragged = false; });
 document.addEventListener('pointermove', e => { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 5) dragged = true; if (dragged) { vb.x = drag.vx - dx * drag.sc; vb.y = drag.vy - dy * drag.sc; $('gsvg').setAttribute('viewBox', `${vb.x} ${vb.y} ${vb.w} ${vb.h}`); } });
@@ -567,6 +574,7 @@ document.addEventListener('click', e => {
   if (d.ff) { form[d.ff] = +d.v; return showForm(); }
   if (d.act === 'create') { vb = null; C = makeCampaign(form); sel = null; mapPick = 0; banner = 'Campaign started. Select a ship and click a planet with a gold ring to move it.'; save(); return showGalaxy(); }
   if (!C) return;
+  if (d.fleet != null && !(e.shiftKey || e.ctrlKey || e.metaKey)) { const now = performance.now(), dbl = lastFleetClick.id === +d.fleet && now - lastFleetClick.t < 450; lastFleetClick = { id: +d.fleet, t: dbl ? 0 : now }; if (dbl) return jumpToShip(+d.fleet); }
   if (d.fleet != null) { const id = +d.fleet; if (e.shiftKey || e.ctrlKey || e.metaKey) { const g = grp().map(f => f.id); C.group = g.includes(id) ? g.filter(x => x !== id) : [...g, id]; if (!C.group.length) C.group = [id]; C.selF = C.group.includes(C.selF) ? C.selF : C.group[0]; } else { C.selF = id; C.group = [id]; } mapPick = fleet(C.selF).at; save(); return showGalaxy(); }
   if (d.z) { if (d.z === 'fit') fitView(); else if (d.z === 'home') fitView(true); else zoomAt(d.z === 'in' ? .75 : 1.33, vb.x + vb.w / 2, vb.y + vb.h / 2); return showGalaxy(); }
   if (d.planet != null) { const id = +d.planet, f = fleet(C.selF); if (f && b.classList.contains('go')) return moveGroup(id); mapPick = id; return showGalaxy(); }

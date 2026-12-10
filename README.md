@@ -73,6 +73,10 @@ Weapons and damage rules live in `ui/weapons.js` (original rules, inspired by ta
   - L, Lane relay: every ship gets one extra jump a turn. This works for the enemy too.
   - B, Fortress world: whoever holds it takes 20% less damage in battles there.
   - D, Repair dock: units on ships or in reserve there are fully repaired each turn. If the enemy holds it, their fleets there regroup.
+- **Weapon effects.** Shots leave from the barrel of the arm, carapace mount or turret that fired them. Each shot has a muzzle flash. Beams have a glow and a white-hot core. Shells and bullets fly as streaks, missiles trail smoke, and flamers throw a cone. Melee blows show a slash arc. Explosions are fireballs that roll out into smoke.
+- **Two repairs per battle.** Each unit can be repaired at most twice per battle, whether by its own Field repair or by a stop at the HQ. The unit panel shows how many repairs it has left, and the AI stops falling back once a unit has none left.
+- **Wrecks look like the unit.** A wreck is the destroyed unit's own model, burnt and holed, lying where it fell and facing the way it faced. The planet remembers it.
+- **Galaxy map.** Double-click a ship in the list or on the map to centre the map on it.
 - **Holding ground.** A unit that hasn't moved for 10 seconds digs in. Enemies spot it at 60% of their normal sight range until it fires, and it stays hidden again 3 seconds after its last shot. Its first volley gets +25% accuracy and +50% damage. Every hit that gets through has an extra 15% chance to cause a critical. The unit panel shows "Dug in".
 - **Lasting wrecks.** A destroyed vehicle, tank or walker leaves a wreck that gives cover. The planet keeps its wrecks, up to 60, for later battles there.
 - **Forge world relics.** The first time you take a forge world, there is a 70% chance its vaults hold something. Of those finds, 35% are an ancient titan (a Colossus or Citadel) and the rest are two knights. They carry relic weapons that can't be researched or bought: the Ember lance, the Halo arc projector, the Sunspear and the Phase blade. The find waits in the reserve at that planet and has a RELIC tag.

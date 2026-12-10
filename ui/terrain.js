@@ -237,6 +237,7 @@ function drawObjs(M) {
     } else if (o.k === 'rock') {
       t.fillStyle = M.biome === 'desert' ? '#7b6a52' : '#5b5d58'; t.beginPath(); o.pts.forEach((q, i) => { const a = i / o.pts.length * 6.283; t.lineTo(o.x + Math.cos(a) * o.r * q, o.y + Math.sin(a) * o.r * q); }); t.closePath(); t.fill();
       t.fillStyle = M.biome === 'desert' ? '#93806366' : '#7a7c7766'; t.beginPath(); t.arc(o.x - o.r * .25, o.y - o.r * .3, o.r * .5, 0, 7); t.fill();
+    } else if (o.k === 'wreck' && o.type && M.drawWreck) { M.drawWreck(t, o);
     } else if (o.k === 'wreck') {
       const x = o.x - o.w / 2, y = o.y - o.h / 2;
       t.fillStyle = '#2b2a28'; t.fillRect(x, y, o.w, o.h); t.fillStyle = '#4a3f35'; t.fillRect(x + 2, y + 2, o.w - 4, o.h - 4);
@@ -366,7 +367,7 @@ function ruin(M, ids) { const set = new Set(ids || []); for (const o of M.objs) 
 
 // the hulk of a vehicle or walker destroyed in battle: cover, not a wall, and kept by the planet
 function addWreck(M, p) {
-  const ob = { id: M.nid++, k: 'wreck', bw: 1, x: p.x, y: p.y, w: p.w, h: p.h, shade: p.shade || .5, hp: Math.round(150 + p.w * p.h), max: Math.round(150 + p.w * p.h), arm: KIND.wreck.arm, cover: KIND.wreck.cover, solid: false, tall: false };
+  const ob = { id: M.nid++, k: 'wreck', bw: 1, x: p.x, y: p.y, w: p.w, h: p.h, shade: p.shade || .5, type: p.type || null, a: p.a || 0, ta: p.ta, fit: p.fit || null, hp: Math.round(150 + p.w * p.h), max: Math.round(150 + p.w * p.h), arm: KIND.wreck.arm, cover: KIND.wreck.cover, solid: false, tall: false };
   M.objs.push(ob); indexObj(M, ob); M.dirty = true; return ob;
 }
 return { addWreck, BIOMES, WEATHER, KIND, gen, rollWeather, drawObjs, near, inside, edge, path, walkable, blocked, lineBlock, coverFor, hasCover, coverSpot, damage, kill, ruin, crater, stage };
