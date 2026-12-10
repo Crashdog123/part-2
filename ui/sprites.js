@@ -120,7 +120,11 @@ function armHousing(p, x, y, w, h) {
 // relic weapons borrow the look of a standard weapon
 const vis = id => (id && window.WEAPON_DATA && WEAPON_DATA.WEAPONS[id] && WEAPON_DATA.WEAPONS[id].look) || id;
 function armDraw(p, id, y, k) {
-  id = vis(id);
+  const orig = id; id = vis(id);
+  armBase(p, id, y, k);
+  accent(p, orig, y, k || 1);
+}
+function armBase(p, id, y, k) {
   switch (id) {
     case 'twin_autocannon': return W.auto(p, y);
     case 'shock_blade': return W.blade(p, y);
@@ -142,6 +146,29 @@ function armDraw(p, id, y, k) {
     case 'reaver_axe': return W.axe(p, y, k);
     case 'charge_lance': return W.spear(p, y, k);
     case 'bastion_shield': return W.shield(p, y, k);
+  }
+}
+// weapons that share a base model get their own visible features, so each one reads differently in battle
+function glow(p, x, y, r, col) { const { c } = p, g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, '#fffbe8'); g.addColorStop(.4, col); g.addColorStop(1, 'rgba(0,0,0,0)'); p.circ(x, y, r); c.fillStyle = g; c.fill(); }
+function accent(p, id, y, k) {
+  const { c } = p;
+  switch (id) {
+    case 'pulse_impeller': for (const bx of [12.5, 14.5, 16.5]) { p.circ(bx, y, 1.3 * k); c.lineWidth = .45; c.strokeStyle = '#6be3ff'; c.stroke(); } glow(p, 18.8, y, 1.6, '#6be3ff'); break;
+    case 'scorch_carronade': p.solid(() => p.poly([[14.5, y - 1.2 * k], [18.6, y - 2.6 * k], [18.6, y + 2.6 * k], [14.5, y + 1.2 * k]]), p.darkSteel(14, y - 2, 19, y + 2), { bev: .25 }); glow(p, 18.6, y, 2.2, '#ff6a2a'); break;
+    case 'thunder_cannon': p.solid(() => p.rrect(13.2, y - 1.9, 2.6, 3.8, .4), p.steel(13, y - 2, 13, y + 2), { bev: .25 }); for (const sy of [-1.1, 1.1]) { p.rect(13.6, y + sy - .2, 1.8, .4); c.fillStyle = '#07090a'; c.fill(); } break;
+    case 'storm_repeater': break;
+    case 'hammer_revolver': p.solid(() => p.circ(6.8, y, 2.6 * k), p.darkSteel(4.5, y - 2.5, 9, y + 2.5), { bev: .4 }); for (let i = 0; i < 6; i++) { const an = i / 6 * 6.283; p.circ(6.8 + Math.cos(an) * 1.5 * k, y + Math.sin(an) * 1.5 * k, .45 * k); c.fillStyle = '#c9a24a'; c.fill(); } break;
+    case 'twin_las_destructor': for (const sy of [-1, 1]) glow(p, 17.6, y + sy * 1.2 * k, 1.3, '#ff4f6a'); break;
+    case 'pile_driver': p.solid(() => p.rect(4, y - 2.6 * k, 5, 5.2 * k), p.darkSteel(4, y - 2, 9, y + 2), { bev: .35 }); p.vent(4.6, y - 1.8 * k, 3.6, 3.6 * k, 4); break;
+    case 'thunder_gatling': p.solid(() => p.rrect(2, y + (y < 0 ? -4.6 : 2.2) * k, 7, 2.4 * k, .4), p.lin(0, 0, 0, 1, [[0, '#b8873a'], [1, '#5e4318']]), { bev: .25 }); for (let i = 0; i < 5; i++) { p.rect(2.6 + i * 1.3, y + (y < 0 ? -4.3 : 2.5) * k, .7, 1.8 * k); c.fillStyle = '#e9c46a'; c.fill(); } break;
+    case 'magma_lance': for (const bx of [9, 11, 13]) { p.solid(() => p.rect(bx, y - 2.4 * k, .7, 4.8 * k), '#5a2a1a', { bev: .1, line: .12 }); } glow(p, 17.6, y, 2.4 * k, '#ff5a1a'); break;
+    case 'burst_laser': for (const sy of [-1, 0, 1]) glow(p, 17.8, y + sy * 1 * k, 1, '#ff2a2a'); break;
+    case 'cyclone_cannon': for (const dy of [-2.6, 2.6]) p.barrel(12, y + dy * k, 6, .35 * k, { bands: [1.2] }); p.solid(() => p.rect(15.6, y - 3.2 * k, .8, 6.4 * k), p.steel(0, y - 3, 0, y + 3), { bev: .2 }); break;
+    case 'sunfall_annihilator': p.solid(() => p.rrect(7, y - 3.8 * k, 4, 7.6 * k, .8), p.lin(0, 0, 0, 1, [[0, '#d9b24a'], [1, '#6e5410']]), { bev: .3 }); glow(p, 18.6, y, 3.4, '#ffe27a'); break;
+    case 'ember_lance': for (const bx of [8.6, 13.4]) { p.rect(bx, y - 1.6 * k, .5, 3.2 * k); c.fillStyle = '#e9b84a'; c.fill(); } glow(p, 17.6, y, 2.4 * k, '#ff7a2a'); break;
+    case 'sunspear': glow(p, 17.6, y, 2, '#ffe27a'); p.rect(6, y - .25, 9, .5); c.fillStyle = '#e9b84a'; c.fill(); break;
+    case 'phase_blade': c.save(); c.shadowColor = '#c9a0ff'; c.shadowBlur = 2; c.beginPath(); c.moveTo(5, y - 1); c.lineTo(15.4, y - .6); c.lineTo(17.2, y); c.lineWidth = .45; c.strokeStyle = '#c9a0ff'; c.stroke(); c.restore(); break;
+    case 'halo_projector': glow(p, 17, y, 2, '#e9b84a'); break;
   }
 }
 // small shoulder weapons, drawn on top of a pauldron centred at (x, y)

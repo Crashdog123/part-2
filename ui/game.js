@@ -437,6 +437,79 @@ const wxv = () => (TM && S.map ? TM.WEATHER[S.wx] : null) || { sight: 1, acc: 1 
 const sightOf = u => u.t.stats.sight * wxv().sight;
 const inSmoke = p => S.smokes.some(s => Math.hypot(s.x - p.x, s.y - p.y) < s.r);
 const arcs = w => w.fx === 'missile' || (w.fx === 'shell' && (w.traits.blast || 0) >= 40); // lobbed: ignores buildings in the way
+// every weapon's own look in battle: style of shot, colours, size, and what the hit looks like.
+//  s: tracer | twin | shell | lob | beam | bolt | missile | flame
+//  c: main colour, c2: core colour, w: width, L: streak length, jag: lightning, wave: heat shimmer,
+//  rings: rail rings, dash: pulse bolts, wob: missile weave, smoke: trail length, h: lob height, imp: impact look
+const FXP = {
+  // knight guns
+  twin_autocannon:   { s: 'twin', c: '#ffd36b', w: 1.2, L: .3, o: 1.6, imp: 'spark' },
+  siege_cannon:      { s: 'shell', c: '#ffcf8a', w: 2.6, smoke: .5, imp: 'dust' },
+  rotary_cannon:     { s: 'tracer', c: '#ffe08a', w: 1, L: .22, imp: 'spark' },
+  stubbers:          { s: 'tracer', c: '#fff2b0', w: .7, L: .18, imp: 'spark' },
+  storm_repeater:    { s: 'tracer', c: '#ff8a6b', w: .8, L: .2, imp: 'spark' },
+  missile_rack:      { s: 'missile', c: '#ffcf6b', wob: 3, smoke: .45, head: 2.2, imp: 'boom' },
+  rail_rifle:        { s: 'beam', c: '#a9e8ff', c2: '#ffffff', w: .8, rings: 5, life: .35, imp: 'spark' },
+  thermal_lance:     { s: 'beam', c: '#ff9a4a', c2: '#fff1c8', w: 2, wave: 1.4, imp: 'scorch' },
+  flame_projector:   { s: 'flame', c: '#ff9a3c', cols: ['#ffe08a', '#ff9a3c', '#c2410c'], w: 1 },
+  light_las:         { s: 'beam', c: '#ff5b5b', c2: '#ffe0e0', w: .9, dash: 2, imp: 'scorch' },
+  flak_pod:          { s: 'tracer', c: '#c8d8ff', w: .7, L: .15, imp: 'pop' },
+  pulse_impeller:    { s: 'bolt', c: '#6be3ff', c2: '#e8fbff', r: 1.6, n: 1, imp: 'spark' },
+  scorch_carronade:  { s: 'beam', c: '#ff6a2a', c2: '#ffe0a0', w: 3, wave: 2.5, life: .4, imp: 'scorch' },
+  thunder_cannon:    { s: 'shell', c: '#ffb36b', w: 1.8, smoke: .25, imp: 'dust' },
+  // tanks and support
+  tank_cannon:       { s: 'shell', c: '#ffe2a8', w: 2.2, smoke: .35, imp: 'dust' },
+  lance_gun:         { s: 'shell', c: '#e6f2ff', w: 1.6, L: .5, smoke: .2, imp: 'spark' },
+  breaker_cannon:    { s: 'shell', c: '#ffb070', w: 3, smoke: .6, imp: 'dust' },
+  hunter_missiles:   { s: 'missile', c: '#9fe0ff', wob: 1, smoke: .6, head: 2.4, imp: 'boom' },
+  coax_mg:           { s: 'tracer', c: '#fff2b0', w: .6, L: .16, imp: 'spark' },
+  // titan guns
+  arc_lance:         { s: 'beam', c: '#7fd7ff', c2: '#ffffff', w: 1.4, jag: 6, imp: 'arcs' },
+  heavy_arc_lance:   { s: 'beam', c: '#5fb8ff', c2: '#ffffff', w: 2.2, jag: 9, imp: 'arcs' },
+  heavy_rotary:      { s: 'tracer', c: '#ffd27a', w: 1.4, L: .24, imp: 'spark' },
+  twin_heavy_rotary: { s: 'twin', c: '#ffc860', w: 1.4, L: .24, o: 2.4, imp: 'spark' },
+  las_turret:        { s: 'beam', c: '#ff3b3b', c2: '#fff0f0', w: 1.6, dash: 3, imp: 'scorch' },
+  fusion_cannon:     { s: 'beam', c: '#ffd27a', c2: '#fffbe0', w: 5, wave: 3, life: .45, imp: 'melt' },
+  quake_mortar:      { s: 'lob', c: '#ffcf8a', w: 3, h: 90, imp: 'quake' },
+  apex_missiles:     { s: 'missile', c: '#ffb34a', wob: 5, smoke: .7, head: 2.8, imp: 'boom' },
+  spinal_lance:      { s: 'beam', c: '#b48cff', c2: '#ffffff', w: 3.4, rings: 9, life: .5, imp: 'melt' },
+  plasma_scourge:    { s: 'bolt', c: '#7fd7ff', c2: '#f0fdff', r: 3.2, n: 1, trail: 1, imp: 'plasma' },
+  inferno_gun:       { s: 'flame', c: '#ff9a3c', cols: ['#fff6c0', '#ffb030', '#e2410c'], w: 1.6 },
+  grand_bombard:     { s: 'lob', c: '#ffe2a8', w: 4.4, h: 160, imp: 'quake' },
+  ripper_claw:       { melee: 'claw', c: '#ffd9a0' },
+  crusher_claw:      { melee: 'claw', c: '#ffb070', big: 1 },
+  breach_fist:       { melee: 'fist', c: '#9fe0ff' },
+  shock_blade:       { melee: 'blade', c: '#9fe0ff' },
+  chain_cleaver:     { melee: 'saw', c: '#ffd36b' },
+  piston_spike:      { melee: 'spike', c: '#ffffff' },
+  grapple_claw:      { melee: 'claw', c: '#ffe08a' },
+  reaver_axe:        { melee: 'axe', c: '#ff9b4a' },
+  charge_lance:      { melee: 'thrust', c: '#9fe0ff' },
+  pile_driver:       { melee: 'spike', c: '#ffcf8a', big: 1 },
+  // titan options
+  hammer_revolver:   { s: 'shell', c: '#ffe0b0', w: 2.6, smoke: .3, imp: 'dust' },
+  twin_las_destructor:{ s: 'beam', c: '#ff4f6a', c2: '#fff0f4', w: 1.5, dash: 2, o: 2, imp: 'scorch' },
+  thunder_gatling:   { s: 'tracer', c: '#ffb050', w: 2, L: .28, imp: 'dust' },
+  magma_lance:       { s: 'beam', c: '#ff5a1a', c2: '#ffe08a', w: 4, wave: 2, life: .5, imp: 'melt' },
+  burst_laser:       { s: 'beam', c: '#ff2a2a', c2: '#ffffff', w: 2.4, dash: 4, life: .35, imp: 'scorch' },
+  barrage_launcher:  { s: 'lob', c: '#ffcf6b', w: 2, h: 120, smoke: 1, imp: 'boom' },
+  sunfall_annihilator:{ s: 'bolt', c: '#ffe27a', c2: '#ffffff', r: 5, n: 1, trail: 1, imp: 'melt' },
+  cyclone_cannon:    { s: 'twin', c: '#ffd27a', w: 1.2, L: .2, o: 3, imp: 'spark' },
+  skyfall_rack:      { s: 'missile', c: '#ff7a4a', wob: .5, smoke: 1, head: 4, imp: 'quake' },
+  // relics
+  ember_lance:       { s: 'beam', c: '#ff7a2a', c2: '#fff6d0', w: 3.6, jag: 4, wave: 1, life: .45, imp: 'melt' },
+  halo_projector:    { s: 'beam', c: '#e9b84a', c2: '#fffbe8', w: 1.2, jag: 3, dash: 2, imp: 'arcs' },
+  sunspear:          { s: 'beam', c: '#ffe27a', c2: '#ffffff', w: 2.2, rings: 4, imp: 'scorch' },
+  phase_blade:       { melee: 'phase', c: '#c9a0ff' },
+  // shoulder mounts
+  shoulder_missiles: { s: 'missile', c: '#ffd27a', wob: 2, smoke: .35, head: 1.8, imp: 'boom' },
+  shoulder_autocannon:{ s: 'twin', c: '#ffe08a', w: 1, L: .22, o: 1, imp: 'spark' },
+  shoulder_las:      { s: 'beam', c: '#ff7070', c2: '#fff0f0', w: 1.1, imp: 'scorch' },
+  flak_battery:      { s: 'tracer', c: '#c8d8ff', w: .8, L: .14, imp: 'pop' }
+};
+// unit classes with built-in weapons (placeholders)
+const FXP_CLS = { infantry: { s: 'tracer', c: '#fff0a0', w: .5, L: .12, imp: 'none' }, vehicle: { s: 'tracer', c: '#ffe08a', w: .8, L: .18, imp: 'spark' }, artillery: { s: 'lob', c: '#ffcf8a', w: 2.6, h: 110, imp: 'quake' } };
+const fxpOf = (u, w) => FXP[WID.get(w)] || FXP_CLS[u.t.cls] || { s: w.fx === 'beam' ? 'beam' : w.fx === 'missile' ? 'missile' : w.fx === 'flame' ? 'flame' : w.fx === 'shell' ? 'shell' : 'tracer', c: FXC[w.fx || 'bullet'][0], w: 1.2 };
 const FXC = { bullet: ['#9fe0ff', '#ffa08f'], shell: ['#ffe2a8', '#ffc28f'], beam: ['#c9f4ff', '#ffb3a8'], missile: ['#ffd27a', '#ffd27a'], blade: ['#ffffff', '#ffffff'], flame: ['#ffb347', '#ffb347'] };
 function pickZone(precise) { const wts = precise ? WR.preciseWeights : WR.zoneWeights; let r = Math.random() * (wts.head + wts.body + wts.legs); for (const z of ['head', 'body', 'legs']) { if ((r -= wts[z]) < 0) return z; } return 'body'; }
 const CRIT = { head: 'sensors hit', body: 'reactor breached', legs: 'actuators hit' };
@@ -583,13 +656,19 @@ function shotFX(u, m, x2, y2, col, i) {
   return shotFX1(u, m, x2, y2, col, i);
 }
 function shotFX1(u, m, x2, y2, col, i, gat) {
-  const w = m.w, o = muzzle(u, m), fx = w.fx || 'bullet', heavy = w.dmg >= 60 || fx === 'beam';
-  if (w.traits.melee) { S.fx.push({ k: 'slash', x: x2, y: y2, a: Math.atan2(y2 - u.y, x2 - u.x), r: u.t.stats.size * .7, t: .25, m: .25 }); return; }
-  const d = Math.hypot(x2 - o.x, y2 - o.y), life = fx === 'beam' ? .3 : fx === 'missile' ? Math.min(.9, .25 + d / 700) : fx === 'flame' ? .35 : fx === 'shell' ? Math.min(.45, .08 + d / 1400) : Math.min(.18, .05 + d / 2600) * (gat ? 1.5 : 1);
-  S.fx.push({ k: 'tr', fx, x1: o.x, y1: o.y, x2, y2, c: col, t: life, m: life, w: fx === 'beam' ? 1.2 + w.dmg / 110 : gat ? (heavy ? 1.8 : 1.1) : heavy ? 2.2 : 1 });
-  S.fx.push({ k: 'flash', x: o.x, y: o.y, a: Math.atan2(y2 - o.y, x2 - o.x), r: (fx === 'beam' ? 3 + w.dmg / 60 : 2.5 + Math.sqrt(w.dmg) * .5) * (gat ? .8 : i ? .85 : 1), c: col, t: gat ? .06 : .12, m: gat ? .06 : .12 });
+  const w = m.w, P = fxpOf(u, w), o = muzzle(u, m), ang = Math.atan2(y2 - o.y, x2 - o.x);
+  if (w.traits.melee || P.melee) { const st = P.melee || 'blade'; S.fx.push({ k: 'slash', st, x: x2, y: y2, a: Math.atan2(y2 - u.y, x2 - u.x), r: u.t.stats.size * (P.big ? .85 : .7), c: P.c || '#fff', t: st === 'fist' || st === 'spike' ? .35 : .28, m: st === 'fist' || st === 'spike' ? .35 : .28 }); if (st === 'fist' || P.big) S.fx.push({ k: 'puff', x: x2, y: y2, r: 5, t: .6, m: .6, c: '#9a8f80', dy: -3 }); return; }
+  const d = Math.hypot(x2 - o.x, y2 - o.y), st = P.s;
+  let life = (st === 'beam' ? .3 : st === 'missile' ? Math.min(1.1, .3 + d / 650) : st === 'lob' ? Math.min(1.4, .5 + d / 700) : st === 'flame' ? .35 : st === 'bolt' ? Math.min(.6, .12 + d / 900) : st === 'shell' ? Math.min(.45, .08 + d / 1400) : Math.min(.18, .05 + d / 2600) * (gat ? 1.5 : 1));
+  if (st === 'beam' && P.life) life = P.life;
+  S.fx.push({ k: 'tr', P, x1: o.x, y1: o.y, x2, y2, c: P.c, t: life, m: life, sd: Math.random() * 1e3 });
+  const fr = (st === 'beam' ? 3 + w.dmg / 60 : 2.5 + Math.sqrt(w.dmg) * .5) * (gat ? .8 : i ? .85 : 1);
+  if (st !== 'lob' || Math.random() < .7) S.fx.push({ k: 'flash', x: o.x, y: o.y, a: ang, r: fr, c: P.c, t: gat ? .06 : .12, m: gat ? .06 : .12 });
   if (gat && Math.random() < .5) S.fx.push({ k: 'puff', x: o.x, y: o.y, r: 1.6, t: .35, m: .35, c: '#8d8a84', dy: -2 });
-  if (fx === 'missile' || (fx === 'shell' && w.dmg >= 150)) S.fx.push({ k: 'puff', x: o.x, y: o.y, r: 3 + w.dmg / 80, t: .8, m: .8, c: '#8d8a84', dy: -4 });
+  if (st === 'missile' || st === 'lob' || (st === 'shell' && w.dmg >= 150)) S.fx.push({ k: 'puff', x: o.x, y: o.y, r: 3 + w.dmg / 80, t: .8, m: .8, c: '#8d8a84', dy: -4 });
+  // the hit itself, when the shot arrives
+  const imp = P.imp || 'spark', arrive = st === 'beam' ? .02 : life * (st === 'tracer' || st === 'twin' || st === 'shell' ? .85 : .95);
+  if (imp !== 'none' && S.fx.length < 350 && (!gat || Math.random() < .5)) S.later.push({ t: arrive, fn: () => S.fx.push({ k: 'imp', st: imp, x: x2, y: y2, a: ang, c: P.c, r: 3 + Math.sqrt(w.dmg) * .45, t: imp === 'quake' || imp === 'melt' ? .7 : .4, m: imp === 'quake' || imp === 'melt' ? .7 : .4, sd: Math.random() * 1e3 }) });
 }
 function fireAtPoint(u, m, P) {
   const w = m.w;
@@ -1187,25 +1266,93 @@ function drawWreck(t2, o) {
   for (let i = 0; i < 22; i++) { const a = r() * 6.283, d = F * (.25 + r() * .7); t2.fillStyle = r() < .15 ? 'rgba(200,90,30,.7)' : r() < .5 ? '#2a2724' : '#4a4540'; t2.fillRect(Math.cos(a) * d, Math.sin(a) * d, 1 + r() * 2.2, 1 + r() * 1.6); }
   t2.restore();
 }
+// draw one shot in its weapon's own style (FXP)
 function drawShot(f, a) {
-  const p = 1 - a, L = (t) => [f.x1 + (f.x2 - f.x1) * t, f.y1 + (f.y2 - f.y1) * t];
+  const P = f.P || { s: 'tracer', c: f.c, w: f.w || 1 }, p = 1 - a, dx = f.x2 - f.x1, dy = f.y2 - f.y1, len = Math.hypot(dx, dy) || 1, nx = -dy / len, ny = dx / len;
+  const L = t => [f.x1 + dx * t, f.y1 + dy * t], W = P.w || 1;
+  const line = (x1, y1, x2, y2, c, w, al) => { g.globalAlpha = al; g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); };
+  const dot = (x, y, r, c, al) => { g.globalAlpha = al; g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
   g.lineCap = 'round';
-  if (f.fx === 'beam') { // glow, then a white-hot core that thins as it fades
-    g.globalAlpha = a * .35; g.strokeStyle = f.c; g.lineWidth = f.w * 4; g.beginPath(); g.moveTo(f.x1, f.y1); g.lineTo(f.x2, f.y2); g.stroke();
-    g.globalAlpha = a; g.strokeStyle = f.c; g.lineWidth = f.w * 1.6; g.stroke(); g.strokeStyle = '#ffffff'; g.lineWidth = Math.max(.6, f.w * .6 * a); g.stroke();
-  } else if (f.fx === 'flame') {
-    const [hx, hy] = L(Math.min(1, p * 1.4));
-    for (let i = 0; i < 3; i++) { g.globalAlpha = a * (.5 - i * .12); g.strokeStyle = ['#ffe08a', '#ff9a3c', '#c2410c'][i]; g.lineWidth = 3 + i * 3; g.beginPath(); g.moveTo(f.x1, f.y1); g.lineTo(hx, hy); g.stroke(); }
-  } else if (f.fx === 'missile') {
-    const [hx, hy] = L(p), [sx, sy] = L(Math.max(0, p - .45));
-    g.globalAlpha = .35 * a + .15; g.strokeStyle = '#a9a49b'; g.lineWidth = 2.4; g.beginPath(); g.moveTo(sx, sy); g.lineTo(hx, hy); g.stroke();
-    g.globalAlpha = 1; g.fillStyle = '#fff3c4'; g.beginPath(); g.arc(hx, hy, 1.4, 0, 7); g.fill(); g.fillStyle = f.c; g.beginPath(); g.arc(hx, hy, 2.6, 0, 7); g.globalAlpha = .5; g.fill();
-  } else { // bullets and shells: a bright streak flying from the muzzle
-    const [hx, hy] = L(Math.min(1, p * 1.1)), [sx, sy] = L(Math.max(0, p * 1.1 - (f.fx === 'shell' ? .18 : .3)));
-    g.globalAlpha = Math.min(1, .4 + a); g.strokeStyle = f.c; g.lineWidth = f.w; g.beginPath(); g.moveTo(sx, sy); g.lineTo(hx, hy); g.stroke();
-    if (f.fx === 'shell') { g.fillStyle = '#fff6dc'; g.beginPath(); g.arc(hx, hy, f.w * .7, 0, 7); g.fill(); }
+  const st = P.s;
+  if (st === 'beam') {
+    const o = P.o || 0, beams = o ? [-o, o] : [0];
+    for (const off of beams) {
+      const ox = nx * off, oy = ny * off;
+      const path = () => { g.beginPath(); g.moveTo(f.x1 + ox, f.y1 + oy);
+        const n = P.jag ? Math.max(4, Math.round(len / 18)) : P.wave ? Math.max(6, Math.round(len / 10)) : 1;
+        for (let i = 1; i <= n; i++) { const t = i / n, [x, y] = L(t); let j = 0;
+          if (P.jag && i < n) j = (Math.random() - .5) * P.jag * 2;
+          if (P.wave && i < n) j += Math.sin(t * 22 + S.time * 40 + f.sd) * P.wave * a;
+          g.lineTo(x + ox + nx * j, y + oy + ny * j); } };
+      if (P.dash) { // pulsed: short bright bolts racing down the line
+        for (let k = 0; k < P.dash; k++) { const t0 = Math.min(1, p * 1.6 - k * .18), t1 = Math.max(0, t0 - .22); if (t0 <= 0) continue;
+          const [x1, y1] = L(t1), [x2, y2] = L(t0); line(x1 + ox, y1 + oy, x2 + ox, y2 + oy, P.c, W * 3.2, .35 * a + .2); line(x1 + ox, y1 + oy, x2 + ox, y2 + oy, P.c2 || '#fff', W, .9); }
+        continue;
+      }
+      g.globalAlpha = a * .35; g.strokeStyle = P.c; g.lineWidth = W * 4; path(); g.stroke();
+      g.globalAlpha = a; g.lineWidth = W * 1.6; g.stroke();
+      g.strokeStyle = P.c2 || '#fff'; g.lineWidth = Math.max(.6, W * .6 * a); path(); g.stroke();
+      if (P.rings) for (let k = 1; k <= P.rings; k++) { const [x, y] = L(k / (P.rings + 1)); g.globalAlpha = a * .7; g.strokeStyle = P.c; g.lineWidth = .7; g.beginPath(); g.ellipse(x + ox, y + oy, W * 1.2 + p * 3, W * 2.6 + p * 5, Math.atan2(dy, dx), 0, 7); g.stroke(); }
+    }
+  } else if (st === 'bolt') { // plasma: a glowing ball with a fading tail
+    const [hx, hy] = L(Math.min(1, p * 1.05)), r = P.r || 2;
+    if (P.trail) { const [tx, ty] = L(Math.max(0, p - .25)); line(tx, ty, hx, hy, P.c, r * 1.4, .35); }
+    const gr = g.createRadialGradient(hx, hy, 0, hx, hy, r * 2.4); gr.addColorStop(0, P.c2 || '#fff'); gr.addColorStop(.35, P.c); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    g.globalAlpha = 1; g.fillStyle = gr; g.beginPath(); g.arc(hx, hy, r * 2.4, 0, 7); g.fill();
+  } else if (st === 'flame') {
+    const [hx, hy] = L(Math.min(1, p * 1.4)), cs = P.cols || ['#ffe08a', '#ff9a3c', '#c2410c'];
+    for (let i = 0; i < 3; i++) { g.globalAlpha = a * (.5 - i * .12); g.strokeStyle = cs[i]; g.lineWidth = (3 + i * 3) * W; g.beginPath(); g.moveTo(f.x1, f.y1); g.lineTo(hx + nx * Math.sin(S.time * 30 + i) * 2, hy + ny * Math.sin(S.time * 30 + i) * 2); g.stroke(); }
+  } else if (st === 'missile') {
+    const wob = t => Math.sin(t * 9 + f.sd) * (P.wob || 0) * Math.sin(t * Math.PI);
+    const pt = t => { const [x, y] = L(t), j = wob(t); return [x + nx * j, y + ny * j]; };
+    const [hx, hy] = pt(p), sm = P.smoke || .45;
+    g.globalAlpha = .3 * a + .15; g.strokeStyle = '#a9a49b'; g.lineWidth = 1.6 + (P.head || 2) * .4; g.beginPath();
+    for (let k = 0; k <= 8; k++) { const t = Math.max(0, p - sm * (1 - k / 8)), [x, y] = pt(t); k ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke();
+    dot(hx, hy, (P.head || 2) * .55, '#fff3c4', 1); dot(hx, hy, P.head || 2.6, P.c, .5);
+  } else if (st === 'lob') { // arcs high over the field, with its shadow on the ground
+    const t = Math.min(1, p * 1.02), [x, y] = L(t), h = Math.sin(t * Math.PI) * Math.min(P.h || 100, len * .5);
+    dot(x, y, (P.w || 2) * .7, '#000', .25);
+    if (P.smoke) { const t0 = Math.max(0, t - .2), [x0, y0] = L(t0), h0 = Math.sin(t0 * Math.PI) * Math.min(P.h || 100, len * .5); line(x0, y0 - h0, x, y - h, '#a9a49b', 1.6, .4); }
+    dot(x, y - h, (P.w || 2) * .55, '#fff6dc', 1); dot(x, y - h, (P.w || 2), P.c, .45);
+  } else { // tracer, twin, shell: bright streaks flying from the muzzle
+    const sl = P.L || (st === 'shell' ? .18 : .3), [hx, hy] = L(Math.min(1, p * 1.1)), [sx, sy] = L(Math.max(0, p * 1.1 - sl));
+    const offs = st === 'twin' ? [-(P.o || 1.5), P.o || 1.5] : [0];
+    for (const o of offs) { line(sx + nx * o, sy + ny * o, hx + nx * o, hy + ny * o, P.c, W * 2.4, .25 * a); line(sx + nx * o, sy + ny * o, hx + nx * o, hy + ny * o, P.c, W * 1.1, Math.min(1, .5 + a)); }
+    if (st === 'shell') { dot(hx, hy, W * .7, '#fff6dc', 1); if (P.smoke) { const [qx, qy] = L(Math.max(0, p * 1.1 - P.smoke)); line(qx, qy, sx, sy, '#b9b2a4', W * .9, .25 * a); } }
   }
-  g.lineCap = 'butt';
+  g.globalAlpha = 1; g.lineCap = 'butt';
+}
+// a melee strike, in the weapon's own style
+function drawSlash(f, a) {
+  const p = 1 - a, c = f.c || '#fff';
+  g.lineCap = 'round'; g.globalAlpha = a;
+  switch (f.st) {
+    case 'claw': for (const o of [-1, 0, 1]) { const ox = Math.cos(f.a + 1.57) * o * f.r * .35, oy = Math.sin(f.a + 1.57) * o * f.r * .35; g.strokeStyle = c; g.lineWidth = 2; g.beginPath(); g.moveTo(f.x + ox - Math.cos(f.a + .5) * f.r * .6, f.y + oy - Math.sin(f.a + .5) * f.r * .6); g.lineTo(f.x + ox + Math.cos(f.a + .5) * f.r * (.6 * p), f.y + oy + Math.sin(f.a + .5) * f.r * (.6 * p)); g.stroke(); } break;
+    case 'fist': g.strokeStyle = c; g.lineWidth = 3 * a; g.beginPath(); g.arc(f.x, f.y, f.r * (.3 + p * .9), 0, 7); g.stroke(); g.globalAlpha = a * .5; g.lineWidth = 1.2; g.beginPath(); g.arc(f.x, f.y, f.r * (.15 + p * 1.4), 0, 7); g.stroke(); break;
+    case 'spike': g.strokeStyle = c; g.lineWidth = 1.6; for (let k = 0; k < 8; k++) { const an = f.a + (k - 3.5) * .35, r0 = f.r * .15, r1 = f.r * (.4 + p * .7); g.beginPath(); g.moveTo(f.x + Math.cos(an) * r0, f.y + Math.sin(an) * r0); g.lineTo(f.x + Math.cos(an) * r1, f.y + Math.sin(an) * r1); g.stroke(); } break;
+    case 'thrust': { const bx = f.x - Math.cos(f.a) * f.r * 1.4, by = f.y - Math.sin(f.a) * f.r * 1.4; g.strokeStyle = c; g.lineWidth = 2.6 * a; g.beginPath(); g.moveTo(bx, by); g.lineTo(f.x + Math.cos(f.a) * f.r * .4 * p, f.y + Math.sin(f.a) * f.r * .4 * p); g.stroke(); g.fillStyle = '#fff'; g.beginPath(); g.arc(f.x, f.y, 2.5 * a + 1, 0, 7); g.fill(); break; }
+    case 'axe': g.strokeStyle = '#fff'; g.lineWidth = 3.4; g.beginPath(); g.arc(f.x, f.y, f.r * 1.1, f.a - 2 + p * 1.2, f.a + p * 2); g.stroke(); g.strokeStyle = c; g.lineWidth = 1.6; g.beginPath(); g.arc(f.x, f.y, f.r * .95, f.a - 1.6 + p, f.a + p * 1.8); g.stroke(); break;
+    case 'saw': g.strokeStyle = c; g.lineWidth = 2; g.setLineDash([2, 2]); g.lineDashOffset = -S.time * 60; g.beginPath(); g.arc(f.x, f.y, f.r, f.a - 1.4 + p * .6, f.a + p * 1.4); g.stroke(); g.setLineDash([]); for (let k = 0; k < 4; k++) { const an = f.a + (Math.random() - .5) * 2, rr = f.r * (.8 + Math.random() * .6); g.fillStyle = '#ffd36b'; g.fillRect(f.x + Math.cos(an) * rr, f.y + Math.sin(an) * rr, 1.2, 1.2); } break;
+    case 'phase': g.strokeStyle = c; g.shadowColor = c; g.shadowBlur = 8; g.lineWidth = 2.4; g.beginPath(); g.arc(f.x, f.y, f.r, f.a - 1.8 + p, f.a + p * 1.8); g.stroke(); g.shadowBlur = 0; g.strokeStyle = '#fff'; g.lineWidth = 1; g.stroke(); break;
+    default: g.strokeStyle = '#fff'; g.lineWidth = 2.2; g.beginPath(); g.arc(f.x, f.y, f.r, f.a - 1.6 + p * .8, f.a + p * 1.6); g.stroke(); g.strokeStyle = c; g.lineWidth = 1; g.beginPath(); g.arc(f.x, f.y, f.r * .8, f.a - 1.2, f.a + 1.2); g.stroke();
+  }
+  g.globalAlpha = 1; g.lineCap = 'butt';
+}
+// what a shot looks like where it lands
+function drawImpact(f, a) {
+  const p = 1 - a, r = f.r;
+  switch (f.st) {
+    case 'spark': g.strokeStyle = f.c; g.lineWidth = .8; g.globalAlpha = a; for (let k = 0; k < 4; k++) { const an = f.a + Math.PI + (k - 1.5) * .5 + Math.sin(f.sd + k) * .3, l = r * (.4 + p); g.beginPath(); g.moveTo(f.x, f.y); g.lineTo(f.x + Math.cos(an) * l, f.y + Math.sin(an) * l); g.stroke(); } break;
+    case 'pop': g.globalAlpha = a * .7; g.fillStyle = '#d8dde6'; g.beginPath(); g.arc(f.x, f.y, r * (.4 + p * .6), 0, 7); g.fill(); break;
+    case 'dust': g.globalAlpha = a * .5; g.fillStyle = '#a3967f'; for (let k = 0; k < 3; k++) { g.beginPath(); g.arc(f.x + Math.cos(f.sd + k * 2) * r * .5 * p, f.y + Math.sin(f.sd + k * 2) * r * .5 * p, r * (.4 + p * .5), 0, 7); g.fill(); } g.globalAlpha = a; g.fillStyle = '#ffd9a0'; g.beginPath(); g.arc(f.x, f.y, r * .35 * a, 0, 7); g.fill(); break;
+    case 'scorch': { g.globalAlpha = a; const gr = g.createRadialGradient(f.x, f.y, 0, f.x, f.y, r); gr.addColorStop(0, '#fff'); gr.addColorStop(.4, f.c); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.beginPath(); g.arc(f.x, f.y, r, 0, 7); g.fill(); break; }
+    case 'arcs': g.strokeStyle = f.c; g.lineWidth = 1; g.globalAlpha = a; for (let k = 0; k < 3; k++) { let x = f.x, y = f.y; g.beginPath(); g.moveTo(x, y); for (let j = 0; j < 4; j++) { x += (Math.random() - .5) * r * 1.2; y += (Math.random() - .5) * r * 1.2; g.lineTo(x, y); } g.stroke(); } break;
+    case 'plasma': { g.globalAlpha = a; const R = r * (1 + p); const gr = g.createRadialGradient(f.x, f.y, 0, f.x, f.y, R); gr.addColorStop(0, '#f0fdff'); gr.addColorStop(.5, f.c); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.beginPath(); g.arc(f.x, f.y, R, 0, 7); g.fill(); break; }
+    case 'melt': { g.globalAlpha = a; const R = r * (1.2 + p * .8); const gr = g.createRadialGradient(f.x, f.y, 0, f.x, f.y, R); gr.addColorStop(0, '#fffbe0'); gr.addColorStop(.3, f.c); gr.addColorStop(.7, 'rgba(120,30,10,.5)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.beginPath(); g.arc(f.x, f.y, R, 0, 7); g.fill(); break; }
+    case 'quake': g.globalAlpha = a * .8; g.strokeStyle = '#d9c7a0'; g.lineWidth = 2; g.beginPath(); g.arc(f.x, f.y, r * (1 + p * 3), 0, 7); g.stroke(); g.globalAlpha = a * .4; g.lineWidth = 1; g.beginPath(); g.arc(f.x, f.y, r * (.5 + p * 2), 0, 7); g.stroke(); break;
+    case 'boom': g.globalAlpha = a; g.fillStyle = '#ffd27a'; g.beginPath(); g.arc(f.x, f.y, r * (.5 + p * .5), 0, 7); g.fill(); break;
+  }
+  g.globalAlpha = 1;
 }
 function drawWeather(now) {
   const k = S.wx; if (!S.map || !k || k === 'clear') return;
@@ -1308,7 +1455,8 @@ function render() {
       g.globalAlpha = Math.min(1, f.t * 2); g.save(); g.translate(px, py - h); g.rotate(f.rot + f.vr * (1 - dr) / 2.2);
       g.fillStyle = f.c; g.fillRect(-f.s / 2, -f.s / 3, f.s, f.s * .66); g.restore();
       if (f.fire && e < .8) { g.globalAlpha = (.8 - e) * .9; g.fillStyle = '#ffb347'; g.beginPath(); g.arc(px, py - h, 1.4, 0, 7); g.fill(); } }
-    else if (f.k === 'slash') { g.globalAlpha = a; g.strokeStyle = '#fff'; g.lineWidth = 2.2; g.beginPath(); g.arc(f.x, f.y, f.r, f.a - 1.6 + (1 - a) * .8, f.a + (1 - a) * 1.6); g.stroke(); g.strokeStyle = '#ffd9a0'; g.lineWidth = 1; g.beginPath(); g.arc(f.x, f.y, f.r * .8, f.a - 1.2, f.a + 1.2); g.stroke(); }
+    else if (f.k === 'slash') drawSlash(f, a);
+    else if (f.k === 'imp') drawImpact(f, a);
     else if (f.k === 'boom') { // fireball: white-hot core, orange body, dark smoke rolling outward as it fades
       const R = f.r * (1.25 - a * .75);
       g.globalAlpha = Math.min(1, (1 - a) * 1.6) * .5; const sm = g.createRadialGradient(f.x, f.y, R * .5, f.x, f.y, R * 1.25); sm.addColorStop(0, 'rgba(50,44,38,0)'); sm.addColorStop(.6, 'rgba(50,44,38,.8)'); sm.addColorStop(1, 'rgba(50,44,38,0)'); g.fillStyle = sm; g.beginPath(); g.arc(f.x, f.y, R * 1.25, 0, 7); g.fill();
@@ -1611,6 +1759,6 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 resize(); requestAnimationFrame(frame);
-const API = window.GameAPI = { get S() { return S; }, start, step: (dt, n = 1) => { for (let i = 0; i < n && S && !S.over; i++) update(dt); }, startDirect, endDirect, muzzle, keys, mouse, toWorld, centerOn, view, planCohorts, COT, coMin, portrait, TYPES, opt, rankOf: rr => { const u = { t: TYPES[rr.type], kills: rr.kills || 0, wins: rr.wins || 0, bat: rr.bat || 0, relic: rr.relic }; return { titan: isTitan(u), rank: trank(u), name: TITAN_RANKS[trank(u)].name, next: (TITAN_RANKS[trank(u) + 1] || {}).at, xp: txp(u), power: power(u) }; }, RELIC, onEnd: null, onQuit: null, get speed() { return speed; }, set speed(v) { speed = v; markSpeed(); } };
+const API = window.GameAPI = { get S() { return S; }, start, step: (dt, n = 1) => { for (let i = 0; i < n && S && !S.over; i++) update(dt); }, startDirect, endDirect, muzzle, fx: (u, m, x, y, c, i) => shotFX1(u, m, x, y, c, i), keys, mouse, toWorld, centerOn, view, planCohorts, COT, coMin, portrait, TYPES, opt, rankOf: rr => { const u = { t: TYPES[rr.type], kills: rr.kills || 0, wins: rr.wins || 0, bat: rr.bat || 0, relic: rr.relic }; return { titan: isTitan(u), rank: trank(u), name: TITAN_RANKS[trank(u)].name, next: (TITAN_RANKS[trank(u) + 1] || {}).at, xp: txp(u), power: power(u) }; }, RELIC, onEnd: null, onQuit: null, get speed() { return speed; }, set speed(v) { speed = v; markSpeed(); } };
 window.__game = API;
 }
