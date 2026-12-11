@@ -310,7 +310,7 @@ function start(th, o = {}) {
   S.mods = o.mods || null; S.air = [];
   // the enemy's air: a strike run or two a battle, more in big fights
   S.esup = { air: o.camp ? (o.eships >= 3 ? 2 : 1) : 2, art: 2 }; S.eAirT = 70 + Math.random() * 40; S.eArtT = 140 + Math.random() * 60;
-  S.sup = { artillery: 3, orbital: S.camp && o.support ? o.support.bomb || 0 : 0, airstrike: S.camp ? (o.support ? o.support.air || 0 : 0) : 2 }; S.supCd = { artillery: 0, orbital: 0, airstrike: 0 };
+  S.sup = { artillery: 3 + (o.artBonus || 0), orbital: S.camp && o.support ? o.support.bomb || 0 : 0, airstrike: S.camp ? (o.support ? o.support.air || 0 : 0) : 2 }; S.supCd = { artillery: 0, orbital: 0, airstrike: 0 };
   S.cap = S.camp ? { player: shipCap(o.ships), enemy: shipCap(o.eships) } : { player: o.cap || BC.quick, enemy: o.cap || BC.quick };
   S.orbit = []; S.eorbit = [];
   const mine = S.camp ? splitOrbit(all, S.orbit) : all;
@@ -332,6 +332,7 @@ function start(th, o = {}) {
   if (o.map && o.map.forts) for (const f of o.map.forts) { const n = addFort(f.k, f.x, f.y, 'player', true, f.a); if (f.hp != null && n.k === 'bunker') n.hp = f.hp; }
   if (o.map && o.map.craters) for (const c of o.map.craters) crater(c.x, c.y, c.r / 1.6);
   if (S.th === 'ground' && S.role === 'attack' && !S.forts.some(f => f.k === 'trench')) preFortify('enemy');
+  if (S.th === 'ground' && o.prefort && !S.forts.some(f => f.k === 'trench')) preFortify('player'); // a Bastion World is dug in already
   S.sel = S.units.filter(u => u.team === 'player');
   const wxN = S.map ? ` · ${S.map.name} · ${TM.WEATHER[S.wx].name}` : '';
   $('thName').textContent = (o.title || sc.name) + wxN;
