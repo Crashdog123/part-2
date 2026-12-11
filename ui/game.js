@@ -47,6 +47,7 @@ const R = (x, y, w, h) => `M${x} ${y}h${w}v${h}h${-w}Z`;
 const SPR = 25; // sprite frame size in unit-scale space (size/10 per unit)
 const isWalker = cls => /strider|frame/.test(cls);
 const mixCache = {};
+const wpaint = h => paint(h); // shapeSVG's own 'paint' argument hides this function
 function paint(hex) { // team colour weathered toward gunmetal for the walkers
   if (mixCache[hex]) return mixCache[hex];
   const n = parseInt(hex.slice(1), 16), c = [n >> 16, (n >> 8) & 255, n & 255], g = [88, 94, 100];
@@ -152,7 +153,7 @@ function shapeSVG(t, team, rot, paint) {
   if (window.Sprites && Sprites.light && /^(vehicle|artillery|infantry)$/.test(t.cls)) return `<g transform="rotate(${rot})"><image href="${Sprites.url('light:' + ({ vehicle: 'buggy', artillery: 'arty', infantry: 'inf' })[t.cls], COL[team], paint)}" x="-18" y="-18" width="36" height="36"/></g>`;
   if (window.Sprites && Sprites.tank && t.cls === 'tank') return `<g transform="rotate(${rot})"><image href="${Sprites.url('tank:' + (t.look || 'std') + ':full', COL[team], paint)}" x="-19" y="-19" width="38" height="38"/></g>`;
   const k = /strider|warframe/.test(t.cls) ? (t.cls === 'warframe' ? .72 : .8) : 1;
-  return `<g transform="rotate(${rot}) scale(${k})">` + parts(pcls(t), fullN(t)).map(([d, r]) => `<path d="${d}" fill="${r === 't' ? (isWalker(t.cls) ? paint(COL[team]) : COL[team]) : COL[r]}"/>`).join('') + '</g>';
+  return `<g transform="rotate(${rot}) scale(${k})">` + parts(pcls(t), fullN(t)).map(([d, r]) => `<path d="${d}" fill="${r === 't' ? (isWalker(t.cls) ? wpaint(COL[team]) : COL[team]) : COL[r]}"/>`).join('') + '</g>';
 }
 const craftPics = {};
 function portrait(t, team, paint) {
