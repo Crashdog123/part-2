@@ -484,7 +484,7 @@ function endTurn() {
       e.at = nx; const n = C.nodes[nx];
       if (onGround(nx).length) { const c = invade(n, e); msg.push(`<b class="bad">An enemy fleet landed ${e.units.length} troops on ${esc(n.name)}, in ${esc(c.name)}.</b>`); break; }
       if (eTotal(n)) { garrison(n, e); break; } // reinforces its own troops already on the ground
-      if (n.own !== 'enemy') { msg.push(`<span class="bad">${esc(n.name)} fell to the enemy.</span>`); n.own = 'enemy'; if (n.sec) n.sec.forEach(c => c.own = 'enemy'); if (n.hq === 'player') { C.done = 'lost'; msg.push('<b class="bad">Your Home World has fallen. The campaign is lost.</b>'); } }
+      if (n.own !== 'enemy') { msg.push(`<span class="bad">${esc(n.name)} fell to the enemy.</span>`); n.own = 'enemy'; if (n.sec) n.sec.forEach(c => { if (!c.water) c.own = 'enemy'; }); if (n.hq === 'player') { C.done = 'lost'; msg.push('<b class="bad">Your Home World has fallen. The campaign is lost.</b>'); } }
     }
   }
   const every = held('forge', 'enemy').length >= 2 ? 1 : 2;
@@ -587,8 +587,8 @@ function showShip() {
 const SECW = 1000, SECH = 620, SECA = ['Ashfall', 'Cinder', 'Hollow', 'Iron', 'Saltmarsh', 'Gallows', 'Kiln', 'Sable', 'Pyre', 'Vigil', 'Rust', 'Grave', 'Ember', 'Thorn', 'Glass', 'Vesper', 'Bleak', 'Mourn', 'Cobalt', 'Lantern'], SECB = ['Ridge', 'Basin', 'Spire', 'Causeway', 'Delta', 'Reach', 'Mesa', 'Gate', 'Flats', 'Steppe', 'Crags', 'Hold', 'Trench', 'Narrows', 'Fields', 'Works'];
 // cells are a Voronoi split of the planet face; each edge remembers which neighbour cut it, which gives adjacency
 function makeSectors(n) {
-  // 15 to 20 sectors: more for richer worlds and capitals. Points are spread by best-candidate sampling
-  const r = rng(n.id * 977 + (n.mapSeed || 1)), K = 14 + n.stars + (n.hq ? 3 : 0), pts = [];
+  // 20 to 26 sectors: more for richer worlds and capitals. Points are spread by best-candidate sampling
+  const r = rng(n.id * 977 + (n.mapSeed || 1)), K = 20 + n.stars + (n.hq ? 3 : 0), pts = [];
   for (let i = 0; i < K; i++) { let best = null, bd = -1; for (let k = 0; k < 24; k++) { const c = { x: 40 + r() * (SECW - 80), y: 40 + r() * (SECH - 80) }, d = pts.reduce((m, q) => Math.min(m, (q.x - c.x) ** 2 + (q.y - c.y) ** 2), 1e12); if (d > bd) { bd = d; best = c; } } pts.push(best); }
   const used = new Set(), names = pts.map(() => { let nm; do nm = SECA[Math.floor(r() * SECA.length)] + ' ' + SECB[Math.floor(r() * SECB.length)]; while (used.has(nm)); used.add(nm); return nm; });
   const cells = pts.map((p, i) => {
@@ -605,10 +605,52 @@ function makeSectors(n) {
     return { id: i, name: names[i % names.length], vp: 1 + Math.floor(r() * 3), x: Math.round(cx), y: Math.round(cy), poly: poly.map(v => [Math.round(v.x), Math.round(v.y)]), nb: [...new Set(poly.map(v => v.t).filter(t => t >= 0))], own: n.own };
   });
   cells.forEach(c => c.nb.forEach(j => { if (!cells[j].nb.includes(c.id)) cells[j].nb.push(c.id); }));
+  waterways(n, cells, r);
   return cells;
 }
-// older saves made 5 to 8 sectors; remake them at the new size while nobody stands on them
-const secs = n => { if (n.sec && n.sec.length < 15 && !onGround(n.id).length && !eTotal(n)) n.sec = null; if (!n.sec) n.sec = makeSectors(n); if (!n.sec[0].ter) tactics(n, n.sec); return n.sec; };
+// the edge two neighbouring cells share: their common corners
+function sharedEdge(a, b) { const pts = a.poly.filter(([x, y]) => b.poly.some(([u, v]) => Math.abs(u - x) < 3 && Math.abs(v - y) < 3)); return pts.length >= 2 ? [pts[0], pts[pts.length - 1]] : null; }
+function landLinked(cells) { // every land cell reachable from the first one
+  const land = cells.filter(c => !c.water); if (!land.length) return true;
+  const seen = new Set([land[0].id]), q = [land[0].id];
+  while (q.length) cells[q.pop()].nb.forEach(j => { if (!cells[j].water && !seen.has(j)) { seen.add(j); q.push(j); } });
+  return seen.size === land.length;
+}
+// some worlds have an ocean along one side, a river with two or three crossings, or both. Water cells can't be
+// entered; a river cuts the links between the cells either side of it except at its bridges
+function waterways(n, cells, r) {
+  const x = r(), ocean = x < .25 || (x > .85), river = (x >= .25 && x < .6) || x > .85;
+  const unlink = (a, b) => { a.nb = a.nb.filter(j => j !== b.id); b.nb = b.nb.filter(j => j !== a.id); };
+  if (ocean) {
+    const edge = c => c.poly.some(([x, y]) => x <= 0 || y <= 0 || x >= SECW || y >= SECH), side = Math.floor(r() * 4);
+    const score = c => [c.x, c.y, SECW - c.x, SECH - c.y][side];
+    const sea = [cells.filter(edge).sort((a, b) => score(a) - score(b))[0]], want = 3 + Math.floor(r() * 3);
+    sea[0].water = 1;
+    while (sea.length < want) {
+      const next = cells.filter(c => !c.water && edge(c) && c.nb.some(j => cells[j].water)).sort((a, b) => score(a) - score(b))[0];
+      if (!next) break; next.water = 1; if (!landLinked(cells)) { delete next.water; break; } sea.push(next);
+    }
+    cells.forEach(c => { if (c.water) { c.own = 'water'; [...c.nb].forEach(j => unlink(c, cells[j])); c.nb = []; } });
+  }
+  if (river) {
+    // a wandering line from one side of the map to the other; each cell is on its left or right bank
+    const vert = r() < .5, a0 = (vert ? SECW : SECH) * (.3 + r() * .4), amp = 60 + r() * 70, f = .004 + r() * .004, ph = r() * 6.28;
+    const bank = c => vert ? Math.sign(c.x - (a0 + amp * Math.sin(c.y * f + ph))) : Math.sign(c.y - (a0 + amp * Math.sin(c.x * f + ph)));
+    const cross = [];
+    cells.forEach(a => { if (a.water) return; a.nb.forEach(j => { const b = cells[j]; if (j > a.id && !b.water && bank(a) !== bank(b)) cross.push([a, b]); }); });
+    if (cross.length >= 3) {
+      cross.sort(() => r() - .5);
+      const bridges = cross.slice(0, 2 + (cross.length > 9 ? 1 : 0));
+      n.river = cross.map(([a, b]) => ({ a: a.id, b: b.id, e: sharedEdge(a, b), br: bridges.some(q => q[0] === a && q[1] === b) ? 1 : 0 })).filter(x => x.e);
+      cross.forEach(([a, b]) => { if (!bridges.some(q => q[0] === a && q[1] === b)) unlink(a, b); });
+      if (!landLinked(cells)) { // never cut the planet in two: put a link back and call it a ford
+        for (const q of n.river) if (!q.br) { cells[q.a].nb.push(q.b); cells[q.b].nb.push(q.a); q.br = 2; if (landLinked(cells)) break; }
+      }
+    }
+  }
+}
+// older saves made fewer sectors; remake them at the new size while nobody stands on them
+const secs = n => { if (n.sec && n.sec.length < 20 && !onGround(n.id).length && !eTotal(n)) { n.sec = null; delete n.river; } if (!n.sec) n.sec = makeSectors(n); if (!n.sec[0].ter) tactics(n, n.sec); return n.sec; };
 // ---------- planet tactics ----------
 // terrain decides the battlefield and how well a sector defends; key sectors are worth planning around
 const TER = {
@@ -616,6 +658,7 @@ const TER = {
   hills:  { name: 'Hills', biome: 'desert', taken: .85, c: '#b08a5a', desc: 'Defenders take 15% less damage.' },
   city:   { name: 'City', biome: 'urban', taken: .85, c: '#9aa6b2', desc: 'Urban battlefield. Defenders take 15% less damage.' },
   forest: { name: 'Forest', biome: 'forest', taken: .95, c: '#6f9a5a', hide: true, desc: 'Forest battlefield. Troops here are hidden unless your troops are next to it.' },
+  water:  { name: 'Water', biome: 'desert', taken: 1, c: '#4a90c0', desc: 'Sea. No army can cross it.' },
   wastes: { name: 'Wastes', biome: 'desert', taken: 1, c: '#a08f7a', slow: true, desc: 'Marching in costs 2 moves.' }
 };
 const FEAT = {
@@ -624,16 +667,16 @@ const FEAT = {
   bastion: { name: 'Bastion', g: '▣', vp: 2, desc: 'Defenders here take 25% less damage.' }
 };
 function tactics(n, cs) {
-  const r = rng(n.id * 331 + cs.length), tk = Object.keys(TER), w = [3, 2, 2, 2, 1];
-  cs.forEach(c => { let x = r() * 10, i = 0; while ((x -= w[i]) > 0) i++; c.ter = tk[i]; });
+  const r = rng(n.id * 331 + cs.length), tk = ['plains', 'hills', 'city', 'forest', 'wastes'], w = [3, 2, 2, 2, 1];
+  cs.forEach(c => { let x = r() * 10, i = 0; while ((x -= w[i]) > 0) i++; c.ter = c.water ? 'water' : tk[i]; });
   // the middle of the planet tends to be the city; ports sit inland, so landing deep needs one
-  const mid = cs.slice().sort((a, b) => Math.hypot(a.x - SECW / 2, a.y - SECH / 2) - Math.hypot(b.x - SECW / 2, b.y - SECH / 2));
+  const mid = cs.filter(c => !c.water).sort((a, b) => Math.hypot(a.x - SECW / 2, a.y - SECH / 2) - Math.hypot(b.x - SECW / 2, b.y - SECH / 2));
   mid[0].ter = 'city';
   const inland = mid.filter(c => !edgeCell(c)), pick = (list, k, f) => list.filter(c => !c.feat).sort(() => r() - .5).slice(0, k).forEach(c => { c.feat = f; c.vp = FEAT[f].vp; });
-  pick(inland, 1 + (n.stars >= 2 ? 1 : 0), 'port'); pick(cs, 2, 'works'); pick(mid.slice(0, 6), 1 + (n.hq ? 1 : 0), 'bastion');
+  pick(inland, 1 + (n.stars >= 2 ? 1 : 0), 'port'); pick(cs.filter(c => !c.water), 2, 'works'); pick(mid.slice(0, 6), 1 + (n.hq ? 1 : 0), 'bastion');
 }
 // you can land on ground you hold, on the planet edge, or at a spaceport; an assault from orbit only on the edge or a spaceport
-const dropOK = (c, assault) => assault ? edgeCell(c) || c.feat === 'port' : c.own === 'player' || edgeCell(c) || c.feat === 'port';
+const dropOK = (c, assault) => c.water ? false : assault ? edgeCell(c) || c.feat === 'port' : c.own === 'player' || edgeCell(c) || c.feat === 'port';
 // march cost into a sector
 const mcost = c => TER[c.ter] && TER[c.ter].slow ? 2 : 1;
 // attackers get +10% damage for each other sector of theirs next to the target that has troops in it, up to +30%
@@ -657,7 +700,7 @@ const secCount = (n, side) => secs(n).filter(c => c.own === side).length;
 function defSec(n) {
   const cs = secs(n), d = c => Math.hypot(c.x - SECW / 2, c.y - SECH / 2);
   const mine = cs.filter(c => c.own === 'player' && !eIn(n, c.id).length);
-  return (mine.length ? mine : cs).slice().sort((a, b) => d(a) - d(b))[0].id;
+  return (mine.length ? mine : cs.filter(c => !c.water)).slice().sort((a, b) => d(a) - d(b))[0].id;
 }
 const secOf = u => { const n = C.nodes[u.at]; if (u.sec == null || !secs(n)[u.sec]) u.sec = defSec(n); return u.sec; };
 const armyIn = (n, s) => onGround(n.id).filter(u => secOf(u) === s);
@@ -671,7 +714,7 @@ function supplied(n, side) {
 }
 // an enemy fleet dug in on a planet: its troops spread over the sectors in stacks of about four
 function garrison(n, e) {
-  const cs = secs(n); if (n.own !== 'player') { n.own = 'enemy'; cs.forEach(c => { if (!armyIn(n, c.id).length) c.own = 'enemy'; }); }
+  const cs = secs(n); if (n.own !== 'player') { n.own = 'enemy'; cs.forEach(c => { if (!c.water && !armyIn(n, c.id).length) c.own = 'enemy'; }); }
   n.eg = n.eg || {};
   const free = cs.filter(c => c.own === 'enemy').sort(() => Math.random() - .5), k = Math.max(1, Math.min(free.length, Math.ceil(e.units.length / 4)));
   e.units.forEach((id, i) => { const c = free[i % k]; (n.eg[c.id] = n.eg[c.id] || []).push(id); });
@@ -680,7 +723,7 @@ function garrison(n, e) {
 // an enemy fleet invading: it lands everything on one edge sector, as far as it can from your troops
 function invade(n, e) {
   const cs = secs(n), mine = onGround(n.id).map(secOf), far = c => mine.reduce((m, s) => Math.min(m, Math.hypot(cs[s].x - c.x, cs[s].y - c.y)), 1e9);
-  const c = cs.filter(c => edgeCell(c) && !mine.includes(c.id)).sort((a, b) => far(b) - far(a))[0] || cs[0];
+  const c = cs.filter(c => !c.water && edgeCell(c) && !mine.includes(c.id)).sort((a, b) => far(b) - far(a))[0] || cs[0];
   c.own = 'enemy'; n.eg = n.eg || {}; (n.eg[c.id] = n.eg[c.id] || []).push(...e.units);
   C.efleets = C.efleets.filter(x => x !== e);
   return c;
@@ -691,10 +734,10 @@ function settle(n, msg) {
   const mine = onGround(n.id).length, theirs = eTotal(n);
   if (!theirs && n.eg) delete n.eg;
   if (!theirs && (mine || orbit(n.id).length)) {
-    n.sec.forEach(c => c.own = 'player');
+    n.sec.forEach(c => { if (!c.water) c.own = 'player'; });
     if (n.own !== 'player') { n.own = 'player'; msg.push(`<b class="good">${esc(n.name)} is yours: no enemy troops are left on it.</b>`); const fnd = searchForge(n); if (fnd) msg.push(fnd); if (n.hq === 'enemy') { C.done = 'won'; msg.push('<b class="good">Enemy capital taken. The campaign is won.</b>'); } }
   } else if (theirs && !mine) {
-    n.sec.forEach(c => c.own = 'enemy');
+    n.sec.forEach(c => { if (!c.water) c.own = 'enemy'; });
     if (n.own === 'player') { n.own = 'enemy'; msg.push(`<b class="bad">${esc(n.name)} fell: you have no troops left on it.</b>`); if (n.hq === 'player') { C.done = 'lost'; msg.push('<b class="bad">Your Home World has fallen. The campaign is lost.</b>'); } }
   }
 }
@@ -736,13 +779,14 @@ function showGround() {
   const canGo = gto != null ? ready.filter(u => eIn(n, gto).length || (u.gm ?? GM()) >= mcost(cs[gto])) : [];
   const fill = c => c.own === 'player' ? cl.p : c.own === 'enemy' ? cl.e : '#59646e';
   const mark = (c, k, col, dy) => k ? `<g transform="translate(${c.x + dy},${c.y + 30})"><rect x="-17" y="-10" width="34" height="20" rx="3" fill="#05080f" stroke="${col}" stroke-width="2"/><text y="5" text-anchor="middle" fill="${col}" font-size="13" font-weight="700">${k}</text></g>` : '';
-  const svg = `<svg id="ssvg" viewBox="-10 -10 ${SECW + 20} ${SECH + 20}" preserveAspectRatio="xMidYMid meet"><defs><pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="8" fill="#ffffff14"/></pattern></defs><rect x="0" y="0" width="${SECW}" height="${SECH}" fill="#0c1218" stroke="#2a3640"/>
-    ${cs.map(c => { const on = c.id === gsel, go = gsel != null && ready.length && cs[gsel].nb.includes(c.id), tg = c.id === gto, fight = pend.some(p => p.sec === c.id), uns = c.own === 'player' && !sp.has(c.id);
+  const svg = `<svg id="ssvg" viewBox="-10 -10 ${SECW + 20} ${SECH + 20}" preserveAspectRatio="xMidYMid meet"><defs><pattern id="waves" width="40" height="16" patternUnits="userSpaceOnUse"><path d="M0 8q10-6 20 0t20 0" fill="none" stroke="#5fa0cc" stroke-opacity=".35" stroke-width="1.5"/></pattern><pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="8" fill="#ffffff14"/></pattern></defs><rect x="0" y="0" width="${SECW}" height="${SECH}" fill="#0c1218" stroke="#2a3640"/>
+    ${cs.filter(c => c.water).map(c => `<polygon points="${c.poly.map(v => v.join(',')).join(' ')}" fill="#17405f" stroke="#0c1218" stroke-width="3"/><polygon points="${c.poly.map(v => v.join(',')).join(' ')}" fill="url(#waves)" pointer-events="none"/><text x="${c.x}" y="${c.y}" text-anchor="middle" fill="#7fb6dc" font-family="Chakra Petch" font-size="13" font-style="italic" opacity=".8">open sea</text>`).join('')}
+    ${cs.filter(c => !c.water).map(c => { const on = c.id === gsel, go = gsel != null && ready.length && cs[gsel].nb.includes(c.id), tg = c.id === gto, fight = pend.some(p => p.sec === c.id), uns = c.own === 'player' && !sp.has(c.id);
       return `<g data-sec="${c.id}" style="cursor:pointer"><polygon points="${c.poly.map(v => v.join(',')).join(' ')}" fill="${fill(c)}" fill-opacity="${on ? .55 : tg ? .45 : .22}" stroke="${on || tg ? '#f2c14e' : fight ? '#ff5a4e' : '#0c1218'}" stroke-width="${on || tg ? 5 : fight ? 4 : 3}" stroke-linejoin="round" ${go && !tg ? 'stroke-dasharray="10 6"' : ''}/>${TER[c.ter].hide || c.ter === 'hills' || c.ter === 'wastes' ? `<polygon points="${c.poly.map(v => v.join(',')).join(' ')}" fill="url(#hatch)" pointer-events="none"/>` : ''}
       <text x="${c.x}" y="${c.y - 6}" text-anchor="middle" fill="#e6edf2" font-family="Chakra Petch" font-size="14" font-weight="600" paint-order="stroke" stroke="#05080f" stroke-width="4">${esc(c.name)}</text>
       <text x="${c.x}" y="${c.y + 10}" text-anchor="middle" fill="#c7d0d8" font-size="11" paint-order="stroke" stroke="#05080f" stroke-width="3"><tspan fill="${TER[c.ter].c}">${TER[c.ter].name}</tspan> · ${c.vp} VP${uns ? ' · <tspan fill="#ff7a6b" font-weight="700">UNSUPPLIED</tspan>' : ''}</text>
       ${c.feat ? `<g transform="translate(${c.x},${c.y - 34})"><circle r="12" fill="#05080f" stroke="#f2c14e" stroke-width="2"/><text y="5" text-anchor="middle" fill="#f2c14e" font-size="14" font-weight="700">${FEAT[c.feat].g}</text></g>` : ''}
-      ${mark(c, armyIn(n, c.id).length, cl.p, eIn(n, c.id).length ? -20 : 0)}${mark(c, eIn(n, c.id).length ? (hiddenE(n, c) ? '?' : eIn(n, c.id).length) : 0, cl.e, armyIn(n, c.id).length ? 20 : 0)}${fight ? `<text x="${c.x}" y="${c.y - 24}" text-anchor="middle" font-size="18">⚔</text>` : ''}</g>`; }).join('')}</svg>`;
+      ${mark(c, armyIn(n, c.id).length, cl.p, eIn(n, c.id).length ? -20 : 0)}${mark(c, eIn(n, c.id).length ? (hiddenE(n, c) ? '?' : eIn(n, c.id).length) : 0, cl.e, armyIn(n, c.id).length ? 20 : 0)}${fight ? `<text x="${c.x}" y="${c.y - 24}" text-anchor="middle" font-size="18">⚔</text>` : ''}</g>`; }).join('')}${(n.river || []).map(q => { const [[x1, y1], [x2, y2]] = q.e; return `<line pointer-events="none" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#0a2233" stroke-width="18" stroke-linecap="round"/>`; }).join('')}${(n.river || []).map(q => { const [[x1, y1], [x2, y2]] = q.e; return `<line pointer-events="none" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#3b82b8" stroke-width="12" stroke-linecap="round"/>`; }).join('')}${(n.river || []).filter(q => q.br).map(q => { const [[x1, y1], [x2, y2]] = q.e, mx = (x1 + x2) / 2, my = (y1 + y2) / 2, a = Math.atan2(y2 - y1, x2 - x1) * 180 / Math.PI; return q.br === 2 ? `<g transform="translate(${mx},${my}) rotate(${a})" pointer-events="none"><rect x="-12" y="-9" width="24" height="18" rx="6" fill="#8fc3e6" opacity=".7"/><text y="4" text-anchor="middle" font-size="9" fill="#0c1218" transform="rotate(${-a})">FORD</text></g>` : `<g transform="translate(${mx},${my}) rotate(${a})" pointer-events="none"><rect x="-7" y="-17" width="14" height="34" fill="#8a7454" stroke="#2a2014" stroke-width="2"/><path d="M-7 -12h14M-7 -6h14M-7 0h14M-7 6h14M-7 12h14" stroke="#5a4a32" stroke-width="1"/><path d="M-9 -17v34M9 -17v34" stroke="#c3ccd3" stroke-width="2"/></g>`; }).join('')}</svg>`;
   const c = gsel != null ? cs[gsel] : null, t = gto != null ? cs[gto] : null;
   const names = us => { const g = {}; us.forEach(u => g[T[u.type].name] = (g[T[u.type].name] || 0) + 1); return Object.entries(g).map(([k, v]) => `${v > 1 ? v + '× ' : ''}${esc(k)}`).join(', '); };
   const enames = ids => { const g = {}; ids.forEach(id => T[id] && (g[T[id].name] = (g[T[id].name] || 0) + 1)); return Object.entries(g).map(([k, v]) => `${v > 1 ? v + '× ' : ''}${esc(k)}`).join(', '); };

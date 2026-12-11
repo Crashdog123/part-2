@@ -481,7 +481,13 @@ function airTick(dt) {
     if (c.dead) { // shot down: it trails smoke and spins in
       c.fall += dt; c.alt = Math.max(0, c.alt - dt * .8); c.x += c.vx * dt * .5; c.y += c.vy * dt * .5; c.spin = (c.spin || 0) + dt * 7;
       if (Math.random() < .7) S.fx.push({ k: 'puff', x: c.x, y: c.y - c.alt * 60, r: 10, t: 1.4, m: 1.4, c: '#2a2622', dy: -6 });
-      if (c.alt <= 0 && !c.boomed) { c.boomed = 1; blast(c.x, c.y, c.k === 'drop' ? 70 : 45, c.k === 'drop' ? 160 : 80, null); if (c.onCrash) c.onCrash(c); }
+      if (c.alt <= 0 && !c.boomed) {
+        c.boomed = 1; blast(c.x, c.y, c.k === 'drop' ? 70 : 45, c.k === 'drop' ? 160 : 80, null); if (c.onCrash) c.onCrash(c);
+        // secondary blasts and a burning wreck that smokes for a while
+        const x = c.x, y = c.y; for (let i = 1; i < 4; i++) S.later.push({ t: i * .18, fn: () => S.fx.push({ k: 'boom', x: x + (Math.random() - .5) * 50, y: y + (Math.random() - .5) * 50, r: 26 + Math.random() * 20, t: .6, m: .6 }) });
+        for (let i = 0; i < 14; i++) S.later.push({ t: .4 + i * .5, fn: () => S.fx.push({ k: 'puff', x: x + (Math.random() - .5) * 20, y, r: 18, t: 3, m: 3, c: '#26221e', dy: -10 }) });
+        if (S.map) TM.crater(S.map.ground.getContext('2d'), x, y, c.k === 'drop' ? 22 : 12);
+      }
       continue;
     }
     const L = c.legs[c.leg]; if (!L) { c.gone = 1; continue; }
@@ -493,6 +499,8 @@ function airTick(dt) {
     if (L.each) L.each(c, p);
     if (p >= 1) { if (L.fn) L.fn(c); c.leg++; c.lt = 0; c.from = { x: c.x, y: c.y, alt: c.alt }; }
     c.trail.push([c.x, c.y - c.alt * 60]); if (c.trail.length > 22) c.trail.shift();
+    if (c.hp < c.mhp * .5 && Math.random() < .35) S.fx.push({ k: 'puff', x: c.x, y: c.y - c.alt * 60, r: 8, t: 1.2, m: 1.2, c: '#2a2622', dy: -5 });
+    if (c.k === 'drop') { if (c.alt < .04 && !c.touched) { c.touched = 1; S.fx.push({ k: 'ring', x: c.x, y: c.y, r: 70, c: '#c9b48a', t: .6, m: .6 }); for (let i = 0; i < 8; i++) { const a = i / 8 * 6.28; S.fx.push({ k: 'puff', x: c.x + Math.cos(a) * 46, y: c.y + Math.sin(a) * 34, r: 20, t: 1.6, m: 1.6, c: '#8a7a62', dy: -3 }); } } else if (c.alt > .2) c.touched = 0; }
     if (c.k === 'drop' && c.alt < .12 && Math.random() < .5) S.fx.push({ k: 'puff', x: c.x + (Math.random() - .5) * 60, y: c.y + (Math.random() - .5) * 40, r: 16, t: 1, m: 1, c: '#8a7a62', dy: -4 });
   }
   S.air = S.air.filter(c => !c.gone && !(c.boomed && c.fall > 1));
@@ -561,35 +569,30 @@ function enemyAir(dt) {
   S.esup.air--; jetRun('enemy', { x: best.x, y: best.y }, AB.airstrike); log('Enemy aircraft inbound!', 'bad');
 }
 function drawCraft(g, c) {
-  const z = c.alt, sx = c.x + z * 36, sy = c.y + z * 50, hy = c.y - z * 60, sc = (c.k === 'jet' ? 1 : 1.25) * (1 + z * .35);
-  const col = COL[c.team] || '#888';
-  // ground shadow
-  g.save(); g.translate(sx, sy); g.rotate(c.a); g.scale(sc * (1 - z * .3), sc * (1 - z * .3)); g.globalAlpha = .28 - z * .12; g.fillStyle = '#000';
-  if (c.k === 'jet') { g.beginPath(); g.moveTo(26, 0); g.lineTo(-16, -22); g.lineTo(-10, 0); g.lineTo(-16, 22); g.closePath(); g.fill(); } else g.fillRect(-26, -18, 52, 36);
-  g.restore();
-  // contrails from the wingtips (jets) or engine wash (dropships)
-  if (c.trail.length > 2 && !c.dead) { g.save(); g.lineCap = 'round'; for (const off of c.k === 'jet' ? [-18, 18] : [0]) { g.beginPath(); c.trail.forEach(([x, y], i) => { const a = c.a + Math.PI / 2, px = x + Math.cos(a) * off * sc * .8, py = y + Math.sin(a) * off * sc * .8; i ? g.lineTo(px, py) : g.moveTo(px, py); }); g.strokeStyle = c.k === 'jet' ? 'rgba(235,240,245,.35)' : 'rgba(160,210,255,.18)'; g.lineWidth = c.k === 'jet' ? 2.5 : 8; g.stroke(); } g.restore(); }
-  g.save(); g.translate(c.x, hy); g.rotate(c.a + (c.dead ? c.spin : 0)); g.scale(sc, sc);
+  const z = c.alt, hy = c.y - z * 60, base = c.k === 'jet' ? 1.55 : 2.4, sc = base * (1 + z * .35), spr = Sprites.craft(c.k, COL[c.team] || '#888', 256), U = v => v * sc;
+  // ground shadow, sharper and darker as the craft comes down
+  g.save(); g.translate(c.x + z * 36, c.y + z * 50); g.rotate(c.a); const ss = base * (1 - z * .12); g.globalAlpha = .42 - z * .2; g.drawImage(spr.shadow, -20 * ss, -20 * ss, 40 * ss, 40 * ss); g.restore();
+  // downwash: dust swirling under a dropship close to the ground
+  if (c.k === 'drop' && z < .3 && !c.dead) { g.save(); g.globalAlpha = (.3 - z) * 1.6; for (let i = 0; i < 3; i++) { const r = 40 + ((S.time * 60 + i * 25) % 75); g.strokeStyle = `rgba(190,170,130,${.5 - r / 230})`; g.lineWidth = 6; g.beginPath(); g.arc(c.x, c.y, r, 0, 7); g.stroke(); } g.restore(); }
+  // contrails from the wingtips (jets) or engine haze (dropships)
+  if (c.trail.length > 2 && !c.dead) { g.save(); g.lineCap = 'round'; for (const off of c.k === 'jet' ? [-16, 16] : [-14, 14]) { g.beginPath(); c.trail.forEach(([x, y], i) => { const a = c.a + Math.PI / 2, px = x + Math.cos(a) * U(off), py = y + Math.sin(a) * U(off); i ? g.lineTo(px, py) : g.moveTo(px, py); }); g.strokeStyle = c.k === 'jet' ? 'rgba(235,240,245,.32)' : 'rgba(170,215,255,.12)'; g.lineWidth = c.k === 'jet' ? 2.2 : 9; g.stroke(); } g.restore(); }
+  g.save(); g.translate(c.x, hy); g.rotate(c.a + (c.dead ? c.spin : 0));
   if (c.k === 'jet') {
-    const bank = Math.sin(S.time * 3 + c.x * .01) * .08; g.scale(1, 1 - Math.abs(bank));
-    // afterburners
-    const fl = 8 + Math.random() * 6; for (const s of [-3.5, 3.5]) { const gr = g.createLinearGradient(-12, 0, -12 - fl, 0); gr.addColorStop(0, '#fff6d0'); gr.addColorStop(.4, '#ff9a3c'); gr.addColorStop(1, 'rgba(255,90,40,0)'); g.fillStyle = gr; g.beginPath(); g.moveTo(-11, s - 2.2); g.lineTo(-12 - fl, s); g.lineTo(-11, s + 2.2); g.fill(); }
-    // swept delta, tailfins, canopy, team stripes
-    g.fillStyle = '#38424c'; g.strokeStyle = '#0d1114'; g.lineWidth = 1.2;
-    g.beginPath(); g.moveTo(28, 0); g.lineTo(6, -5); g.lineTo(-8, -22); g.lineTo(-13, -21); g.lineTo(-9, -5); g.lineTo(-13, -4); g.lineTo(-13, 4); g.lineTo(-9, 5); g.lineTo(-13, 21); g.lineTo(-8, 22); g.lineTo(6, 5); g.closePath(); g.fill(); g.stroke();
-    g.fillStyle = '#4c5864'; g.beginPath(); g.moveTo(26, 0); g.lineTo(4, -3); g.lineTo(-12, -2.5); g.lineTo(-12, 2.5); g.lineTo(4, 3); g.closePath(); g.fill();
-    g.fillStyle = col; g.fillRect(-8, -18, 4, 5); g.fillRect(-8, 13, 4, 5); g.fillRect(-12, -1, 10, 2);
-    const cg = g.createLinearGradient(8, -2, 16, 2); cg.addColorStop(0, '#9fe0ff'); cg.addColorStop(1, '#1d4a66'); g.fillStyle = cg; g.beginPath(); g.ellipse(13, 0, 6, 2.2, 0, 0, 7); g.fill();
-  } else {
-    // dropship: armoured box hull, four swivel engines, cockpit, hazard trim; a carried walker hangs underneath
-    for (const [ex, ey] of [[-16, -20], [16, -20], [-16, 20], [16, 20]]) { const gl = .6 + Math.random() * .4, gr = g.createRadialGradient(ex, ey, 0, ex, ey, 14); gr.addColorStop(0, `rgba(170,225,255,${gl})`); gr.addColorStop(1, 'rgba(120,190,255,0)'); g.fillStyle = gr; g.beginPath(); g.arc(ex, ey, 14, 0, 7); g.fill(); g.fillStyle = '#2b333a'; g.strokeStyle = '#0d1114'; g.lineWidth = 1.2; g.beginPath(); g.ellipse(ex, ey, 7, 5, 0, 0, 7); g.fill(); g.stroke(); }
-    g.fillStyle = '#3f4a54'; g.strokeStyle = '#0d1114'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(30, -8); g.lineTo(30, 8); g.lineTo(18, 15); g.lineTo(-26, 15); g.lineTo(-30, 9); g.lineTo(-30, -9); g.lineTo(-26, -15); g.lineTo(18, -15); g.closePath(); g.fill(); g.stroke();
-    g.fillStyle = '#56626e'; g.fillRect(-22, -10, 36, 20);
-    g.fillStyle = col; g.fillRect(-26, -15, 6, 30); g.fillStyle = '#e0b43a'; for (let i = 0; i < 4; i++) g.fillRect(20 + i * 2.5, -15, 1.2, 30);
-    const cg = g.createLinearGradient(22, -5, 30, 5); cg.addColorStop(0, '#9fe0ff'); cg.addColorStop(1, '#1d4a66'); g.fillStyle = cg; g.fillRect(23, -5, 6, 10);
+    const bank = c.dead ? 0 : Math.sin(S.time * 2.4 + c.x * .01) * .1; g.scale(1, 1 - Math.abs(bank));
+    // afterburners: long flickering cones behind the two nozzles
+    if (!c.dead) for (const s of [-1.6, 1.6]) { const fl = U(9 + Math.random() * 5), x0 = U(-16.6), y0 = U(s); const gr = g.createLinearGradient(x0, 0, x0 - fl, 0); gr.addColorStop(0, '#ffffff'); gr.addColorStop(.2, '#9fe0ff'); gr.addColorStop(.5, '#ff9a3c'); gr.addColorStop(1, 'rgba(255,80,30,0)'); g.fillStyle = gr; g.beginPath(); g.moveTo(x0, y0 - U(1.1)); g.lineTo(x0 - fl, y0); g.lineTo(x0, y0 + U(1.1)); g.fill(); }
+  } else if (!c.dead) {
+    // lift-engine glow around each nacelle, pulsing with throttle
+    const th = .55 + .25 * Math.sin(S.time * 18 + c.x) + (z < .4 ? .2 : 0);
+    for (const [ex, ey] of [[-8.5, -14.2], [-8.5, 14.2], [8, -14.2], [8, 14.2]]) { const gr = g.createRadialGradient(U(ex), U(ey), 0, U(ex), U(ey), U(7.5)); gr.addColorStop(0, `rgba(210,240,255,${th})`); gr.addColorStop(.45, `rgba(110,190,255,${th * .5})`); gr.addColorStop(1, 'rgba(80,150,255,0)'); g.fillStyle = gr; g.beginPath(); g.arc(U(ex), U(ey), U(7.5), 0, 7); g.fill(); }
   }
+  g.drawImage(spr.img, -20 * sc, -20 * sc, 40 * sc, 40 * sc);
+  // blinking navigation and strobe lights
+  if (!c.dead && Math.sin(S.time * 7 + c.y) > .6) { for (const [x, y, col] of c.k === 'jet' ? [[-8, -16.6, '#ff5a4e'], [-8, 16.6, '#6fe08a'], [-15.8, 0, '#ffffff']] : [[-18, -7.2, '#ff5a4e'], [-18, 7.2, '#6fe08a'], [19.2, 0, '#ffffff']]) { const gr = g.createRadialGradient(U(x), U(y), 0, U(x), U(y), U(2.4)); gr.addColorStop(0, col); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.beginPath(); g.arc(U(x), U(y), U(2.4), 0, 7); g.fill(); } }
+  // damage: flames licking from a hit craft
+  if (c.dead || c.hp < c.mhp * .5) { const n = c.dead ? 4 : 2; for (let i = 0; i < n; i++) { const fx = U(-6 + Math.random() * 10), fy = U((Math.random() - .5) * 10), r = U(2 + Math.random() * 3); const gr = g.createRadialGradient(fx, fy, 0, fx, fy, r); gr.addColorStop(0, '#fff2b0'); gr.addColorStop(.4, '#ff8a2a'); gr.addColorStop(1, 'rgba(180,40,10,0)'); g.fillStyle = gr; g.beginPath(); g.arc(fx, fy, r, 0, 7); g.fill(); } }
   g.restore();
-  if (c.hp < c.mhp && !c.dead) { g.fillStyle = '#000a'; g.fillRect(c.x - 20, hy - 34 * sc, 40, 4); g.fillStyle = c.team === 'player' ? '#45c8d8' : '#ff5a4e'; g.fillRect(c.x - 20, hy - 34 * sc, 40 * Math.max(0, c.hp / c.mhp), 4); }
+  if (c.hp < c.mhp && !c.dead) { g.fillStyle = '#000a'; g.fillRect(c.x - 20, hy - U(21), 40, 4); g.fillStyle = c.team === 'player' ? '#45c8d8' : '#ff5a4e'; g.fillRect(c.x - 20, hy - U(21), 40 * Math.max(0, c.hp / c.mhp), 4); }
 }
 // a blast that ignores `from`'s team (or hits everyone when from is null)
 function blast(x, y, r, dmg, from) {

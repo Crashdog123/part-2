@@ -813,13 +813,91 @@ function drawLight(c, kind, P) {
     return;
   }
 }
+// ---------- aircraft (original designs): dropship and strike jet, top view, nose toward +x ----------
+function drawDropship(c, P) {
+  const p = painter(c); p.c = c; const rng = p.seedRng(211);
+  const hullPts = [[17, -5.2], [19.4, -2.4], [19.4, 2.4], [17, 5.2], [9, 7.4], [-13, 7.4], [-16.5, 5], [-16.5, -5], [-13, -7.4], [9, -7.4]];
+  // engine pylons out to the four lift engines
+  for (const [ex, sy] of [[-8.5, -1], [-8.5, 1], [8, -1], [8, 1]]) {
+    p.solid(() => p.poly([[ex - 3.4, sy * 6.6], [ex + 3.4, sy * 6.6], [ex + 2.6, sy * 12.4], [ex - 2.6, sy * 12.4]]), p.lin(0, sy * 6, 0, sy * 13, [[0, P.dark], [1, P.deep]]), { bev: .3 });
+    p.rivetLine(ex - 2.6, sy * 8, ex + 2.6, sy * 8, 4, .14);
+  }
+  // lift engines: armoured nacelle, intake fan with blades, swivel ring
+  for (const [ex, ey] of [[-8.5, -14.2], [-8.5, 14.2], [8, -14.2], [8, 14.2]]) {
+    p.solid(() => p.circ(ex, ey, 4.4), p.lin(ex - 4, ey - 4, ex + 4, ey + 4, [[0, P.lite], [.5, P.base], [1, P.deep]]), { bev: .5, line: .25 });
+    p.solid(() => p.circ(ex, ey, 3.3), '#1a1f24', { bev: .3 });
+    for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283; c.beginPath(); c.moveTo(ex + Math.cos(a) * .9, ey + Math.sin(a) * .9); c.lineTo(ex + Math.cos(a + .5) * 3.1, ey + Math.sin(a + .5) * 3.1); c.lineWidth = .45; c.strokeStyle = '#59636b'; c.stroke(); }
+    p.solid(() => p.circ(ex, ey, 1), p.steel(ex - 1, ey - 1, ex + 1, ey + 1), { bev: .2 });
+    c.beginPath(); c.arc(ex, ey, 4.4, 0, 6.283); c.lineWidth = .3; c.strokeStyle = TRIM; c.stroke();
+    p.rivets([[ex, ey - 3.9], [ex + 3.9, ey], [ex, ey + 3.9], [ex - 3.9, ey]], .16);
+  }
+  // main hull
+  p.solid(() => p.poly(hullPts), p.lin(0, -7.4, 0, 7.4, [[0, P.lite], [.35, P.base], [1, P.deep]]), { bev: .7, line: .3 });
+  p.grime(() => p.poly(hullPts), rng, .8);
+  // dorsal spine with vents and a sensor mast
+  p.solid(() => p.rrect(-12, -2.6, 22, 5.2, 1), p.lin(0, -2.6, 0, 2.6, [[0, P.base], [1, P.dark]]), { bev: .4 });
+  p.vent(-10.5, -1.8, 5, 3.6, 5); p.vent(-4.2, -1.8, 5, 3.6, 5);
+  p.solid(() => p.rrect(2, -1.4, 6.6, 2.8, .6), '#2b3238', { bev: .3 });
+  p.rivetLine(2.6, -.9, 8, -.9, 5, .12); p.rivetLine(2.6, .9, 8, .9, 5, .12);
+  // cargo clamps on the belly sides, with hazard bars
+  for (const s of [-1, 1]) {
+    p.solid(() => p.rect(-11, s * 4.2 - 1, 17, 2), '#22282d', { bev: .2 });
+    c.save(); p.rect(-11, s * 4.2 - 1, 17, 2); c.clip(); for (let x = -12; x < 7; x += 1.6) { c.beginPath(); c.moveTo(x, s * 4.2 - 1); c.lineTo(x + .8, s * 4.2 - 1); c.lineTo(x + 1.8, s * 4.2 + 1); c.lineTo(x + 1, s * 4.2 + 1); c.closePath(); c.fillStyle = '#e0b43a'; c.fill(); } c.restore();
+  }
+  // livery band, panel seams, rivets along the hull edge
+  c.save(); p.poly(hullPts); c.clip(); c.fillStyle = P.sec || P.dark; c.globalAlpha = .9; c.fillRect(-14.6, -8, 2.2, 16); c.fillRect(10.4, -8, 1.2, 16); c.restore();
+  c.lineWidth = .14; c.strokeStyle = 'rgba(0,0,0,.5)'; for (const x of [-13.6, -6.5, .8, 9.6]) { c.beginPath(); c.moveTo(x, -7.2); c.lineTo(x, 7.2); c.stroke(); }
+  p.rivetLine(-12.6, -6.8, 8.6, -6.8, 14, .13); p.rivetLine(-12.6, 6.8, 8.6, 6.8, 14, .13);
+  // armoured cockpit with framed glass
+  p.solid(() => p.poly([[12.2, -3.6], [17.2, -2.8], [18.6, 0], [17.2, 2.8], [12.2, 3.6]]), p.lin(12, -3, 18, 3, [[0, '#cdeeff'], [.35, '#3d86b4'], [1, '#0d2436']]), { bev: .3, line: .25 });
+  c.lineWidth = .35; c.strokeStyle = '#11161a'; c.beginPath(); c.moveTo(14.6, -3.3); c.lineTo(14.6, 3.3); c.moveTo(12.2, 0); c.lineTo(18.6, 0); c.stroke();
+  c.fillStyle = 'rgba(255,255,255,.5)'; p.poly([[12.8, -2.9], [14.2, -3.1], [14.2, -1.2], [12.8, -1]]); c.fill();
+  // tail fins and nav lights
+  for (const s of [-1, 1]) {
+    p.solid(() => p.poly([[-13.5, s * 4.6], [-17.8, s * 7.6], [-18.6, s * 6.8], [-16, s * 3.4]]), P.dark, { bev: .3 });
+    p.circ(-18, s * 7.2, .45); c.fillStyle = s < 0 ? '#ff5a4e' : '#6fe08a'; c.fill();
+  }
+  c.lineWidth = .3; c.strokeStyle = TRIM; p.poly(hullPts); c.stroke();
+}
+function drawJet(c, P) {
+  const p = painter(c); p.c = c; const rng = p.seedRng(223);
+  const wing = s => [[6, s * 2.6], [-6, s * 16.5], [-9.4, s * 16.8], [-8.2, s * 3]];
+  // swept wings with leading-edge highlight, livery tips and two bombs on pylons each
+  for (const s of [-1, 1]) {
+    p.solid(() => p.poly(wing(s)), p.lin(0, s * 2, 0, s * 17, [[0, P.base], [1, P.dark]]), { bev: .5, line: .25 });
+    c.save(); p.poly(wing(s)); c.clip(); c.fillStyle = P.sec || P.lite; c.fillRect(-10, s > 0 ? 13.4 : -16.8, 6, 3.4); c.lineWidth = .14; c.strokeStyle = 'rgba(0,0,0,.45)'; for (const y of [6, 10]) { c.beginPath(); c.moveTo(-9, s * y); c.lineTo(3, s * y * .5); c.stroke(); } c.restore();
+    for (const by of [7.5, 11.5]) { p.solid(() => p.rrect(-5.8, s * by - .8, 6, 1.6, .8), p.lin(0, s * by - .8, 0, s * by + .8, [[0, '#8a9198'], [.5, '#4b5258'], [1, '#22272b']]), { bev: .2, line: .14 }); p.rect(-6.2, s * by - .9, .8, 1.8); c.fillStyle = '#c9a23a'; c.fill(); }
+  }
+  // canards and twin tail fins
+  for (const s of [-1, 1]) {
+    p.solid(() => p.poly([[11.5, s * 1.8], [8.2, s * 5.6], [7.2, s * 5.4], [8.4, s * 1.8]]), P.dark, { bev: .3 });
+    p.solid(() => p.poly([[-9.5, s * 2.2], [-15.4, s * 7.4], [-16.6, s * 7.2], [-14.6, s * 2.2]]), p.lin(0, s * 2, 0, s * 7, [[0, P.base], [1, P.deep]]), { bev: .3 });
+  }
+  // fuselage, intakes, spine, engine nozzles
+  const body = [[21, 0], [15, -2.4], [4, -3.4], [-14, -3.6], [-16.2, -2.6], [-16.2, 2.6], [-14, 3.6], [4, 3.4], [15, 2.4]];
+  p.solid(() => p.poly(body), p.lin(0, -3.6, 0, 3.6, [[0, P.lite], [.45, P.base], [1, P.deep]]), { bev: .5, line: .25 });
+  p.grime(() => p.poly(body), rng, .5);
+  for (const s of [-1, 1]) { p.solid(() => p.poly([[7, s * 3.2], [2, s * 4.6], [-4, s * 4.4], [-4, s * 3.2]]), '#262c31', { bev: .25 }); p.rect(5.6, s * 3.4 - (s > 0 ? 0 : .8), 1, .8); c.fillStyle = '#050607'; c.fill(); }
+  p.solid(() => p.rrect(-13, -1, 15, 2, .8), p.lin(0, -1, 0, 1, [[0, P.base], [1, P.dark]]), { bev: .3 });
+  p.vent(-11, -.7, 4, 1.4, 3);
+  for (const s of [-1, 1]) { p.solid(() => p.circ(-16.2, s * 1.6, 1.4), '#2a2f33', { bev: .25 }); p.circ(-16.4, s * 1.6, .9); c.fillStyle = '#0a0b0c'; c.fill(); }
+  c.lineWidth = .14; c.strokeStyle = 'rgba(0,0,0,.5)'; for (const x of [-8, -1, 6]) { c.beginPath(); c.moveTo(x, -3.3); c.lineTo(x, 3.3); c.stroke(); }
+  p.rivetLine(-12, -2.9, 10, -2.4, 10, .1); p.rivetLine(-12, 2.9, 10, 2.4, 10, .1);
+  // canopy
+  p.solid(() => p.poly([[17.4, 0], [14, -1.5], [9, -1.6], [8.2, 0], [9, 1.6], [14, 1.5]]), p.lin(9, -1.5, 17, 1.5, [[0, '#d6f2ff'], [.4, '#3f8dbf'], [1, '#0c2234']]), { bev: .2, line: .2 });
+  c.lineWidth = .25; c.strokeStyle = '#11161a'; c.beginPath(); c.moveTo(12.2, -1.6); c.lineTo(12.2, 1.6); c.stroke();
+  c.fillStyle = 'rgba(255,255,255,.55)'; p.poly([[14.6, -1.1], [16, -.5], [15.8, -.1], [14, -.6]]); c.fill();
+  // roundel on the wings
+  for (const s of [-1, 1]) { p.circ(-3.5, s * 9.5, 1.5); c.fillStyle = TRIM; c.fill(); p.circ(-3.5, s * 9.5, .9); c.fillStyle = P.sec || P.dark; c.fill(); }
+  c.lineWidth = .28; c.strokeStyle = TRIM; p.poly(body); c.stroke();
+}
 function render(cls, color, px, liv) {
   const key = cls + color + px + (liv ? [liv.p, liv.s, liv.t, liv.pat, liv.seed, liv.fit && JSON.stringify(liv.fit)].join() : ''); if (cache[key]) return cache[key];
   TRIM = liv && liv.t || '#c3ccd3';
   const cv = document.createElement('canvas'); cv.width = cv.height = px;
   const c = cv.getContext('2d'); c.translate(px / 2, px / 2); c.scale(px / 40, px / 40);
   c.lineJoin = 'round';
-  if (cls.startsWith('light:')) drawLight(c, cls.split(':')[1], paintSet(color, liv)); else if (cls.startsWith('tank:')) { const [, look, part] = cls.split(':'); drawTankSprite(c, look, part, paintSet(color, liv)); } else drawStrider(c, cls, paintSet(color, liv));
+  if (cls === 'craft:drop') drawDropship(c, paintSet(color, liv)); else if (cls === 'craft:jet') drawJet(c, paintSet(color, liv)); else if (cls.startsWith('light:')) drawLight(c, cls.split(':')[1], paintSet(color, liv)); else if (cls.startsWith('tank:')) { const [, look, part] = cls.split(':'); drawTankSprite(c, look, part, paintSet(color, liv)); } else drawStrider(c, cls, paintSet(color, liv));
   // drop shadow version for the battle map
   const sh = document.createElement('canvas'); sh.width = sh.height = px;
   const s = sh.getContext('2d'); s.drawImage(cv, 0, 0); s.globalCompositeOperation = 'source-in'; s.fillStyle = '#000'; s.fillRect(0, 0, px, px);
@@ -832,6 +910,8 @@ window.Sprites = {
   get: (cls, color, px = 320, liv) => render(cls, color, px, liv),
   // tanks: part is 'hull', 'top' (turret, drawn around the turret ring) or 'full'
   light: (kind, color, px = 192, liv) => render('light:' + kind, color, px, liv),
+  // aircraft: kind is 'drop' or 'jet'
+  craft: (kind, color, px = 256, liv) => render('craft:' + kind, color, px, liv),
   soldier: (color, liv) => render('light:man', color, 48, liv),
   tank: (look, part, color, px = 256, liv) => render('tank:' + (look || 'std') + ':' + part, color, px, liv),
   url(cls, color, liv) { const k = cls + color + (liv ? [liv.p, liv.s, liv.t, liv.pat, liv.seed, liv.fit && JSON.stringify(liv.fit)].join() : ''); if (!urls[k]) { const cv = render(cls, color, 384, liv).img; let u = ''; try { u = cv.toDataURL('image/webp', .9); } catch (e) {} urls[k] = u.startsWith('data:image/webp') ? u : cv.toDataURL(); } return urls[k]; }

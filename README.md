@@ -123,6 +123,8 @@ Weapons and damage rules live in `ui/weapons.js` (original rules, inspired by ta
 - **Aircraft.** Strike jets are real craft now, with contrails, afterburners, ground shadows and falling bombs. Both sides get air strikes (two in quick battles; the enemy calls its own on your biggest cluster).
 - **Dropships.** Walkers and units called down from orbit arrive by dropship, for both sides. Titans have an Airlift ability: a dropship picks the titan up and sets it down anywhere on the field.
 - **Anti-air.** New Skyguard Flak Tank and Flak Team. They fire at enemy jets and dropships in range as well as at ground targets. A jet shot down drops no more bombs; a dropship shot down crashes and its walker takes 30% damage.
+- **Rivers and seas.** Planets now have 20 to 26 sectors. Some have an open sea along one side (3 to 5 sectors no army can enter), a river with two or three bridges (crossing anywhere else is impossible), or both. The planet is never cut in two: if it would be, a ford is added.
+- **Detailed aircraft.** The dropship and strike jet are painted sprites like the walkers: armoured plates, rivets, vents, cockpit glass, hazard bars and team livery. Dropships have four glowing lift engines, kick up dust as they land and leave a ring of dust on touchdown. Jets have afterburners, wingtip contrails, bombs on pylons and blinking navigation lights. Damaged craft burn and smoke; downed craft crash with secondary blasts and a smoking wreck.
 
 ### Adding your own units
 
