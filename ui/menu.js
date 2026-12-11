@@ -47,7 +47,8 @@ function showFront(sc = screen) {
     single: `<div class="sect">Singleplayer</div><div class="fbtns">
       ${C ? `<button class="fbtn" data-act="continue"><b>Continue conquest</b><span>${esc(C.name)} · turn ${C.turn} · ${C.won} won, ${C.lost} lost</span></button>` : ''}
       <button class="fbtn" data-act="newcamp"><b>Conquest (dynamic campaign)</b><span>Command a fleet of ships across a galaxy and take planets in land battles</span></button>
-      <button class="fbtn" data-act="quick"><b>Quick battle</b><span>A single land battle</span></button></div>`,
+      <button class="fbtn" data-act="quick"><b>Quick battle</b><span>A single land battle</span></button>
+      <button class="fbtn" data-act="waves"><b>Wave defense</b><span>Five minutes to dig in, then hold against five growing waves</span></button></div>`,
     multi: note('Multiplayer', '<p>Not in this prototype yet. Lobbies and matchmaking will live here.</p>'),
     extras: `<div class="sect">Unit codex</div><div class="codex">${D.units.filter(t => t.theater === 'ground').map(t => `<article class="panel cx"><div class="cxp">${A.portrait(t, 'player')}${t.id.startsWith('ph_') ? '<span class="phl">PLACEHOLDER</span>' : ''}</div><div class="cxb"><b>${esc(t.name)}</b><span class="dim">${esc(t.role)} · ⌘${t.cmd} · ${price(t)} supply</span><dl class="stats" style="grid-template-columns:auto 1fr auto 1fr;margin-top:6px"><dt>Health</dt><dd>${t.stats.hp}</dd>${t.def ? `<dt>Shield</dt><dd>${t.def.shield.max}</dd><dt>Armour</dt><dd>${t.def.zones.head}/${t.def.zones.body}/${t.def.zones.legs}</dd><dt>Reactor</dt><dd>${t.def.reactor.max}</dd>` : `<dt>Armor</dt><dd>${t.stats.armor}</dd><dt>Damage</dt><dd>${t.stats.damage}</dd>`}<dt>Range</dt><dd>${t.stats.range}</dd></dl>${t.def ? `<ul class="weap wl">${t.def.slots.map(sl => `<li><span class="sl">${esc(sl.name)}:</span> ${sl.fit ? wLine(WDm.WEAPONS[sl.fit]) : '<span class="dim">empty (needs Pauldron hardpoints)</span>'}${sl.options ? `<br><span class="dim">Refit: ${sl.options.filter(o => o !== sl.fit).map(o => esc(WDm.WEAPONS[o].name)).join(', ')}</span>` : ''}</li>`).join('')}</ul>` : `<ul class="weap">${t.weapons.map(w => `<li>${esc(w)}</li>`).join('')}</ul>`}${window.Sprites && Sprites.has(t.cls) ? `<div class="cxl" title="Sample paint schemes: each ship has its own colours, and every unit rolls its own pattern when recruited">${[0, 1, 2, 3].map(() => { const L = newLivery([]); const pat = rpick(LV.patterns.filter(x => x !== 'plain')); return `<img alt="" title="${PATNAME[pat]}" src="${Sprites.url(t.cls, L.p, { ...L, pat, seed: 1 + Math.floor(Math.random() * 1e6) })}">`; }).join('')}</div>` : ''}</div></article>`).join('')}</div>`,
     credits: note('Credits', '<p>Design: kk</p><p>Interface prototype built with Claude.</p><p>All units and factions are placeholders.</p>'),
@@ -917,14 +918,14 @@ function startBattle(i = 0) {
   // flanking and defensive ground
   const fl = flankOf(n, p.sec, p.from, p.attack ? 'player' : 'enemy'), dt = defTaken(cell);
   const mods = p.attack ? { player: { dmg: 1 + .1 * fl }, enemy: { taken: dt } } : { player: { taken: dt }, enemy: { dmg: 1 + .1 * fl } };
-  A.start('ground', { fort, camp: true, mods, role: p.attack ? 'attack' : 'defend', support, ships: shipsFor(cmdOf(sent)), eships: shipsFor(cmdIds(foes)), roster: sent.map(u => ({ ...u, paint: paintOf(u), leg: C.legion && (u.legion || u.ship == C.legFleet) ? C.legion : null })), livery: { ...shipLiv(here[0] || C.fleets[0] || { liv: C.homeLiv || newLivery([]) }), pats: LV.patterns }, enemy: foes, fog: C.fog, seed: 1000 + n.id * 17 + p.sec * 31 + C.turn, map: planetMap(n, cell), aiMult: [.6, .85, 1.1, 1.4][C.diff ?? 1] || .85, resMult: [.6, 1, 1.4, 2][C.econ], colors: { player: COLS().p, enemy: efCol(efOf(n)) }, title: `${n.name} · ${cell.name} · ${p.attack ? 'assault' : 'defence'}${fort ? ' · fortress ' + (fort === 'player' ? '(yours)' : '(enemy)') : ''}` });
+  A.start('ground', { fort, camp: true, mods, role: p.attack ? 'attack' : 'defend', waves: !p.attack, support, ships: shipsFor(cmdOf(sent)), eships: shipsFor(cmdIds(foes)), roster: sent.map(u => ({ ...u, paint: paintOf(u), leg: C.legion && (u.legion || u.ship == C.legFleet) ? C.legion : null })), livery: { ...shipLiv(here[0] || C.fleets[0] || { liv: C.homeLiv || newLivery([]) }), pats: LV.patterns }, enemy: foes, fog: C.fog, seed: 1000 + n.id * 17 + p.sec * 31 + C.turn, map: planetMap(n, cell), aiMult: [.6, .85, 1.1, 1.4][C.diff ?? 1] || .85, resMult: [.6, 1, 1.4, 2][C.econ], colors: { player: COLS().p, enemy: efCol(efOf(n)) }, title: `${n.name} · ${cell.name} · ${p.attack ? 'assault' : 'defence'}${fort ? ' · fortress ' + (fort === 'player' ? '(yours)' : '(enemy)') : ''}` });
 }
 // each sector of a planet has its own battlefield, keeping its own ruins and wrecks
-function planetMap(n, cell) { if (!n.biome) n.biome = ['desert', 'urban', 'forest'][Math.floor(Math.random() * 3)]; if (!n.mapSeed) n.mapSeed = 1 + Math.floor(Math.random() * 1e9); const k = cell || n; return { seed: cell ? (n.mapSeed + (cell.id + 1) * 7919) % 2147483647 : n.mapSeed, biome: cell && TER[cell.ter] ? TER[cell.ter].biome : n.biome, ruins: k.mapV === 2 ? k.ruins || [] : [], wrecks: k.mapV === 2 ? k.wrecks || [] : [] }; }
+function planetMap(n, cell) { if (!n.biome) n.biome = ['desert', 'urban', 'forest'][Math.floor(Math.random() * 3)]; if (!n.mapSeed) n.mapSeed = 1 + Math.floor(Math.random() * 1e9); const k = cell || n; return { seed: cell ? (n.mapSeed + (cell.id + 1) * 7919) % 2147483647 : n.mapSeed, biome: cell && TER[cell.ter] ? TER[cell.ter].biome : n.biome, ruins: k.mapV === 2 ? k.ruins || [] : [], wrecks: k.mapV === 2 ? k.wrecks || [] : [], forts: k.forts || [], craters: k.craters || [] }; }
 A.onEnd = res => {
   if (!C || !C.inBattle) return showFront('single');
   const b = C.inBattle, n = C.nodes[b.at], cs = secs(n), cell = cs[b.sec], p = C.pending[0] || {};
-  if (res.map) { cell.ruins = res.map.ruins; cell.wrecks = res.map.wrecks || []; cell.mapV = 2; }
+  if (res.map) { cell.ruins = res.map.ruins; cell.wrecks = res.map.wrecks || []; cell.forts = res.map.forts || []; cell.craters = res.map.craters || []; cell.mapV = 2; }
   const ids = new Set(b.ids), msg = [];
   C.units.forEach(u => { if (ids.has(u.id) && u.ship != null && u.ship == C.legFleet) u.legion = 1; });
   C.units = C.units.filter(u => !ids.has(u.id) || res.surv.some(s => s.ref === u.id));
@@ -978,6 +979,7 @@ document.addEventListener('click', e => {
   if (d.nav) return showFront(d.nav);
   if (d.fs) { A.speed = +d.fs; return showFront('options'); }
   if (d.act === 'quick') { $('front').hidden = true; if (C) C.inBattle = null; return A.start('ground'); }
+  if (d.act === 'waves') { $('front').hidden = true; if (C) C.inBattle = null; return A.start('ground', { role: 'defend', waves: true }); }
   if (d.act === 'newcamp') return newForm();
   if (d.act === 'continue') { vb = null; banner = ''; return showGalaxy(); }
   if (d.act === 'wipe') { C = null; save(); return showFront('options'); }

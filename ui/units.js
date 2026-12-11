@@ -102,6 +102,12 @@ window.GAME_DATA = {
     airlift:  { name: 'Airlift',         icon: 'lift', effect: 'airlift', target: 'point', range: 3000, cd: 80, desc: 'A dropship flies in, picks the walker up and sets it down at the target. Out of reach of ground fire in the air, but anti-air can shoot the dropship down.' },
     orbital:  { name: 'Orbital strike',  icon: 'area', effect: 'orbital', target: 'point', support: true, radius: 150, dmg: 340, delay: 3, cd: 60, desc: 'A battleship in orbit fires on the area after 3 s. It hits everything there, your own units too.' },
     airstrike:{ name: 'Air strike run',  icon: 'area', effect: 'air', target: 'point', support: true, radius: 55, dmg: 150, bombs: 7, len: 420, delay: 2.5, cd: 35, desc: 'Carrier aircraft fly over the target from your side of the field and drop a line of bombs across it. Enemies only.' },
+    artillery:{ name: 'Artillery barrage', icon: 'shells', effect: 'shells', target: 'point', support: true, radius: 210, groups: 3, shells: 5, spread: 70, dmg: 120, delay: 4, cd: 40, desc: 'Guns behind your lines shell the area: three groups of five shells over about 8 s. Shells hit everything, your own units too, and leave craters that infantry can shelter in.' },
+    callin:   { name: 'Landing zone', icon: 'lift', target: 'point', support: true, radius: 60, desc: 'Pick where the gunship sets the reinforcements down.' },
+    // fortifications: infantry dig them; no limit and no upkeep. Anyone can use them, so they outlast the side that dug them.
+    trench:   { name: 'Dig trench', icon: 'trench', effect: 'dig', fort: 'trench', target: 'point', range: 6, build: 10, cd: 2, desc: 'Walk to the spot and dig a 40 m firing trench facing the enemy (10 s, faster with a full squad). Infantry in a trench take half damage. Vehicles crossing one slow down; titans step over. Trenches stay on this battlefield for later battles.' },
+    bunker:   { name: 'Build bunker', icon: 'bunker', effect: 'dig', fort: 'bunker', target: 'point', range: 6, build: 18, cd: 2, desc: 'Pour a concrete bunker (18 s). A tank or vehicle parked in it is hull-down and takes 40% less damage; infantry in it take 55% less. Heavy blasts wear it down, and titans flatten it by walking through.' },
+    bombard:  { name: 'Siege salvo', icon: 'shells', effect: 'shells', target: 'point', range: 1800, radius: 140, groups: 1, shells: 5, spread: 80, dmg: 150, delay: 3, cd: 45, desc: 'The titan fires as artillery: five heavy shells land around the target after 3 s, out to 1800 m-scale range. Hits everything in the area.' },
     smoke:    { name: 'Smoke screen',    icon: 'smoke',  effect: 'smoke',  target: 'point', range: 320, radius: 90, dur: 15, cd: 40, desc: 'Smoke cloud that halves enemy accuracy inside it.' },
     grenade:  { name: 'Grenade volley',  icon: 'area',   effect: 'area',   target: 'point', range: 180, radius: 55, dmg: 70, delay: 0.8, cd: 20, desc: 'Short-range area damage.' },
     repair:   { name: 'Field repair',    icon: 'heal',   effect: 'heal',   amount: 0.35, cd: 45, desc: 'Restore 35% health.' },
@@ -125,7 +131,7 @@ window.GAME_DATA = {
     { id: 'ph_g_rifle', name: 'PH Rifle Squad', theater: 'ground', cls: 'infantry', role: 'Line infantry',
       cost: { credits: 120, alloys: 0, fuel: 0 }, cmd: 2, build: 4,
       stats: { hp: 200, armor: 0, pen: 5, damage: 14, reload: 1.1, range: 170, sight: 260, speed: 38, size: 9, men: 6 },
-      weapons: ['Placeholder rifle ×6', 'Placeholder grenades'], abilities: ['sprint', 'grenade', 'smoke'] },
+      weapons: ['Placeholder rifle ×6', 'Placeholder grenades'], abilities: ['sprint', 'grenade', 'smoke', 'trench', 'bunker'] },
     { id: 'ph_g_buggy', name: 'PH Recon Buggy', theater: 'ground', cls: 'vehicle', role: 'Fast scout',
       cost: { credits: 160, alloys: 20, fuel: 30 }, cmd: 2, build: 5,
       stats: { hp: 180, armor: 6, pen: 10, damage: 12, reload: 0.5, range: 190, sight: 380, speed: 95, size: 7 },
@@ -164,7 +170,7 @@ window.GAME_DATA = {
       cost: { credits: 160, alloys: 20, fuel: 0 }, cmd: 2, build: 5,
       stats: { hp: 150, armor: 0, pen: 25, damage: 40, reload: 2.4, range: 340, sight: 320, speed: 34, size: 9, men: 3 },
       guns: ['flak_launcher'],
-      weapons: ['Placeholder sky launchers ×3'], abilities: ['sprint', 'smoke'] },
+      weapons: ['Placeholder sky launchers ×3'], abilities: ['sprint', 'smoke', 'trench'] },
     { id: 'ph_g_flame', name: 'PH Pyre Flame Tank', theater: 'ground', cls: 'tank', look: 'flame', role: 'Close assault, clears infantry',
       cost: { credits: 380, alloys: 110, fuel: 100 }, cmd: 5, build: 9,
       stats: { hp: 1400, armor: 50, pen: 25, damage: 30, reload: 1.4, range: 150, sight: 280, speed: 46, size: 11 },
@@ -184,6 +190,14 @@ window.GAME_DATA = {
       cost: { credits: 300, alloys: 80, fuel: 40 }, cmd: 4, build: 8,
       stats: { hp: 260, armor: 8, pen: 30, damage: 60, reload: 4.5, range: 420, sight: 220, speed: 28, size: 8 },
       weapons: ['Placeholder howitzer'], abilities: ['barrage', 'hunker'] },
+
+    // ---------------- ASSAULT GUNSHIP (battle only) ----------------
+    // Brings units called in with requisition down to a landing zone you pick when attacking, then stays
+    // on station under your control. Not bought or kept in the campaign: theater 'air' keeps it out of every list.
+    { id: 'gs_vulture', name: 'Vulture Assault Gunship', theater: 'air', cls: 'gunship', fly: 1, role: 'Armed dropship: carries call-ins, then flies close support',
+      cost: { credits: 0, alloys: 0, fuel: 0 }, cmd: 0, build: 0, guns: ['gunship_rotary', 'gunship_rockets'],
+      stats: { hp: 900, armor: 30, pen: 40, damage: 72, reload: 1.3, range: 380, sight: 460, speed: 150, size: 14 },
+      weapons: ['Nose rotary cannon', 'Wing rocket pods (10 volleys)'], abilities: ['overdrive'] },
 
     // ---------------- STRIDER WAR-WALKERS (custom) ----------------
     // Original bipedal walkers in four weight classes, drawn by sprites.js.
@@ -211,15 +225,15 @@ window.GAME_DATA = {
     { id: 'sd_warden', name: 'Warden Battle-Frame', theater: 'ground', cls: 'battleframe', role: 'Battle titan',
       cost: { credits: 1700, alloys: 650, fuel: 250 }, cmd: 13, build: 20,
       stats: { hp: 4400, armor: 70, pen: 90, damage: 120, reload: 2.2, range: 460, sight: 420, speed: 24, size: 26 },
-      weapons: ['Heavy arc lance arm', 'Heavy rotary cannon arm', 'Twin carapace las-turret'], abilities: ['airlift', 'barrage', 'hunker', 'repair', 'vent'] },
+      weapons: ['Heavy arc lance arm', 'Heavy rotary cannon arm', 'Twin carapace las-turret'], abilities: ['airlift', 'bombard', 'hunker', 'repair', 'vent'] },
     { id: 'sd_citadel', name: 'Citadel Siege-Frame', theater: 'ground', cls: 'siegeframe', role: 'Siege titan',
       cost: { credits: 2000, alloys: 760, fuel: 300 }, cmd: 15, build: 22,
       stats: { hp: 5400, armor: 75, pen: 90, damage: 140, reload: 2.6, range: 720, sight: 440, speed: 15, size: 33 },
-      weapons: ['Grand siege bombard', 'Plasma scourge arm', 'Heavy rotary cannon arm'], abilities: ['airlift', 'barrage', 'hunker', 'repair', 'vent'] },
+      weapons: ['Grand siege bombard', 'Plasma scourge arm', 'Heavy rotary cannon arm'], abilities: ['airlift', 'bombard', 'hunker', 'repair', 'vent'] },
     { id: 'sd_warframe', name: 'Colossus Warframe', theater: 'ground', cls: 'warframe', role: 'Super-heavy war-walker',
       cost: { credits: 2400, alloys: 900, fuel: 350 }, cmd: 16, build: 24,
       stats: { hp: 6500, armor: 80, pen: 100, damage: 160, reload: 2.6, range: 520, sight: 460, speed: 14, size: 40 },
-      weapons: ['Fusion cannon arm', 'Twin heavy rotary arm', 'Nine-cell apex missile pod'], abilities: ['airlift', 'salvo', 'barrage', 'hunker', 'repair'] },
+      weapons: ['Fusion cannon arm', 'Twin heavy rotary arm', 'Nine-cell apex missile pod'], abilities: ['airlift', 'salvo', 'bombard', 'hunker', 'repair'] },
 
     // ---------------- SPACE (placeholders, not used right now) ----------------
     // All battles are land battles for now, so these never appear in game.

@@ -859,6 +859,27 @@ function drawDropship(c, P) {
   }
   c.lineWidth = .3; c.strokeStyle = TRIM; p.poly(hullPts); c.stroke();
 }
+// assault gunship: the dropship hull with stub wings, rocket pods and a nose rotary cannon
+function drawGunship(c, P) {
+  const p = painter(c); p.c = c;
+  for (const s of [-1, 1]) {
+    // stub wings between the engine pairs, each with a rocket pod and a hardpoint missile
+    p.solid(() => p.poly([[3, s * 6.8], [-3, s * 6.8], [-4.4, s * 17.6], [1.4, s * 17.6]]), p.lin(0, s * 6, 0, s * 18, [[0, P.base], [1, P.deep]]), { bev: .4, line: .25 });
+    p.rivetLine(-3.4, s * 10, 1.6, s * 10, 4, .13);
+    p.solid(() => p.rrect(-4.2, s * 16.4 - 1.9, 9.4, 3.8, 1.6), p.lin(0, s * 16.4 - 2, 0, s * 16.4 + 2, [[0, '#8a9198'], [.5, '#454c52'], [1, '#1d2226']]), { bev: .3, line: .2 });
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) { p.circ(5.1, s * 16.4 + (i - 1) * 1.1 + (j ? .55 : 0) - .3, .38); c.fillStyle = '#0d0f11'; c.fill(); }
+    p.solid(() => p.rrect(-2.6, s * 13.2 - .7, 7.4, 1.4, .7), p.lin(0, s * 13.2 - .7, 0, s * 13.2 + .7, [[0, '#d6dbe0'], [1, '#5b6268']]), { bev: .2, line: .12 });
+    p.rect(4.4, s * 13.2 - .7, 1, 1.4); c.fillStyle = '#c2402e'; c.fill();
+  }
+  drawDropship(c, P);
+  // hazard chevrons on the nose: a gunship, not a plain transport
+  c.save(); p.poly([[9, -7.4], [12, -6.2], [12, 6.2], [9, 7.4]]); c.clip(); for (let y = -8; y < 8; y += 2.2) { c.beginPath(); c.moveTo(9, y); c.lineTo(12, y + 1.4); c.lineTo(12, y + 2.4); c.lineTo(9, y + 1); c.closePath(); c.fillStyle = '#d9a72f'; c.fill(); } c.restore();
+  // dorsal turret with a three-barrel rotary cannon over the nose
+  for (const y of [-.7, 0, .7]) p.solid(() => p.rect(11.6, y - .26, 7.4, .52), '#2a2f34', { bev: .1 });
+  p.solid(() => p.rect(18.4, -1.05, 1.2, 2.1), '#1a1d20', { bev: .1 });
+  p.solid(() => p.circ(10.4, 0, 2.7), p.lin(8, -2, 13, 2, [[0, P.lite], [1, P.deep]]), { bev: .3, line: .2 });
+  p.rivets([[10.4, -1.9], [12.3, 0], [10.4, 1.9], [8.5, 0]], .14);
+}
 function drawJet(c, P) {
   const p = painter(c); p.c = c; const rng = p.seedRng(223);
   const wing = s => [[6, s * 2.6], [-6, s * 16.5], [-9.4, s * 16.8], [-8.2, s * 3]];
@@ -897,7 +918,7 @@ function render(cls, color, px, liv) {
   const cv = document.createElement('canvas'); cv.width = cv.height = px;
   const c = cv.getContext('2d'); c.translate(px / 2, px / 2); c.scale(px / 40, px / 40);
   c.lineJoin = 'round';
-  if (cls === 'craft:drop') drawDropship(c, paintSet(color, liv)); else if (cls === 'craft:jet') drawJet(c, paintSet(color, liv)); else if (cls.startsWith('light:')) drawLight(c, cls.split(':')[1], paintSet(color, liv)); else if (cls.startsWith('tank:')) { const [, look, part] = cls.split(':'); drawTankSprite(c, look, part, paintSet(color, liv)); } else drawStrider(c, cls, paintSet(color, liv));
+  if (cls === 'craft:drop') drawDropship(c, paintSet(color, liv)); else if (cls === 'craft:gun') drawGunship(c, paintSet(color, liv)); else if (cls === 'craft:jet') drawJet(c, paintSet(color, liv)); else if (cls.startsWith('light:')) drawLight(c, cls.split(':')[1], paintSet(color, liv)); else if (cls.startsWith('tank:')) { const [, look, part] = cls.split(':'); drawTankSprite(c, look, part, paintSet(color, liv)); } else drawStrider(c, cls, paintSet(color, liv));
   // drop shadow version for the battle map
   const sh = document.createElement('canvas'); sh.width = sh.height = px;
   const s = sh.getContext('2d'); s.drawImage(cv, 0, 0); s.globalCompositeOperation = 'source-in'; s.fillStyle = '#000'; s.fillRect(0, 0, px, px);
@@ -910,7 +931,7 @@ window.Sprites = {
   get: (cls, color, px = 320, liv) => render(cls, color, px, liv),
   // tanks: part is 'hull', 'top' (turret, drawn around the turret ring) or 'full'
   light: (kind, color, px = 192, liv) => render('light:' + kind, color, px, liv),
-  // aircraft: kind is 'drop' or 'jet'
+  // aircraft: kind is 'drop', 'gun' (assault gunship) or 'jet'
   craft: (kind, color, px = 256, liv) => render('craft:' + kind, color, px, liv),
   soldier: (color, liv) => render('light:man', color, 48, liv),
   tank: (look, part, color, px = 256, liv) => render('tank:' + (look || 'std') + ':' + part, color, px, liv),

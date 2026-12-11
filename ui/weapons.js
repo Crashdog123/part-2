@@ -50,6 +50,8 @@ window.WEAPON_DATA = {
     breaker_cannon:  { name: 'Breaker cannon', range: [160, 400], acc: [.05, -.05], shots: 1, dmg: 190, pen: 135, reload: 4, heat: 0, traits: { blast: 20 }, fx: 'shell' },
     hunter_missiles: { name: 'Hunter missiles', range: [220, 520], acc: [.1, .05], shots: 2, dmg: 120, pen: 120, reload: 6, heat: 0, traits: { breaker: 1, limited: 12 }, fx: 'missile' },
     charge_cannon:   { name: 'Charge cannon', range: [200, 560], acc: [.2, .15], shots: 1, dmg: 1300, pen: 260, reload: 10, heat: 0, traits: { charge: 3, precise: 1, titanbane: 1, breaker: 1 }, fx: 'beam' },
+    gunship_rotary:  { name: 'Nose rotary cannon', range: [100, 320], acc: [.1, -.1], shots: 8, dmg: 9, pen: 30, reload: 1.3, heat: 0, traits: { storm: 1 }, fx: 'bullet' },
+    gunship_rockets: { name: 'Wing rocket pods', range: [120, 380], acc: [0, -.1], shots: 4, dmg: 45, pen: 55, reload: 6, heat: 0, traits: { blast: 22, limited: 10 }, fx: 'missile' },
     flak_quad:       { name: 'Quad flak autocannons', range: [60, 420], acc: [.2, .05], shots: 4, dmg: 14, pen: 30, reload: 1.2, heat: 0, traits: { aa: 1, storm: 1, blast: 10 }, fx: 'bullet' },
     flak_launcher:   { name: 'Sky launchers', range: [80, 340], acc: [.15, .05], shots: 1, dmg: 40, pen: 25, reload: 2.4, heat: 0, traits: { aa: 1, blast: 16 }, fx: 'missile' },
     pyre_flamer:     { name: 'Twin pyre flamers', range: [50, 150], acc: [.3, .1], shots: 4, dmg: 30, pen: 25, reload: 1.4, heat: 0, traits: { blast: 34, storm: 1, sear: 1 }, fx: 'flame' },

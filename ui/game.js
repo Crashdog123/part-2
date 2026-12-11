@@ -30,7 +30,7 @@ const trank = u => isTitan(u) ? TITAN_RANKS.reduce((r, x, i) => txp(u) >= x.at ?
 // side-wide modifiers from the planet map: flanking raises an attacker's damage, ground and bastions cut a defender's damage taken
 const sideMod = (u, k) => (S && S.mods && u && S.mods[u.team] && S.mods[u.team][k]) || 1;
 const power = u => u ? sideMod(u, 'dmg') * (u.leg === 'cinder' ? 1.15 : 1) * (1 + .1 * vet(u)) * (1 + .07 * trank(u) + (isTitan(u) ? .01 * Math.min(25, u.wins || 0) : 0)) * (u.relic ? RELIC.dmg : 1) : 1;
-const toughness = u => sideMod(u, 'taken') * (u.leg === 'ferrous' ? .88 : 1) * (1 - .03 * trank(u)) * (u.relic ? RELIC.taken : 1);
+const toughness = u => sideMod(u, 'taken') * (u.cov || 1) * (u.leg === 'ferrous' ? .88 : 1) * (1 - .03 * trank(u)) * (u.relic ? RELIC.taken : 1);
 const quickness = u => (1 + .04 * trank(u)) * (u.relic ? RELIC.reload : 1);
 const accB = u => (u.leg === 'lantern' ? .08 : 0) + .02 * trank(u) + (u.relic ? RELIC.acc : 0);
 const buff = (u, k) => u.bf[k] && u.bf[k].until > S.time ? u.bf[k] : null;
@@ -135,6 +135,7 @@ function parts(cls, n) {
     case 'strider_m': return walker({ w: 1, plates: 'heavy', armR: 'rotary', armL: 'cannon' });
     case 'strider_r': return walker({ w: 1, plates: 'heavy', armR: 'rotary', armL: 'cannon', rack: 6 });
     case 'warframe': case 'huntframe': case 'battleframe': case 'siegeframe': return warframe();
+    case 'gunship': return [['M-3 -14H2V14H-3Z','k'],['M12 0L8 -5H-10L-12 -3V3L-10 5H8Z','t'],['M7 -.6H15V.6H7Z','k'],[circ(-6, -12, 2.2) + circ(-6, 12, 2.2) + circ(6, -12, 2.2) + circ(6, 12, 2.2),'k']];
     default: return [[circ(0, 0, 8),'t']];
   }
 }
@@ -151,7 +152,10 @@ function shapeSVG(t, team, rot, paint) {
   const k = /strider|warframe/.test(t.cls) ? (t.cls === 'warframe' ? .72 : .8) : 1;
   return `<g transform="rotate(${rot}) scale(${k})">` + parts(pcls(t), fullN(t)).map(([d, r]) => `<path d="${d}" fill="${r === 't' ? (isWalker(t.cls) ? paint(COL[team]) : COL[team]) : COL[r]}"/>`).join('') + '</g>';
 }
+const craftPics = {};
 function portrait(t, team, paint) {
+  // the gunship uses its painted sprite
+  if (t.fly && window.Sprites && Sprites.craft) { const c = COL[team] || '#888', k = c + team; if (!craftPics[k]) craftPics[k] = Sprites.craft('gun', c, 128).img.toDataURL(); return `<svg viewBox="-16 -16 32 32" preserveAspectRatio="xMidYMid slice"><rect x="-16" y="-16" width="32" height="32" fill="#2c3727"/><image href="${craftPics[k]}" x="-17" y="-17" width="34" height="34" transform="rotate(-35)"/></svg>`; }
   const sp = t.theater === 'space';
   const bg = sp
     ? `<rect x="-16" y="-16" width="32" height="32" fill="#060a12"/><circle cx="14" cy="16" r="14" fill="#1d3049"/><g fill="#fff" opacity=".6"><circle cx="-11" cy="-10" r=".3"/><circle cx="8" cy="-12" r=".25"/><circle cx="-6" cy="9" r=".3"/><circle cx="12" cy="-3" r=".2"/></g>`
@@ -172,6 +176,9 @@ const ICONS = {
   spawn: '<path d="M3 12l8-5v10zM17 7v10M12 12h10"/>',
   cohort: '<path d="M12 3l3 5h-6zM5 13l3 5H2zM19 13l3 5h-6z"/><path d="M12 8v4M12 12l-5 3M12 12l5 3"/>',
   form: '<path d="M4 6h4v4H4zM10 6h4v4h-4zM16 6h4v4h-4zM6 14h5v5H6zM13 14h5v5h-5z"/>',
+  trench: '<path d="M2 15l4-3 4 3 4-3 4 3 4-3"/><path d="M2 19h20M6 8l2 2M12 7v3M18 8l-2 2"/>',
+  bunker: '<path d="M3 17h18v3H3zM5 17l2-7h10l2 7"/><path d="M9 13h6"/>',
+  shells: '<path d="M7 3l2 7M12 2l1 8M17 3l-1 7"/><circle cx="12" cy="17" r="4"/><path d="M5 21h14"/>',
   lift: '<path d="M3 8h18l-3 4H6zM8 12v3M16 12v3M10 15h4v5h-4z"/>',
   formb: '<path d="M6 5h5v5H6zM13 5h5v5h-5zM4 14h4v4H4zM10 14h4v4h-4zM16 14h4v4h-4z"/>',
   direct: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2"/><path d="M4 12h6M14 12h6M12 14v6"/>'
@@ -273,7 +280,7 @@ function start(th, o = {}) {
   uid = 1;
   const r = rng(o.seed || (th === 'ground' ? 1337 : 4242)), sc = D.scenarios[th];
   if (o.colors) Object.assign(COL, o.colors); else { COL.player = D.factions.player.color; COL.enemy = D.factions.enemy.color; }
-  S = { forms: {}, th, o, camp: !!o.camp, fog: o.fog !== false, over: false, lost: [], killed: 0, time: 0, units: [], fx: [], smokes: [], later: [], queue: [], sel: [], insp: null, groups: {}, targeting: null, paused: false, res: {}, inc: 0, sig: '', pri: null, dc: null, map: null, wx: 'clear', focus: new Map(), mor: { player: 100, enemy: 100 }, cohorts: [], hq: { x: 170, y: H - 170 }, ehq: { x: W - 170, y: 170 } };
+  S = { forms: {}, th, o, camp: !!o.camp, fog: o.fog !== false, over: false, lost: [], killed: 0, time: 0, units: [], fx: [], smokes: [], later: [], queue: [], sel: [], insp: null, groups: {}, targeting: null, paused: false, res: {}, inc: 0, sig: '', pri: null, dc: null, map: null, wx: 'clear', focus: new Map(), mor: { player: 100, enemy: 100 }, cohorts: [], forts: [], craters: [], req: o.camp ? REQ.start : 0, reqMult: o.reqMult || 1, callPend: null, waves: null, hq: { x: 170, y: H - 170 }, ehq: { x: W - 170, y: 170 } };
   D.resources.forEach(x => S.res[x.id] = Math.round(x.start * (o.resMult || 1)));
   const P = [[.27, .62], [.5, .48], [.74, .36], [.36, .22], [.64, .8], [.13, .3], [.87, .7]]; // two flank points on the larger map
   S.points = sc.points.map((n, i) => ({ name: n, tag: 'ABCDEFG'[i], x: P[i][0] * W, y: P[i][1] * H, r: 75, v: i === 0 ? 1 : i === 2 || i === 3 ? -1 : 0, own: i === 0 ? 'player' : i === 2 || i === 3 ? 'enemy' : null }));
@@ -302,8 +309,8 @@ function start(th, o = {}) {
   // fleet support from ships in orbit: battleships give orbital strikes, carriers give air strike runs
   S.mods = o.mods || null; S.air = [];
   // the enemy's air: a strike run or two a battle, more in big fights
-  S.esup = { air: o.camp ? (o.eships >= 3 ? 2 : 1) : 2 }; S.eAirT = 70 + Math.random() * 40;
-  S.sup = { orbital: S.camp && o.support ? o.support.bomb || 0 : 0, airstrike: S.camp ? (o.support ? o.support.air || 0 : 0) : 2 }; S.supCd = { orbital: 0, airstrike: 0 };
+  S.esup = { air: o.camp ? (o.eships >= 3 ? 2 : 1) : 2, art: 2 }; S.eAirT = 70 + Math.random() * 40; S.eArtT = 140 + Math.random() * 60;
+  S.sup = { artillery: 3, orbital: S.camp && o.support ? o.support.bomb || 0 : 0, airstrike: S.camp ? (o.support ? o.support.air || 0 : 0) : 2 }; S.supCd = { artillery: 0, orbital: 0, airstrike: 0 };
   S.cap = S.camp ? { player: shipCap(o.ships), enemy: shipCap(o.eships) } : { player: o.cap || BC.quick, enemy: o.cap || BC.quick };
   S.orbit = []; S.eorbit = [];
   const mine = S.camp ? splitOrbit(all, S.orbit) : all;
@@ -313,12 +320,18 @@ function start(th, o = {}) {
   const anchors = S.role === 'attack' ? byNear(S.ehq).slice(0, 5) : [S.ehq, { x: S.ehq.x - 200, y: S.ehq.y + 120 }, { x: S.ehq.x - 90, y: S.ehq.y + 230 }, { x: S.ehq.x - 260, y: S.ehq.y + 260 }];
   let eList = o.enemy || sc.enemy;
   if (S.camp) { let used = 0; eList = eList.filter(id => { const c = TYPES[id] ? TYPES[id].cmd : 0; if (used + c <= S.cap.enemy) { used += c; return true; } S.eorbit.push(id); return false; }); }
+  // wave defense: nothing hostile on the field yet; the whole enemy force comes in waves after the prep time
+  if (o.waves && S.role === 'defend') { S.waves = makeWaves(eList.concat(S.eorbit), o.waveGroups || (o.enemy ? null : quickWaves())); S.eorbit = []; eList = []; S.clock = 1e9; }
   eList.forEach((id, i) => { const a = anchors[i % anchors.length], u = mk(id, 'enemy', a.x + (r() - .5) * 120, a.y + (r() - .5) * 120); if (u) u.home = { x: u.x, y: u.y }; });
   // cohorts carried over from the campaign deploy together
   const byCoh = {}; mine.forEach(rr => { if (rr.coh) { const u = S.units.find(x => x.team === 'player' && x.ref === (rr.id || null) && x.t.id === rr.type && !x.coTmp); if (u) { u.coTmp = 1; (byCoh[rr.coh.id] = byCoh[rr.coh.id] || { tpl: rr.coh.tpl, us: [] }).us.push(u); } } });
   Object.values(byCoh).forEach((g, k) => { const lead = g.us.reduce((b, u) => u.t.stats.size > b.t.stats.size ? u : b); g.us.forEach((u, i) => { if (u !== lead) { u.x = lead.x + 40 + (i % 2) * 40; u.y = lead.y + 30 + Math.floor(i / 2) * 40; } }); const co = formCohort(g.us, g.tpl, true); if (co) co.key = Object.keys(byCoh)[k]; });
   aiCohorts('enemy');
   if (S.map) for (const u of S.units) unstick(u);
+  // trenches, bunkers and craters left from earlier battles here; a defender with none digs a line before you arrive
+  if (o.map && o.map.forts) for (const f of o.map.forts) { const n = addFort(f.k, f.x, f.y, 'player', true, f.a); if (f.hp != null && n.k === 'bunker') n.hp = f.hp; }
+  if (o.map && o.map.craters) for (const c of o.map.craters) crater(c.x, c.y, c.r / 1.6);
+  if (S.th === 'ground' && S.role === 'attack' && !S.forts.some(f => f.k === 'trench')) preFortify('enemy');
   S.sel = S.units.filter(u => u.team === 'player');
   const wxN = S.map ? ` · ${S.map.name} · ${TM.WEATHER[S.wx].name}` : '';
   $('thName').textContent = (o.title || sc.name) + wxN;
@@ -326,7 +339,7 @@ function start(th, o = {}) {
   buildRes(); buildReq(); $('log').innerHTML = '';
   menuOpen = false; $('pauseOv').hidden = true; $('resultOv').hidden = true; $('retreatBtn').hidden = !S.camp;
   log(`${o.title || sc.name} online. ${S.sel.length} units ready.`, 'good');
-  log(S.role === 'attack' ? `You are attacking: take all ${S.points.length} objectives within ${Math.round(S.clock / 60)} minutes.` : `You are defending: hold at least one objective for ${Math.round(S.clock / 60)} minutes.`, 'good');
+  log(S.waves ? `Wave defense: ${S.waves.groups.length} waves are coming. You have ${Math.round(S.waves.prep / 60)} minutes to dig in. Hold at least one objective until the last wave is beaten.` : S.role === 'attack' ? `You are attacking: take all ${S.points.length} objectives within ${Math.round(S.clock / 60)} minutes.` : `You are defending: hold at least one objective for ${Math.round(S.clock / 60)} minutes.`, 'good');
   if (S.map && S.wx !== 'clear') log(`Weather: ${TM.WEATHER[S.wx].name}. Visibility and accuracy reduced.`);
   S.sig = '!';
 }
@@ -352,7 +365,7 @@ function callOrbit(i) {
   buildReq();
 }
 // move a unit out of anything solid it was placed inside
-function unstick(u) { if (!S.map || big(u)) return; for (let i = 0; i < 12 && TM.blocked(S.map, u.x, u.y); i++) { u.x += (Math.random() - .5) * 40; u.y += (Math.random() - .5) * 40; } collide(u, 0); }
+function unstick(u) { if (!S.map || big(u) || u.t.fly) return; for (let i = 0; i < 12 && TM.blocked(S.map, u.x, u.y); i++) { u.x += (Math.random() - .5) * 40; u.y += (Math.random() - .5) * 40; } collide(u, 0); }
 
 // ---------- camera ----------
 const vw = () => cv.width / dpr / view.z, vh = () => cv.height / dpr / view.z;
@@ -417,13 +430,16 @@ function exec(u, id, x, y) {
   else if (ab.effect === 'heal' && (u.heals || 0) >= HEALS) { if (u.team === 'player') log(`${u.t.name} has no repairs left this battle.`, 'bad'); }
   else if (ab.effect === 'heal') { u.heals = (u.heals || 0) + 1; u.hp = Math.min(u.t.stats.hp, u.hp + u.t.stats.hp * ab.amount); S.fx.push({ k: 'ring', x: u.x, y: u.y, r: u.t.stats.size + 14, c: '#7ed6a5', t: .8, m: .8 }); }
   else if (ab.effect === 'smoke') { S.smokes.push({ x, y, r: ab.radius, until: S.time + ab.dur }); S.fx.push({ k: 'tr', x1: u.x, y1: u.y, x2: x, y2: y, c: '#cfd6db', t: .3, m: .3 }); }
+  else if (ab.effect === 'dig') startDig(u, ab.fort, x, y);
+  else if (ab.effect === 'shells') { const mz = u.wp.find(m => m.slot && m.slot.id === 'top') || u.wp[0], o0 = mz ? muzzle(u, mz) : u; S.fx.push({ k: 'tr', x1: o0.x, y1: o0.y, x2: x, y2: y, c: '#ffb36b', t: .3, m: .3 }); S.fx.push({ k: 'tgt', x, y, r: ab.radius, t: ab.delay, m: ab.delay }); shells(u.team, x, y, ab); if (u.team === 'player') log(`${u.t.name}: siege salvo away.`, 'good'); }
   else if (ab.effect === 'spawn') { const n = mk(ab.spawn, u.team, u.x + 30, u.y + 30); if (n && u.team === 'player') log(`${n.t.name} launched.`, 'good'); }
   else if (ab.effect === 'area') {
     const d = ab.delay || .3; S.fx.push({ k: 'tgt', x, y, r: ab.radius, t: d, m: d }); const mz = u.wp.find(m => m.slot && m.slot.id === 'top') || u.wp[0], o0 = mz ? muzzle(u, mz) : u; S.fx.push({ k: 'tr', x1: o0.x, y1: o0.y, x2: x, y2: y, c: '#ffb36b', t: .25, m: .25 });
     S.later.push({ t: d, fn: () => {
       S.fx.push({ k: 'boom', x, y, r: ab.radius, t: .7, m: .7 });
-      S.units.forEach(e => { if (e.team === u.team) return; const dd = Math.hypot(e.x - x, e.y - y); if (dd > ab.radius + e.t.stats.size) return; e.hp -= ab.dmg * (1 - .5 * Math.min(1, dd / ab.radius)) * (buff(e, 'shield') ? .5 : 1); e.last = u; e.hitT = S.time; if (ab.slow) e.bf.slow = { mult: ab.slow, until: S.time + 6 }; });
-      if (S.map) { const pw = { dmg: ab.dmg, pen: 60, traits: { blast: ab.radius } }; for (const o of TM.near(S.map, x, y, ab.radius)) if (!o.dead && TM.edge(o, x, y).d < ab.radius * .8) hitObj(o, pw, u, .6); TM.crater(S.map.ground.getContext('2d'), x, y, ab.radius * .2); }
+      blastForts(x, y, ab.radius, ab.dmg * .5);
+      S.units.forEach(e => { if (e.team === u.team || (e.t.fly && e.alt > .2)) return; const dd = Math.hypot(e.x - x, e.y - y); if (dd > ab.radius + e.t.stats.size) return; e.hp -= ab.dmg * (1 - .5 * Math.min(1, dd / ab.radius)) * (buff(e, 'shield') ? .5 : 1); e.last = u; e.hitT = S.time; if (ab.slow) e.bf.slow = { mult: ab.slow, until: S.time + 6 }; });
+      if (S.map) { const pw = { dmg: ab.dmg, pen: 60, traits: { blast: ab.radius } }; for (const o of TM.near(S.map, x, y, ab.radius)) if (!o.dead && TM.edge(o, x, y).d < ab.radius * .8) hitObj(o, pw, u, .6); crater(x, y, ab.radius * .2); }
     } });
   }
 }
@@ -455,6 +471,7 @@ function useSlot(i) {
 }
 function applyTarget(w) {
   const id = S.targeting, ab = AB[id]; endTargeting();
+  if (id === 'callin') return callIn(S.callPend, w);
   if (ab && ab.support) return fireSupport(id, w);
   if (id === 'attack') {
     const hit = S.units.find(e => e.team === 'enemy' && e.vis && dist(e, w) < e.t.stats.size + 6);
@@ -486,7 +503,7 @@ function airTick(dt) {
         // secondary blasts and a burning wreck that smokes for a while
         const x = c.x, y = c.y; for (let i = 1; i < 4; i++) S.later.push({ t: i * .18, fn: () => S.fx.push({ k: 'boom', x: x + (Math.random() - .5) * 50, y: y + (Math.random() - .5) * 50, r: 26 + Math.random() * 20, t: .6, m: .6 }) });
         for (let i = 0; i < 14; i++) S.later.push({ t: .4 + i * .5, fn: () => S.fx.push({ k: 'puff', x: x + (Math.random() - .5) * 20, y, r: 18, t: 3, m: 3, c: '#26221e', dy: -10 }) });
-        if (S.map) TM.crater(S.map.ground.getContext('2d'), x, y, c.k === 'drop' ? 22 : 12);
+        crater(x, y, c.k === 'drop' ? 22 : 12);
       }
       continue;
     }
@@ -569,7 +586,7 @@ function enemyAir(dt) {
   S.esup.air--; jetRun('enemy', { x: best.x, y: best.y }, AB.airstrike); log('Enemy aircraft inbound!', 'bad');
 }
 function drawCraft(g, c) {
-  const z = c.alt, hy = c.y - z * 60, base = c.k === 'jet' ? 1.55 : 2.4, sc = base * (1 + z * .35), spr = Sprites.craft(c.k, COL[c.team] || '#888', 256), U = v => v * sc;
+  const z = c.alt, hy = c.y - z * 60, base = c.k === 'jet' ? 1.55 : c.k === 'gun' ? 2.1 : 2.4, sc = base * (1 + z * .35), spr = Sprites.craft(c.k, COL[c.team] || '#888', 256), U = v => v * sc;
   // ground shadow, sharper and darker as the craft comes down
   g.save(); g.translate(c.x + z * 36, c.y + z * 50); g.rotate(c.a); const ss = base * (1 - z * .12); g.globalAlpha = .42 - z * .2; g.drawImage(spr.shadow, -20 * ss, -20 * ss, 40 * ss, 40 * ss); g.restore();
   // downwash: dust swirling under a dropship close to the ground
@@ -597,13 +614,15 @@ function drawCraft(g, c) {
 // a blast that ignores `from`'s team (or hits everyone when from is null)
 function blast(x, y, r, dmg, from) {
   S.fx.push({ k: 'boom', x, y, r, t: .7, m: .7 });
-  S.units.forEach(e => { if (from && e.team === from) return; const dd = Math.hypot(e.x - x, e.y - y); if (dd > r + e.t.stats.size) return; e.hp -= dmg * (1 - .5 * Math.min(1, dd / r)) * (buff(e, 'shield') ? .5 : 1); e.hitT = S.time; });
-  if (S.map) { const pw = { dmg, pen: 80, traits: { blast: r } }; for (const o of TM.near(S.map, x, y, r)) if (!o.dead && TM.edge(o, x, y).d < r * .8) hitObj(o, pw, null, .6); TM.crater(S.map.ground.getContext('2d'), x, y, r * .2); }
+  blastForts(x, y, r, dmg);
+  S.units.forEach(e => { if ((from && e.team === from) || (e.t.fly && e.alt > .2)) return; const dd = Math.hypot(e.x - x, e.y - y); if (dd > r + e.t.stats.size) return; e.hp -= dmg * (1 - .5 * Math.min(1, dd / r)) * (buff(e, 'shield') ? .5 : 1); e.hitT = S.time; });
+  if (S.map) { const pw = { dmg, pen: 80, traits: { blast: r } }; for (const o of TM.near(S.map, x, y, r)) if (!o.dead && TM.edge(o, x, y).d < r * .8) hitObj(o, pw, null, .6); crater(x, y, r * .2); }
 }
 function supportReady(id) { return S.sup && S.sup[id] > 0 && !(S.supCd[id] > 0); }
 function fireSupport(id, w) {
   const ab = AB[id]; if (!supportReady(id)) return;
   S.sup[id]--; S.supCd[id] = ab.cd; S.reqSig = null;
+  if (id === 'artillery') { log('Artillery barrage inbound. Shells hit anything in the zone.', 'good'); S.fx.push({ k: 'tgt', x: w.x, y: w.y, r: ab.radius, t: ab.delay + 5, m: ab.delay + 5 }); shells('player', w.x, w.y, ab); return; }
   if (id === 'orbital') {
     log(`Orbital strike inbound: ${ab.delay} s. Keep your own units clear.`, 'good');
     S.fx.push({ k: 'tgt', x: w.x, y: w.y, r: ab.radius, t: ab.delay, m: ab.delay });
@@ -616,6 +635,225 @@ function fireSupport(id, w) {
   jetRun('player', w, ab);
 }
 function endTargeting() { S.targeting = null; document.body.classList.remove('targeting'); }
+
+// ---------- craters: shelling scars the ground, and infantry shelter in the holes ----------
+function crater(x, y, r) {
+  if (!S.map) return;
+  TM.crater(S.map.ground.getContext('2d'), x, y, r);
+  if (r >= 6) { S.craters.push({ x: Math.round(x), y: Math.round(y), r: Math.round(Math.max(14, r * 1.6)) }); if (S.craters.length > 400) S.craters.shift(); }
+}
+// ---------- fortifications: trenches and bunkers. Infantry dig them, with no limit and no upkeep ----------
+// They belong to nobody: whoever stands in one gets the cover. Done ones are kept with the battlefield.
+const FORT = { trench: { len: 130, w: 15 }, bunker: { r: 21, hp: 900 } };
+const segD = (f, p) => { const dx = f.x2 - f.x1, dy = f.y2 - f.y1, L2 = dx * dx + dy * dy || 1, t = clamp(((p.x - f.x1) * dx + (p.y - f.y1) * dy) / L2, 0, 1); return Math.hypot(p.x - (f.x1 + dx * t), p.y - (f.y1 + dy * t)); };
+// a trench runs across the line to the other side's HQ; a bunker's firing slit faces it
+function addFort(k, x, y, team, done, a0) {
+  const h = hqOf(foeOf(team)), a = a0 ?? Math.atan2(h.y - y, h.x - x), L = FORT.trench.len / 2;
+  const f = k === 'trench' ? { k, x, y, a, x1: x - Math.sin(a) * L, y1: y + Math.cos(a) * L, x2: x + Math.sin(a) * L, y2: y - Math.cos(a) * L, w: FORT.trench.w, p: done ? 1 : 0, done: !!done }
+    : { k, x, y, a, r: FORT.bunker.r, hp: FORT.bunker.hp, p: done ? 1 : 0, done: !!done };
+  S.forts.push(f); if (done && k === 'trench') bakeTrench(f);
+  return f;
+}
+// the trench is cut into the ground canvas: a zigzag fire-bay line, spoil heaped toward the enemy,
+// duckboards on the floor, sandbags on the lip and a belt of wire out front
+function bakeTrench(f) {
+  const c = (S.map ? S.map.ground : S.ter).getContext('2d'), L = Math.hypot(f.x2 - f.x1, f.y2 - f.y1), ux = (f.x2 - f.x1) / L, uy = (f.y2 - f.y1) / L, fx = Math.cos(f.a), fy = Math.sin(f.a);
+  const pts = []; let o = 4;
+  for (let s = 0; s <= L; s += 18) { const s2 = Math.min(L, s + 18); pts.push([s, o], [s2, o]); o = -o; }
+  const P = (s, off, fwd = 0) => [f.x1 + ux * s + fx * (off + fwd), f.y1 + uy * s + fy * (off + fwd)];
+  const line = (fwd, w, col, cap = 'butt') => { c.beginPath(); pts.forEach(([s, off], i) => { const [x, y] = P(s, off, fwd); i ? c.lineTo(x, y) : c.moveTo(x, y); }); c.lineWidth = w; c.strokeStyle = col; c.lineCap = cap; c.lineJoin = 'miter'; c.stroke(); };
+  c.save();
+  line(9, f.w + 12, 'rgba(96,78,52,.55)', 'round');      // spoil heap (parapet) on the enemy side
+  line(-7, f.w + 2, 'rgba(84,70,50,.35)', 'round');      // parados behind
+  line(0, f.w + 3, '#4a3b2a'); line(0, f.w, '#30251a');   // the cut
+  line(0, f.w * .5, '#4a3a28');                          // floor
+  c.lineWidth = 1.1; c.strokeStyle = '#6e5a3a';           // duckboards
+  for (let i = 0; i < pts.length; i += 2) { const [s0, off] = pts[i], s1 = pts[i + 1] ? pts[i + 1][0] : s0; for (let s = s0 + 2; s < s1; s += 3.2) { const [ax, ay] = P(s, off - f.w * .18), [bx, by] = P(s, off + f.w * .18); c.beginPath(); c.moveTo(ax, ay); c.lineTo(bx, by); c.stroke(); } }
+  for (let i = 0; i < pts.length; i += 2) { const [s0, off] = pts[i], s1 = pts[i + 1] ? pts[i + 1][0] : s0; for (let s = s0 + 2; s < s1; s += 4.5) { // sandbags on the front lip
+    const [x, y] = P(s, off, f.w / 2 + 2.5); c.fillStyle = Math.random() < .5 ? '#a08c62' : '#8a7650'; c.beginPath(); c.ellipse(x, y, 2.6, 1.7, Math.atan2(uy, ux), 0, 7); c.fill(); c.strokeStyle = 'rgba(40,30,20,.6)'; c.lineWidth = .5; c.stroke(); } }
+  // barbed wire on pickets, out in front
+  c.strokeStyle = 'rgba(60,58,55,.85)'; c.lineWidth = .7; c.beginPath();
+  for (let s = 0; s <= L; s += 7) { const [x, y] = P(s, 0, f.w + 22 + Math.sin(s * .7) * 2); s ? c.lineTo(x, y) : c.moveTo(x, y); } c.stroke();
+  for (let s = 0; s <= L; s += 7) { const [x, y] = P(s, 0, f.w + 22); c.beginPath(); c.moveTo(x - 2.4, y - 2.4); c.lineTo(x + 2.4, y + 2.4); c.moveTo(x + 2.4, y - 2.4); c.lineTo(x - 2.4, y + 2.4); c.stroke(); }
+  c.restore();
+}
+function bunkerRubble(f) {
+  crater(f.x, f.y, 14);
+  const c = (S.map ? S.map.ground : S.ter).getContext('2d');
+  for (let i = 0; i < 14; i++) { const a = Math.random() * 6.28, d = Math.random() * f.r * 1.2; c.fillStyle = Math.random() < .5 ? '#7d7a72' : '#5d5a54'; c.fillRect(f.x + Math.cos(a) * d - 2, f.y + Math.sin(a) * d - 2, 3 + Math.random() * 4, 3 + Math.random() * 3); }
+}
+function breakBunker(f, why) {
+  if (f.dead) return; f.dead = true; f.hp = 0; bunkerRubble(f);
+  S.fx.push({ k: 'boom', x: f.x, y: f.y, r: 34, t: .7, m: .7 });
+  for (let i = 0; i < 6; i++) S.fx.push({ k: 'puff', x: f.x + (Math.random() - .5) * 30, y: f.y + (Math.random() - .5) * 30, r: 14, t: 2.4, m: 2.4, c: '#8d8578', dy: -6 });
+  if (why) log(why);
+}
+// blasts wear bunkers down
+function blastForts(x, y, r, dmg) { for (const f of S.forts) if (f.k === 'bunker' && !f.dead) { const d = Math.hypot(f.x - x, f.y - y); if (d < r + f.r) { f.hp -= dmg * (1 - .5 * Math.min(1, d / r)); if (f.hp <= 0) breakBunker(f); } } }
+// how much a unit's position shields it: trench, bunker or crater. Rechecked twice a second.
+function coverOf(u) {
+  u.slowT = false;
+  if (big(u) || u.t.fly) return 1;
+  let m = 1;
+  for (const f of S.forts) {
+    if (!f.done || f.dead) continue;
+    if (f.k === 'trench') { if (segD(f, u) < f.w) { if (u.t.cls === 'infantry') m = Math.min(m, .5); else u.slowT = true; } }
+    else if (Math.hypot(f.x - u.x, f.y - u.y) < f.r + 3) m = Math.min(m, u.t.cls === 'infantry' ? .45 : .6);
+  }
+  if (m === 1 && u.t.cls === 'infantry') for (const c of S.craters) if (Math.hypot(c.x - u.x, c.y - u.y) < c.r) { m = .75; break; }
+  return m;
+}
+// a squad digging: it stays put, and a full squad digs faster than a broken one
+function digTick(u, dt) {
+  const d = u.dig, f = d.f;
+  if (u.tx != null || u.tgt || u.retreat || f.dead || S.forts.indexOf(f) < 0) { if (!f.done) S.forts.splice(S.forts.indexOf(f), 1); u.dig = null; return; }
+  f.p += dt / d.m * (u.t.stats.men ? .5 + .5 * aliveN(u) / u.t.stats.men : 1) * (u.team === 'player' && S.waves && S.waves.prep > 0 ? 1.6 : 1);
+  if (Math.random() < dt * 3) S.fx.push({ k: 'puff', x: f.x + (Math.random() - .5) * (f.k === 'trench' ? 60 : 20), y: f.y + (Math.random() - .5) * 20, r: 6, t: 1, m: 1, c: '#7a6448', dy: -4 });
+  if (f.p >= 1) { f.p = 1; f.done = true; u.dig = null; if (f.k === 'trench') bakeTrench(f); if (u.team === 'player') log(`${u.t.name}: ${f.k === 'trench' ? 'trench dug' : 'bunker finished'}.`, 'good'); }
+}
+function startDig(u, k, x, y) {
+  if (S.map && TM.blocked(S.map, x, y)) { if (u.team === 'player') log('Can’t dig there.', 'bad'); return; }
+  if (u.dig) return;
+  const f = addFort(k, x, y, u.team, false); u.dig = { f, m: AB[k].build }; u.tx = null; u.tgt = null;
+  if (u.team === 'player') log(`${u.t.name} digging in.`);
+}
+function drawFort(g, f) {
+  if (f.dead) return;
+  if (f.k === 'trench') { // unfinished: a marked-out line that fills in as it is dug
+    if (f.done) return;
+    g.save(); g.strokeStyle = '#d8c79a'; g.globalAlpha = .7; g.setLineDash([6, 5]); g.lineWidth = 2; g.beginPath(); g.moveTo(f.x1, f.y1); g.lineTo(f.x2, f.y2); g.stroke(); g.setLineDash([]);
+    g.strokeStyle = '#2a2018'; g.globalAlpha = .85; g.lineWidth = f.w * .8; g.beginPath(); g.moveTo(f.x1, f.y1); g.lineTo(f.x1 + (f.x2 - f.x1) * f.p, f.y1 + (f.y2 - f.y1) * f.p); g.stroke(); g.restore(); return;
+  }
+  g.save(); g.translate(f.x, f.y); g.rotate(f.a);
+  const r = f.r, p = f.done ? 1 : f.p;
+  g.globalAlpha = f.done ? 1 : .55 + .45 * p;
+  // sandbag ring
+  for (let i = 0; i < 18; i++) { const a = i / 18 * 6.283; g.fillStyle = i % 2 ? '#8f7c55' : '#a38f66'; g.beginPath(); g.ellipse(Math.cos(a) * (r + 3), Math.sin(a) * (r + 3), 3.4, 2.2, a + 1.57, 0, 7); g.fill(); }
+  // poured concrete: an octagon with a bevelled roof and a firing slit toward the enemy
+  const oct = k => { g.beginPath(); for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283 + .39; g.lineTo(Math.cos(a) * r * k, Math.sin(a) * r * k); } g.closePath(); };
+  oct(1); const gr = g.createLinearGradient(-r, -r, r, r); gr.addColorStop(0, '#b9b6ad'); gr.addColorStop(.5, '#8f8c84'); gr.addColorStop(1, '#5e5c57'); g.fillStyle = gr; g.fill(); g.strokeStyle = '#3c3a36'; g.lineWidth = 1.2; g.stroke();
+  oct(.62); g.fillStyle = '#a3a097'; g.fill(); g.strokeStyle = 'rgba(0,0,0,.25)'; g.lineWidth = .8; g.stroke();
+  g.fillStyle = '#121416'; g.fillRect(r * .62, -r * .42, r * .36, r * .84);
+  g.fillStyle = '#5a5850'; for (const [x, y] of [[-6, -6], [6, -6], [-6, 6], [6, 6], [0, 0]]) { g.beginPath(); g.arc(x * r / 21, y * r / 21, .9, 0, 7); g.fill(); }
+  if (f.done && f.hp < FORT.bunker.hp * .5) { g.strokeStyle = '#2b2926'; g.lineWidth = 1; g.beginPath(); g.moveTo(-r * .7, -r * .2); g.lineTo(-r * .2, r * .1); g.lineTo(r * .1, -r * .4); g.moveTo(-r * .1, r * .3); g.lineTo(r * .3, r * .7); g.stroke(); }
+  if (!f.done) { g.rotate(-f.a); g.strokeStyle = '#ffd27a'; g.lineWidth = 2.5; g.globalAlpha = 1; g.beginPath(); g.arc(0, 0, r + 8, -1.57, -1.57 + p * 6.283); g.stroke(); }
+  g.restore();
+}
+// a defender that saw the attack coming: trench lines and a bunker in front of each objective it holds
+function preFortify(team) {
+  const th = hqOf(foeOf(team));
+  for (const p of S.points) if (p.own === team) {
+    const a = Math.atan2(th.y - p.y, th.x - p.x), cx = p.x + Math.cos(a) * 95, cy = p.y + Math.sin(a) * 95;
+    for (const s of [-1, 1]) { const x = cx - Math.sin(a) * s * 70, y = cy + Math.cos(a) * s * 70; if (!TM || !S.map || !TM.blocked(S.map, x, y)) addFort('trench', x, y, team, true, a); }
+    const bx = p.x + Math.cos(a) * 40, by = p.y + Math.sin(a) * 40; if (!S.map || !TM.blocked(S.map, bx, by)) addFort('bunker', bx, by, team, true, a);
+  }
+}
+
+// ---------- artillery: shells fall in groups on an area, hitting everyone there ----------
+function shells(team, x, y, ab) {
+  for (let gI = 0; gI < ab.groups; gI++) {
+    const ga = Math.random() * 6.28, gd = ab.groups > 1 ? Math.random() * ab.radius * .55 : 0, gx = x + Math.cos(ga) * gd, gy = y + Math.sin(ga) * gd;
+    for (let k = 0; k < ab.shells; k++) {
+      const a = Math.random() * 6.28, d = Math.sqrt(Math.random()) * ab.spread, sx = gx + Math.cos(a) * d, sy = gy + Math.sin(a) * d, t = ab.delay + gI * 2.4 + k * .28 + Math.random() * .2;
+      S.later.push({ t: Math.max(.05, t - .7), fn: () => S.fx.push({ k: 'shellin', x: sx, y: sy, t: .7, m: .7 }) });
+      S.later.push({ t, fn: () => { blast(sx, sy, 44, ab.dmg, null); S.fx.push({ k: 'puff', x: sx, y: sy, r: 26, t: 2.6, m: 2.6, c: '#5a5146', dy: -8 }); } });
+    }
+  }
+}
+// the enemy's guns: a couple of barrages a battle on your thickest knot of units, dug in or not
+function enemyArt(dt) {
+  if (!S.esup || !(S.esup.art > 0)) return;
+  S.eArtT -= dt; if (S.eArtT > 0) return;
+  S.eArtT = 110 + Math.random() * 70;
+  const P = S.units.filter(u => u.team === 'player' && u.seen && !u.lift && !u.t.fly); if (P.length < 3) return;
+  const best = P.map(u => [u, P.filter(v => dist(u, v) < 220).length + (u.cov < 1 ? .5 : 0)]).sort((a, b) => b[1] - a[1])[0][0];
+  S.esup.art--; shells('enemy', best.x, best.y, { ...AB.artillery, groups: 2 }); log('Incoming enemy artillery!', 'bad');
+}
+
+// ---------- requisition: campaign battles earn it every second; it calls in infantry and tanks ----------
+const REQ = { start: 120, base: 3, perPoint: 1.2, gunships: 3 };
+const callable = () => D.units.filter(t => t.theater === 'ground' && /^(infantry|vehicle|tank)$/.test(t.cls));
+const reqCost = t => Math.round((t.cost.credits + 1.5 * (t.cost.alloys || 0) + (t.cost.fuel || 0)) * .55);
+const reqRate = () => (REQ.base + REQ.perPoint * S.points.filter(p => p.own === 'player').length) * (S.role === 'attack' ? ROLE.attRes : 1) * (S.reqMult || 1);
+const canCall = t => S.req >= reqCost(t) && cmdUsed() + t.cmd <= S.cap.player;
+function callUnit(id) {
+  const t = TYPES[id]; if (!t) return;
+  if (!canCall(t)) return log(cmdUsed() + t.cmd > S.cap.player ? 'Command limit reached.' : 'Not enough requisition.', 'bad');
+  // attacking: you pick a landing zone and a gunship flies the unit in; defending: it drops near your HQ
+  if (S.role === 'attack') { S.callPend = id; S.targeting = 'callin'; document.body.classList.add('targeting'); return; }
+  S.req -= reqCost(t);
+  S.queue.push({ id, t: 7, m: 7, orb: 1, temp: 1 }); log(`${t.name} called in. Dropship landing by the HQ in 7 s.`);
+}
+const gunships = () => S.units.filter(u => u.team === 'player' && u.t.fly && !u.leaving);
+function callIn(id, w) {
+  const t = TYPES[id]; S.callPend = null; if (!t || !canCall(t)) return;
+  S.req -= reqCost(t);
+  // an empty gunship already on station picks it up from the HQ edge if one is free; otherwise a new one comes in
+  const E = airEntry('player', w.x, w.y, 1500), sx = clamp(E.x, 20, W - 20), sy = clamp(E.y, 20, H - 20);
+  const g2 = mk('gs_vulture', 'player', sx, sy); if (!g2) return;
+  g2.alt = .5; g2.cargo = [id]; g2.tx = w.x; g2.ty = w.y; g2.am = false; g2.a = Math.atan2(w.y - sy, w.x - sx); g2.lz = { x: w.x, y: w.y };
+  S.fx.push({ k: 'tgt', x: w.x, y: w.y, r: 60, t: 3, m: 3 });
+  log(`Gunship inbound with ${t.name}. Select it to steer it; it lands when it reaches its move order.`, 'good');
+}
+// the gunship sets down, the squad or tank rolls off, and it lifts again
+function flyTick(u, dt) {
+  u.alt = u.alt ?? .5;
+  if (u.land) {
+    const L = u.land; L.t += dt; u.tx = null; u.tgt = null;
+    if (L.t < .9) u.alt = .5 * (1 - L.t / .9);
+    else if (!L.done) {
+      L.done = 1; u.alt = 0;
+      S.fx.push({ k: 'ring', x: u.x, y: u.y, r: 60, c: '#c9b48a', t: .6, m: .6 });
+      for (const id of u.cargo) { const n = mk(id, u.team, u.x + Math.cos(u.a) * 26, u.y + Math.sin(u.a) * 26); if (n) { n.temp = 1; unstick(n); n.tx = n.x + Math.cos(u.a) * 70; n.ty = n.y + Math.sin(u.a) * 70; n.a = n.ta = u.a; log(`${n.t.name} is down.`, 'good'); } }
+      u.cargo = [];
+    } else if (L.t > 1.5) { u.alt = Math.min(.5, (L.t - 1.5) / .8 * .5); if (L.t > 2.3) { u.land = null; u.alt = .5;
+      // only so many gunships stay on station; extra ones head home
+      const on = gunships().filter(x => !x.cargo.length); if (on.length > REQ.gunships) { u.leaving = true; const h = airEntry('player', u.x, u.y, 1600); u.tx = clamp(h.x, 10, W - 10); u.ty = clamp(h.y, 10, H - 10); u.am = false; log('Gunship heading back to the fleet.'); } } }
+    return true;
+  }
+  if (u.cargo && u.cargo.length && u.tx == null && !u.tgt) { u.land = { t: 0 }; return true; }
+  if (u.leaving && u.tx == null) { u.gone = true; return true; }
+  return false;
+}
+
+// ---------- wave defense: defending only. Time to dig in, then the attack comes in waves ----------
+function makeWaves(list, groups) {
+  let G = groups;
+  if (!G) {
+    const all = list.filter(id => TYPES[id]).slice().sort((a, b) => TYPES[a].cmd - TYPES[b].cmd), n = clamp(Math.ceil(all.length / 5), 3, 5), tot = n * (n + 1) / 2;
+    G = []; let i0 = 0;
+    for (let k = 1; k <= n; k++) { const c = k === n ? all.length - i0 : Math.max(1, Math.round(all.length * k / tot)); G.push(all.slice(i0, i0 + c)); i0 += c; }
+    G = G.filter(g => g.length);
+  }
+  return { prep: S.o.prep ?? 300, groups: G, i: 0, t: 0, last: 0 };
+}
+// quick battles: five waves that grow, the last one led by a titan
+function quickWaves() {
+  const pool = D.units.filter(t => t.theater === 'ground' && t.stats.size < 19 && t.cls !== 'artillery'), G = [];
+  for (let k = 0; k < 5; k++) { const g = []; for (let i = 0; i < 3 + k * 2; i++) g.push(pool[Math.floor(Math.random() * pool.length)].id); G.push(g); }
+  G[4].push('sd_warden'); return G;
+}
+function launchWave() {
+  const V = S.waves, grp = V.groups[V.i++]; if (!grp) return;
+  V.last = grp.length; V.t = 150;
+  const ent = [{ x: W - 170, y: 170 }, { x: W * .62, y: 70 }, { x: W - 70, y: H * .45 }];
+  grp.forEach((id, k) => {
+    const e = ent[k % ent.length], u = mk(id, 'enemy', e.x + (Math.random() - .5) * 140, e.y + (Math.random() - .5) * 140); if (!u) return; unstick(u);
+    const p = S.points.slice().sort((a, b) => (dist(a, e) + (a.own === 'enemy' ? 900 : 0)) - (dist(b, e) + (b.own === 'enemy' ? 900 : 0)))[k % 2];
+    u.home = { x: p.x + (Math.random() - .5) * 90, y: p.y + (Math.random() - .5) * 90 }; u.tx = u.home.x; u.ty = u.home.y; u.am = true;
+  });
+  aiCohorts('enemy');
+  log(V.i === V.groups.length ? `Final wave: ${grp.length} hostiles inbound!` : `Wave ${V.i} of ${V.groups.length}: ${grp.length} hostiles inbound.`, 'bad');
+  buildReq();
+}
+function waveTick(dt) {
+  const V = S.waves; if (!V || V.i >= V.groups.length) return;
+  if (V.prep > 0) { V.prep -= dt; if (V.prep <= 0) { V.prep = 0; launchWave(); } return; }
+  V.t -= dt;
+  const left = S.units.filter(u => u.team === 'enemy').length;
+  if (V.t <= 0 || left <= Math.floor(V.last * .25)) launchWave();
+}
+const wavesDone = () => !S.waves || (S.waves.prep <= 0 && S.waves.i >= S.waves.groups.length);
 
 // ---------- simulation ----------
 const big = u => u.t.stats.size >= 19;                                   // titans see over buildings and wade through terrain
@@ -721,6 +959,7 @@ const ROLE = { clock: 1500, attLoss: .6, attRes: 1.3 }; // seconds the defender 
 const PACE = { loss: 1.1, dmg: .5, cap: 11, drain: .035, drainAfter: 90, rear: 1.3, cover: 1.25 };
 function hitUnit(e, w, dmg, src, d) {
   if (e.lift) return; // in the air: only anti-air can touch its dropship
+  if (e.t.fly) dmg *= w.traits.aa ? 2 : e.alt > .2 ? .3 : 1; // gunships: small arms barely scratch them in the air, flak tears them up
   e.shT = 0; e.last = src; e.hitT = S.time;
   if (e.sh > 0 && !w.traits.melee) {
     e.sh -= dmg * PACE.dmg * (w.traits.breaker ? 3 : 1) * power(src); e.shHit = S.time;
@@ -768,7 +1007,7 @@ function splash(u, w, x, y, skip) {
   for (const o of S.units) if (o.team !== u.team && o !== skip && o.hp > 0 && Math.hypot(o.x - x, o.y - y) < r + o.t.stats.size) hitUnit(o, w, w.dmg * .6, u, 0);
   if (S.map) {
     for (const ob of TM.near(S.map, x, y, r)) if (!ob.dead && TM.edge(ob, x, y).d < r * .7) hitObj(ob, w, u, .5);
-    if (r >= 26 && Math.random() < .6) TM.crater(S.map.ground.getContext('2d'), x, y, r * .25);
+    if (r >= 26 && Math.random() < .6) crater(x, y, r * .25);
   }
 }
 // ---- shooting ----
@@ -907,7 +1146,7 @@ function scan(u) {
     for (const m of u.wp) if (d <= m.w.range[1] && m.ammo !== 0) eff = Math.max(eff, m.w.dmg * m.w.shots * clamp(m.w.pen / (ar || 1), .15, 1) / m.w.reload);
     if (!eff) continue;
     const blk = blockOf(u, e) && !u.wp.some(m => arcs(m.w));
-    const sc = eff / Math.max(60, e.hp + (e.sh || 0)) * 120 + (S.focus.get(e) || 0) * .25 + (e === u.scanT ? .4 : 0) + (u.co && u.co.tgt === e ? .6 : 0) - d / u.range * .6 + (e.t.stats.damage || 0) / 400 - (blk ? 2.5 : 0) + (e.cap ? .4 : 0);
+    const sc = eff / Math.max(60, e.hp + (e.sh || 0)) * 120 + (S.focus.get(e) || 0) * .25 + (e === u.scanT ? .4 : 0) + (u.co && u.co.tgt === e ? .6 : 0) - d / u.range * .6 + (e.t.stats.damage || 0) / 400 - (blk ? 2.5 : 0) + (e.cap ? .4 : 0) - (e.t.fly && !u.wp.some(m => m.w.traits.aa) ? 1.5 : 0);
     if (sc > bs) { bs = sc; best = e; }
   }
   u.scanT = best; return best;
@@ -915,10 +1154,10 @@ function scan(u) {
 // ---- movement: paths round buildings, collisions, titans wading through terrain ----
 function speedOf(u) {
   const s = u.t.stats;
-  return s.speed * (u.leg === 'storm' ? 1.2 : 1) * (coB(u, 'pack') ? 1.2 : 1) * (u.crit.legs ? .6 : 1) * (buff(u, 'speed')?.mult || 1) * (buff(u, 'slow')?.mult || 1) * (u.gsp && u.tx != null ? Math.min(1, u.gsp / s.speed) : 1) * (u.wade > 0 ? .6 : 1);
+  return s.speed * (u.leg === 'storm' ? 1.2 : 1) * (coB(u, 'pack') ? 1.2 : 1) * (u.crit.legs ? .6 : 1) * (buff(u, 'speed')?.mult || 1) * (buff(u, 'slow')?.mult || 1) * (u.gsp && u.tx != null ? Math.min(1, u.gsp / s.speed) : 1) * (u.wade > 0 ? .6 : 1) * (u.slowT ? .6 : 1);
 }
 function collide(u, dt) {
-  const M = S.map; if (!M) return;
+  const M = S.map; if (!M || u.t.fly) { u.x = clamp(u.x, 8, W - 8); u.y = clamp(u.y, 8, H - 8); return; }
   const s = u.t.stats, rad = u.t.cls === 'infantry' ? 5 : s.size * .75;
   for (const o of TM.near(M, u.x, u.y, rad + 4)) {
     if (o.dead || o.k === 'rubble') continue;
@@ -933,7 +1172,7 @@ function collide(u, dt) {
 }
 function moveTo(u, mx, my, dt) {
   const M = S.map; let gx = mx, gy = my;
-  if (M && !big(u)) {
+  if (M && !big(u) && !u.t.fly) {
     if (!u.path || Math.hypot(u.pg[0] - mx, u.pg[1] - my) > 30 || S.time - u.pt > 4) { u.path = TM.path(M, u.x, u.y, mx, my); u.pg = [mx, my]; u.pt = S.time; }
     [gx, gy] = u.path[0];
   }
@@ -993,9 +1232,14 @@ function stepUnit(u, dt) {
     else if (m.rl > 0 && m.rl < ch && (u.tgt || u === S.dc) && (m.cgT = (m.cgT || 0) - dt) <= 0) { m.cgT = .08; const o = muzzle(u, m), f = 1 - m.rl / ch; S.fx.push({ k: 'imp', st: 'plasma', x: o.x, y: o.y, a: 0, c: '#6fd0ff', r: 2 + f * 6, t: .12, m: .12, sd: 0 }); }
   }
   systems(u, dt); u.wade = Math.max(0, (u.wade || 0) - dt);
+  if (u.t.fly) { u.trail = u.trail || []; u.trail.push([u.x, u.y - u.alt * 60]); if (u.trail.length > 18) u.trail.shift(); if (flyTick(u, dt)) return; }
+  if ((u.covT = (u.covT || 0) - dt) <= 0) { u.covT = .5; u.cov = coverOf(u); }
+  if (u.dig) digTick(u, dt);
+  // titans walk straight through bunkers
+  if (big(u) && S.forts.length) for (const f of S.forts) if (f.k === 'bunker' && !f.dead && Math.hypot(f.x - u.x, f.y - u.y) < u.t.stats.size + f.r * .6) breakBunker(f, u.team === 'player' || u.vis ? `${u.team === 'player' ? '' : 'Hostile '}${u.t.name} flattened a bunker.` : null);
   // holding ground: a unit that has not moved for 10 s is dug in (harder to spot, first volley and crits hit harder)
   if (u.lx == null || Math.hypot(u.x - u.lx, u.y - u.ly) > 1.5 * dt * 20) { u.lx = u.x; u.ly = u.y; u.still = 0; u.dug = false; u.ambush = false; u.ambEnd = null; }
-  else if ((u.still += dt) >= HOLD.after && !u.dug) { u.dug = true; u.ambush = true; if (u.team === 'player' && S.sel.includes(u) && S.sel.length === 1) log(`${u.t.name} is dug in.`); }
+  else if ((u.still += dt) >= HOLD.after && !u.dug && !u.t.fly) { u.dug = true; u.ambush = true; if (u.team === 'player' && S.sel.includes(u) && S.sel.length === 1) log(`${u.t.name} is dug in.`); }
   if (u === S.dc) return dcStep(u, dt);
   if (u.pend) { const p = u.pend, ab = AB[p.ab]; if (Math.hypot(u.x - p.x, u.y - p.y) <= ab.range) { exec(u, p.ab, p.x, p.y); u.pend = null; u.tx = null; } else { u.tx = p.x; u.ty = p.y; } }
   if (u.tgt && (u.tgt.hp <= 0 || (u.team === 'player' && !u.tgt.vis))) u.tgt = null;
@@ -1139,7 +1383,7 @@ function aiAbilities(u, foes) {
         else if (S.time > 60 && !foes.some(f => visibleTo(u.team, f) && Math.hypot(f.x - u.x, f.y - u.y) < 800) && Math.random() < .03) { const p = S.points.filter(p => p.own !== u.team).sort((a, b) => dist(a, u) - dist(b, u))[0]; if (p && dist(p, u) > 900) { go = true; x = p.x + (Math.random() - .5) * 120; y = p.y + (Math.random() - .5) * 120; } }
         break;
       }
-      case 'area': {
+      case 'area': case 'shells': {
         let best = null, bs = 0;
         for (const f of foes) { if (!visibleTo(u.team, f) || Math.hypot(f.x - u.x, f.y - u.y) > ab.range) continue; let sc = 0; for (const g2 of foes) if (Math.hypot(g2.x - f.x, g2.y - f.y) < ab.radius) sc += g2.t.stats.size >= 11 ? 1.5 : 1; if (sc > bs) { bs = sc; best = f; } }
         if (best && bs >= 2 && !S.units.some(a => a.team === u.team && Math.hypot(a.x - best.x, a.y - best.y) < ab.radius * .9)) { go = true; x = best.x; y = best.y; }
@@ -1155,7 +1399,7 @@ function aiThink(team, dt) {
   // income and reinforcements, bought against what the other side fields
   const own = S.points.filter(p => p.own === team).length;
   D.resources.forEach(x => A.res[x.id] += (x.base + x.perPoint * own) * dt * A.mult);
-  if ((A.buy -= dt) <= 0) { A.buy = 14 + Math.random() * 8; if (S.camp) aiOrbit(team, mine); else aiBuy(team, mine, foes); }
+  if ((A.buy -= dt) <= 0 && !(S.waves && team === 'enemy')) { A.buy = 14 + Math.random() * 8; if (S.camp) aiOrbit(team, mine); else aiBuy(team, mine, foes); }
   for (const u of mine) {
     if (u === S.dc || (u.aiT -= dt) > 0) continue;
     u.aiT = .5 + Math.random() * .3;
@@ -1183,6 +1427,12 @@ function aiThink(team, dt) {
       continue;
     }
     if (!best && u.home && Math.hypot(u.x - u.home.x, u.y - u.home.y) > 50) { u.tx = u.home.x; u.ty = u.home.y; u.am = true; continue; }
+    // idle at its post with nothing in sight: dig a trench (or a bunker) if there is none close by
+    if (u.t.abilities.includes('trench') && !u.dig && S.time > (u.digT || 0) && S.time - (u.hitT || -9) > 8 && !foes.some(f => visibleTo(team, f) && dist(f, u) < 500)) {
+      u.digT = S.time + 25 + Math.random() * 20;
+      if (!S.forts.some(f => Math.hypot(f.x - u.x, f.y - u.y) < 90)) { const k = u.t.abilities.includes('bunker') && Math.random() < .3 ? 'bunker' : 'trench'; startDig(u, k, u.x, u.y); continue; }
+    }
+    if (u.dig) continue;
     // idle at its post: take cover facing the enemy's side of the map
     if (S.map && u.t.cls === 'infantry' && S.time > (u.coverT || 0)) {
       u.coverT = S.time + 12; const th = hqOf(foe), sp = TM.coverSpot(S.map, u.x, u.y, 110, th.x, th.y);
@@ -1244,7 +1494,7 @@ function aiBuy(team, mine, foes) {
 function update(dt) {
   S.time += dt;
   S.inc += dt;
-  while (S.inc >= 1) { S.inc -= 1; const own = S.points.filter(p => p.own === 'player').length; D.resources.forEach(x => S.res[x.id] += (x.base + x.perPoint * own) * (S.role === 'attack' ? ROLE.attRes : 1)); }
+  while (S.inc >= 1) { S.inc -= 1; if (S.camp) S.req += reqRate(); const own = S.points.filter(p => p.own === 'player').length; D.resources.forEach(x => S.res[x.id] += (x.base + x.perPoint * own) * (S.role === 'attack' ? ROLE.attRes : 1)); }
   for (const q of S.queue) q.t -= dt;
   const pks = {};
   S.queue = S.queue.filter(q => {
@@ -1253,7 +1503,7 @@ function update(dt) {
     if (q.t > (air ? 2.9 : 0)) return true;
     const lx = S.hq.x + 110 + Math.random() * 160, ly = S.hq.y - 110 - Math.random() * 160;
     const u = mk(q.id, 'player', air ? lx : S.hq.x + (Math.random() - .5) * 60, air ? ly : S.hq.y + (Math.random() - .5) * 60);
-    if (u) { if (q.rr) applyRR(u, q.rr); unstick(u); u.tx = S.hq.x + 160 + Math.random() * 80; u.ty = S.hq.y - 160 - Math.random() * 80; if (air) dropUnit(u, u.x, u.y); if (q.pk) { (pks[q.pk] = pks[q.pk] || []).push(u); if (q.orb) pks[q.pk].orb = 1; } else log(`${u.t.name} has ${q.orb ? 'landed' : 'arrived'}.`, 'good'); }
+    if (u) { if (q.rr) applyRR(u, q.rr); if (q.temp) u.temp = 1; unstick(u); u.tx = S.hq.x + 160 + Math.random() * 80; u.ty = S.hq.y - 160 - Math.random() * 80; if (air) dropUnit(u, u.x, u.y); if (q.pk) { (pks[q.pk] = pks[q.pk] || []).push(u); if (q.orb) pks[q.pk].orb = 1; } else log(`${u.t.name} has ${q.orb ? 'landed' : 'arrived'}.`, 'good'); }
     return false;
   });
   for (const k in pks) { const us = pks[k], co = formCohort(us, k.split('_')[1], true); if (co && us.orb) co.key = k.split('_')[0]; if (co) { log(`${co.tpl.name} has arrived.`, 'good'); orderMove(us, S.hq.x + 220, S.hq.y - 220); const g = [1, 2, 3, 4, 5].find(n => !(S.groups[n] || []).length); if (g) { S.groups[g] = us.slice(); log(`${co.tpl.name} set as group ${g}.`); } } }
@@ -1283,7 +1533,10 @@ function update(dt) {
   if (S.map && (S.smokeT = (S.smokeT || 0) - dt) <= 0) { S.smokeT = .35; for (const o of S.map.objs) if (!o.dead && o.k === 'bld' && o.st === 2 && Math.random() < .5) S.fx.push({ k: 'puff', x: o.x + (Math.random() - .5) * o.w * .5, y: o.y + (Math.random() - .5) * o.h * .5, r: 8 + Math.random() * 10, t: 2.5, m: 2.5, c: '#3b3631', dy: -6 }); }
   S.later = S.later.filter(l => (l.t -= dt) > 0 || (l.fn(), false));
   if (S.supCd) for (const k in S.supCd) S.supCd[k] = Math.max(0, S.supCd[k] - dt);
-  airTick(dt); aaTick(dt); enemyAir(dt);
+  airTick(dt); aaTick(dt); enemyAir(dt); enemyArt(dt); waveTick(dt);
+  // gunships that flew home leave the field without counting as losses; half-dug works with no digger are abandoned
+  if (S.units.some(u => u.gone)) { S.units = S.units.filter(u => !u.gone); S.sel = S.sel.filter(u => !u.gone); for (const k in S.groups) S.groups[k] = S.groups[k].filter(u => !u.gone); }
+  S.forts = S.forts.filter(f => (f.done && !(f.dead && f.k === 'bunker')) || (!f.done && S.units.some(u => u.dig && u.dig.f === f)));
   const dead = S.units.filter(u => u.hp <= 0);
   for (const u of dead) {
     S.fx.push({ k: 'boom', x: u.x, y: u.y, r: u.t.stats.size * 2.2, t: .9, m: .9 });
@@ -1293,7 +1546,7 @@ function update(dt) {
       for (let i = 0; i < (u.t.stats.size > 14 ? 3 : 1); i++) { const dl = .15 + i * .2; S.later.push({ t: dl, fn: () => S.fx.push({ k: 'boom', x: u.x + (Math.random() - .5) * u.t.stats.size * 1.6, y: u.y + (Math.random() - .5) * u.t.stats.size * 1.6, r: u.t.stats.size * (1 + Math.random()), t: .7, m: .7 }) }); }
       S.fx.push({ k: 'puff', x: u.x, y: u.y, r: u.t.stats.size * 1.4, t: 3, m: 3, c: '#2e2a26', dy: -8 });
     }
-    if (S.map && u.t.cls !== 'infantry') { TM.crater(S.map.ground.getContext('2d'), u.x, u.y, u.t.stats.size * .8); const hz = Math.abs(Math.cos(u.a)) > .7, L = u.t.stats.size * 2, B = u.t.stats.size * 1.2; TM.addWreck(S.map, { x: u.x, y: u.y, w: hz ? L : B, h: hz ? B : L, shade: Math.random(), type: u.t.id, a: +u.a.toFixed(2), ta: u.ta != null ? +u.ta.toFixed(2) : null, fit: u.fit || null }); }
+    if (S.map && u.t.cls !== 'infantry') { crater(u.x, u.y, u.t.stats.size * .8); const hz = Math.abs(Math.cos(u.a)) > .7, L = u.t.stats.size * 2, B = u.t.stats.size * 1.2; TM.addWreck(S.map, { x: u.x, y: u.y, w: hz ? L : B, h: hz ? B : L, shade: Math.random(), type: u.t.id, a: +u.a.toFixed(2), ta: u.ta != null ? +u.ta.toFixed(2) : null, fit: u.fit || null }); }
     if (u.last && u.last.hp > 0) u.last.kills++;
     if (u.team === 'player') { S.lost.push(u.t.name); log(`${u.t.name} lost.`, 'bad'); } else S.killed++;
     S.mor[u.team] = Math.max(0, S.mor[u.team] - u.t.cmd * PACE.loss * ((S.role === 'attack') === (u.team === 'player') ? ROLE.attLoss : 1)); // attackers expect losses
@@ -1308,7 +1561,7 @@ function update(dt) {
   }
   for (const p of S.points) {
     let a = 0, b = 0;
-    for (const u of S.units) if (dist(u, p) < p.r) u.team === 'player' ? a++ : b++;
+    for (const u of S.units) if (!u.t.fly && dist(u, p) < p.r) u.team === 'player' ? a++ : b++;
     if (a && !b) p.v = Math.min(1, p.v + dt / PACE.cap); else if (b && !a) p.v = Math.max(-1, p.v - dt / PACE.cap);
     const was = p.own;
     if (p.v >= 1) p.own = 'player'; else if (p.v <= -1) p.own = 'enemy'; else if ((p.own === 'player' && p.v <= 0) || (p.own === 'enemy' && p.v >= 0)) p.own = null;
@@ -1322,15 +1575,15 @@ function update(dt) {
   if (!S.over && S.time > 2) {
     if (S.points.every(p => p.own === att)) { log(att === 'player' ? 'Every objective taken.' : 'Every objective lost.', att === 'player' ? 'good' : 'bad'); return endBattle(att === 'player' ? 'win' : 'loss'); }
     if (S.time >= S.clock) { log(dfd === 'player' ? 'The line held until the clock ran out.' : 'The attack ran out of time.', dfd === 'player' ? 'good' : 'bad'); return endBattle(dfd === 'player' ? 'win' : 'loss'); }
-    if ((!S.units.some(u => u.team === 'enemy') && !S.eorbit.length) || S.mor.enemy <= 0) endBattle('win');
-    else if ((!S.units.some(u => u.team === 'player') && !S.queue.length && !S.orbit.length) || S.mor.player <= 0) endBattle('loss');
+    if (wavesDone() && ((!S.units.some(u => u.team === 'enemy') && !S.eorbit.length) || S.mor.enemy <= 0)) { if (S.waves) log('The last wave is broken.', 'good'); endBattle('win'); }
+    else if ((!S.units.some(u => u.team === 'player' && !u.t.fly) && !S.queue.length && !S.orbit.length && !S.units.some(u => u.cargo && u.cargo.length)) || S.mor.player <= 0) endBattle('loss');
   }
 }
 // units on the same side spread out instead of stacking; the heavy shoulder the light aside
 function separate() {
   const U = S.units, n = U.length;
   for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
-    const a = U[i], b = U[j]; if (a.team !== b.team) continue;
+    const a = U[i], b = U[j]; if (a.team !== b.team || a.t.fly || b.t.fly) continue;
     const ra = a.t.cls === 'infantry' ? 6 : a.t.stats.size * .8, rb = b.t.cls === 'infantry' ? 6 : b.t.stats.size * .8, dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || .01, ov = ra + rb - d;
     if (ov <= 0) continue;
     const ma = a.t.stats.size * a.t.stats.size, mb = b.t.stats.size * b.t.stats.size, fa = mb / (ma + mb) * .5, fb = ma / (ma + mb) * .5, k = Math.min(ov, 3);
@@ -1342,11 +1595,11 @@ function separate() {
 function endBattle(kind) {
   if (S.dc) endDirect();
   S.over = true; endTargeting(); menuOpen = false; $('pauseOv').hidden = true;
-  const surv = S.units.filter(u => u.team === 'player').map(u => ({ ref: u.ref || null, type: u.t.id, hp: u.hp / u.t.stats.hp, kills: u.kills, paint: u.paint, coh: u.co ? { id: u.co.key || 'b' + u.co.id, tpl: u.co.tpl.id } : null }));
+  const surv = S.units.filter(u => u.team === 'player' && !u.temp && !u.t.fly).map(u => ({ ref: u.ref || null, type: u.t.id, hp: u.hp / u.t.stats.hp, kills: u.kills, paint: u.paint, coh: u.co ? { id: u.co.key || 'b' + u.co.id, tpl: u.co.tpl.id } : null }));
   const fromRR = rr => ({ ref: rr.id || null, type: rr.type, hp: rr.hp ?? 1, kills: rr.kills || 0, paint: rr.paint, coh: rr.coh || null });
-  S.queue.forEach(q => surv.push(q.rr ? fromRR(q.rr) : { ref: null, type: q.id, hp: 1, kills: 0 }));
+  S.queue.forEach(q => !q.temp && surv.push(q.rr ? fromRR(q.rr) : { ref: null, type: q.id, hp: 1, kills: 0 }));
   S.orbit.forEach(b => b.us.forEach(rr => surv.push(fromRR(rr))));
-  S.result = { kind, th: S.th, time: S.time, surv, map: S.map ? { seed: S.map.seed, biome: S.map.biome, ruins: S.map.objs.filter(o => o.dead && o.id <= S.map.baseN).map(o => o.id), wrecks: S.map.objs.filter(o => o.bw && !o.dead).slice(-60).map(o => ({ x: Math.round(o.x), y: Math.round(o.y), w: Math.round(o.w), h: Math.round(o.h), shade: +o.shade.toFixed(2), type: o.type, a: o.a, ta: o.ta, fit: o.fit })) } : null, esurv: S.units.filter(u => u.team === 'enemy').map(u => u.t.id).concat(S.eorbit), lost: S.lost.slice(), killed: S.killed };
+  S.result = { kind, th: S.th, time: S.time, surv, map: S.map ? { seed: S.map.seed, biome: S.map.biome, ruins: S.map.objs.filter(o => o.dead && o.id <= S.map.baseN).map(o => o.id), wrecks: S.map.objs.filter(o => o.bw && !o.dead).slice(-60).map(o => ({ x: Math.round(o.x), y: Math.round(o.y), w: Math.round(o.w), h: Math.round(o.h), shade: +o.shade.toFixed(2), type: o.type, a: o.a, ta: o.ta, fit: o.fit })), forts: S.forts.filter(f => f.done && !f.dead).slice(-120).map(f => ({ k: f.k, x: Math.round(f.x), y: Math.round(f.y), a: +f.a.toFixed(2), ...(f.k === 'bunker' ? { hp: Math.round(f.hp) } : {}) })), craters: S.craters.slice(-150) } : null, esurv: S.units.filter(u => u.team === 'enemy').map(u => u.t.id).concat(S.eorbit, S.waves ? S.waves.groups.slice(S.waves.i).flat() : []), lost: S.lost.slice(), killed: S.killed };
   const head = { win: 'Victory', loss: 'Defeat', retreat: 'Withdrawn' }[kind];
   $('resultOv').innerHTML = `<div class="panel menu"><h2 class="${kind === 'win' ? 'good' : 'bad'}">${head}</h2>
   <dl><dt>Duration</dt><dd>${fmtT(S.time)}</dd><dt>Hostiles destroyed</dt><dd>${S.killed}</dd><dt>Morale</dt><dd>${Math.ceil(S.mor.player)} vs ${Math.ceil(S.mor.enemy)}</dd><dt>Units lost</dt><dd>${S.lost.length ? esc(S.lost.join(', ')) : 'None'}</dd><dt>Survivors</dt><dd>${surv.length}</dd></dl>
@@ -1645,6 +1898,7 @@ function render() {
     g.fillStyle = c; g.font = '700 13px "Chakra Petch",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(p.tag, p.x, p.y + 1);
     g.font = '600 13px "Chakra Petch",sans-serif'; g.fillStyle = '#000a'; g.fillText(p.name, p.x + 1, p.y + p.r + 17); g.fillStyle = '#e6edf2'; g.fillText(p.name, p.x, p.y + p.r + 16);
   }
+  for (const f of S.forts) drawFort(g, f);
   for (const s of S.smokes) { const gr = g.createRadialGradient(s.x, s.y, 0, s.x, s.y, s.r); const a = Math.min(1, (s.until - S.time) / 2); gr.addColorStop(0, `rgba(200,206,210,${.75 * a})`); gr.addColorStop(1, 'rgba(200,206,210,0)'); g.fillStyle = gr; g.beginPath(); g.arc(s.x, s.y, s.r, 0, 7); g.fill(); }
   const selSet = new Set(S.sel);
   g.setLineDash([5, 5]); g.lineWidth = 1;
@@ -1666,7 +1920,7 @@ function render() {
     const tx = co.lead.x, ty = co.lead.y + co.lead.t.stats.size + 12, tw = g.measureText(co.tpl.short).width + 8;
     g.fillStyle = '#0b1116cc'; g.fillRect(tx - tw / 2, ty - 7, tw, 14); g.fillStyle = c; g.fillText(co.tpl.short, tx, ty + .5); g.globalAlpha = 1;
   }
-  for (const u of S.units) if (u.vis && !u.lift) drawUnit(u, selSet.has(u) || u === S.insp);
+  for (const u of S.units) if (u.vis && !u.lift && !u.t.fly) drawUnit(u, selSet.has(u) || u === S.insp);
   // a carried walker hangs below its dropship, drawn lifted off the ground
   for (const c of S.air) if (c.carry && c.carry.lift === c && (c.team === 'player' || c.carry.vis)) { const u = c.carry; g.save(); g.translate(0, -c.alt * 60 + 10); drawUnit(u, selSet.has(u)); g.restore(); }
   for (const f of S.fx) {
@@ -1694,10 +1948,19 @@ function render() {
       const p = f.t / f.m; g.globalAlpha = Math.min(1, p * 2); const gr = g.createRadialGradient(f.x, f.y, 0, f.x, f.y, f.r); gr.addColorStop(0, '#ffffffcc'); gr.addColorStop(.4, '#9fe8ffaa'); gr.addColorStop(1, '#9fe8ff00');
       g.fillStyle = gr; g.beginPath(); g.arc(f.x, f.y, f.r * (1.2 - p * .5), 0, 7); g.fill(); g.fillStyle = '#e8fbff'; g.fillRect(f.x - 10 * p, f.y - 2000, 20 * p, 2000);
     }
+    else if (f.k === 'shellin') { // an incoming shell: a bright streak dropping steeply onto its mark
+      const p = 1 - f.t / f.m, x = f.x + 70 * (1 - p), y = f.y - 520 * (1 - p); g.globalAlpha = .9; g.strokeStyle = '#fff1c4'; g.lineWidth = 2.2; g.lineCap = 'round'; g.beginPath(); g.moveTo(x + 9, y - 70); g.lineTo(x, y); g.stroke(); g.fillStyle = '#ffffff'; g.beginPath(); g.arc(x, y, 2.4, 0, 7); g.fill(); g.lineCap = 'butt';
+      g.globalAlpha = .25 + .35 * p; g.strokeStyle = '#ff9a4e'; g.lineWidth = 1.5; g.beginPath(); g.arc(f.x, f.y, 10 + 20 * (1 - p), 0, 7); g.stroke(); }
     else if (f.k === 'tgt') { g.globalAlpha = .5 + .3 * Math.sin(S.time * 14); g.strokeStyle = '#ff9a4e'; g.lineWidth = 2; g.setLineDash([10, 6]); g.beginPath(); g.arc(f.x, f.y, f.r, 0, 7); g.stroke(); g.setLineDash([]); }
     g.globalAlpha = 1;
   }
   for (const c of S.air) drawCraft(g, c);
+  // gunships are units you control, drawn in the air with their selection ring on the ground below
+  for (const u of S.units) if (u.t.fly && (u.vis || u.team === 'player')) {
+    if (selSet.has(u) || u === S.insp) { g.strokeStyle = '#45c8d8'; g.lineWidth = 1.5; g.setLineDash([4, 4]); g.beginPath(); g.ellipse(u.x, u.y, 30, 22, 0, 0, 7); g.stroke(); g.setLineDash([]); }
+    drawCraft(g, { k: 'gun', team: u.team, x: u.x, y: u.y, alt: u.alt ?? .5, a: u.a, trail: u.trail || [], hp: u.hp, mhp: u.t.stats.hp, dead: false });
+    if (u.cargo && u.cargo.length) { g.font = '700 10px "Chakra Petch",sans-serif'; g.textAlign = 'center'; g.fillStyle = '#0b1116cc'; const tx = u.x, ty = u.y - (u.alt ?? .5) * 60 + 36, lab = 'CARRYING ' + TYPES[u.cargo[0]].name.replace(/^PH /, '').toUpperCase(), tw = g.measureText(lab).width + 8; g.fillRect(tx - tw / 2, ty - 7, tw, 14); g.fillStyle = '#f0c75e'; g.fillText(lab, tx, ty + .5); }
+  }
   if (S.targeting) {
     const ab = AB[S.targeting], w = toWorld(mouse.x, mouse.y);
     g.strokeStyle = '#45c8d8'; g.lineWidth = 1.5; g.setLineDash([6, 5]);
@@ -1725,19 +1988,23 @@ function renderMinimap() {
 
 // ---------- HUD ----------
 function log(msg, cls = '') { const d = document.createElement('div'); d.className = cls; d.textContent = msg; const l = $('log'); l.prepend(d); while (l.children.length > 6) l.lastChild.remove(); setTimeout(() => d.remove(), 7000); }
-const cmdUsed = () => S.units.filter(u => u.team === 'player').reduce((a, u) => a + u.t.cmd, 0) + S.queue.reduce((a, q) => a + TYPES[q.id].cmd, 0);
+const cmdUsed = () => S.units.filter(u => u.team === 'player').reduce((a, u) => a + u.t.cmd + (u.cargo ? u.cargo.reduce((b, id) => b + TYPES[id].cmd, 0) : 0), 0) + S.queue.reduce((a, q) => a + TYPES[q.id].cmd, 0);
 function buildRes() {
   $('res').innerHTML = (S.camp ? [] : D.resources).map(r => `<div class="chip" data-tip="res:${esc(r.id)}"><i style="background:${esc(r.color)}"></i><b id="r_${esc(r.id)}">0</b><small id="i_${esc(r.id)}"></small></div>`).join('') +
+    (S.camp ? `<div class="chip" data-tip="res:req"><i style="background:#f0c75e"></i><b id="r_req">0</b><small id="i_req"></small></div>` : '') +
     `<div class="chip" data-tip="res:cmd"><i style="background:#45c8d8"></i><b id="r_cmd">0</b></div>` +
     `<div class="chip mor" data-tip="res:mor"><span class="mb"><i id="m_p"></i></span><b id="m_t">100 · 100</b><span class="mb foe"><i id="m_e"></i></span></div>`;
 }
 const costHTML = c => D.resources.filter(r => c[r.id]).map(r => `<span style="color:${esc(r.color)}">${c[r.id]}</span>`).join('');
 const canAfford = t => D.resources.every(r => S.res[r.id] >= (t.cost[r.id] || 0)) && cmdUsed() + t.cmd <= S.cap.player;
 function buildReq() {
-  $('reqHead').firstChild.textContent = S.camp ? 'In orbit ' : 'Requisition ';
-  const sup = S.sup.orbital + S.sup.airstrike || S.supCd.orbital || S.supCd.airstrike ? `<div class="rsec">Fleet support</div><div class="sup">${['orbital', 'airstrike'].map(k => `<button class="btn" data-sup="${k}" data-tip="ab:${k}" ${supportReady(k) ? '' : 'disabled'}><span>${AB[k].name}</span><b>${S.sup[k]} left${S.supCd[k] > 0 ? ' · ' + Math.ceil(S.supCd[k]) + ' s' : ''}</b></button>`).join('')}</div>` : '';
+  $('reqHead').firstChild.textContent = S.camp ? 'Reinforcements ' : 'Requisition ';
+  const SK = ['artillery', 'orbital', 'airstrike'].filter(k => S.sup[k] > 0 || S.supCd[k] > 0);
+  const wv = S.waves && S.waves.i < S.waves.groups.length ? `<div class="sup wv"><button class="btn" data-wave="go">${S.waves.prep > 0 ? 'Start the first wave now' : 'Call the next wave now (+60 requisition)'}</button></div>` : '';
+  const calls = S.camp ? `<div class="rsec">Call in · requisition</div>` + callable().map(t => `<button class="ru" data-call="${esc(t.id)}" data-tip="call:${esc(t.id)}">${portrait(t, 'player')}<span><span class="n">${esc(t.name)}</span><span class="c"><span style="color:#f0c75e">${reqCost(t)} req</span><span>⌘${t.cmd}</span></span></span></button>`).join('') : '';
+  const sup = wv + (SK.length ? `<div class="rsec">Fire support</div><div class="sup">${SK.map(k => `<button class="btn" data-sup="${k}" data-tip="ab:${k}" ${supportReady(k) ? '' : 'disabled'}><span>${AB[k].name}</span><b>${S.sup[k]} left${S.supCd[k] > 0 ? ' · ' + Math.ceil(S.supCd[k]) + ' s' : ''}</b></button>`).join('')}</div>` : '');
   if (S.camp) {
-    $('reqList').innerHTML = sup + (S.orbit.length ? `<div class="rsec">Call down</div>` + S.orbit.map((b, i) => { const tp = b.coh && COT[b.coh.tpl], hp = Math.round(b.us.reduce((a, rr) => a + (rr.hp ?? 1), 0) / b.us.length * 100);
+    $('reqList').innerHTML = sup + calls + (S.orbit.length ? `<div class="rsec">Call down</div>` + S.orbit.map((b, i) => { const tp = b.coh && COT[b.coh.tpl], hp = Math.round(b.us.reduce((a, rr) => a + (rr.hp ?? 1), 0) / b.us.length * 100);
       return `<button class="ru${tp ? ' pk' : ''}" data-orb="${i}" data-tip="orb:${i}">${tp ? `<span class="pkp">${b.us.map(rr => portrait(TYPES[rr.type], 'player', rr.paint)).join('')}</span>` : portrait(TYPES[b.us[0].type], 'player', b.us[0].paint)}<span><span class="n">${esc(tp ? tp.name : TYPES[b.us[0].type].name)}</span><span class="c"><span>${hp}%</span><span>${orbDrop(b)} s</span><span>⌘${orbCmd(b)}</span></span></span></button>`; }).join('')
       : `<p class="dim orbn">Your whole force is on the ground. In a conquest you fight with what your ships brought: units over your command cap of ${S.cap.player} (more ships at the battle raise it) wait in orbit here and drop in as losses free up command.</p>`);
     return;
@@ -1796,8 +2063,11 @@ function infoHTML() {
 function updateHUD() {
   if (!S.camp) D.resources.forEach(r => { $('r_' + r.id).textContent = Math.floor(S.res[r.id]); $('i_' + r.id).textContent = '+' + (r.base + r.perPoint * S.points.filter(p => p.own === 'player').length) * 60 + '/m'; });
   $('r_cmd').textContent = cmdUsed() + ' / ' + S.cap.player;
+  if (S.camp) { $('r_req').textContent = Math.floor(S.req); $('i_req').textContent = '+' + Math.round(reqRate() * 60) + '/m'; }
+  document.querySelectorAll('[data-call]').forEach(b => b.disabled = !canCall(TYPES[b.dataset.call]));
   $('m_p').style.width = S.mor.player + '%'; $('m_e').style.width = S.mor.enemy + '%'; $('m_t').textContent = Math.ceil(S.mor.player) + ' · ' + Math.ceil(S.mor.enemy);
-  $('clock').textContent = (S.role === 'attack' ? 'ATTACK · ' : 'DEFEND · ') + fmtT(Math.max(0, S.clock - S.time)) + ' left';
+  const V = S.waves;
+  $('clock').textContent = V ? (V.prep > 0 ? `PREPARE · first wave in ${fmtT(V.prep)}` : V.i < V.groups.length ? `WAVE ${V.i} OF ${V.groups.length} · next in ${fmtT(Math.max(0, V.t))}` : `FINAL WAVE · ${S.units.filter(u => u.team === 'enemy').length} hostiles left`) : (S.role === 'attack' ? 'ATTACK · ' : 'DEFEND · ') + fmtT(Math.max(0, S.clock - S.time)) + ' left';
   $('pauseBtn').textContent = S.paused ? 'Resume' : 'Pause'; $('pauseBtn').classList.toggle('on', S.paused);
   document.querySelectorAll('[data-buy]').forEach(b => b.disabled = !canAfford(TYPES[b.dataset.buy]));
   document.querySelectorAll('[data-sup]').forEach(b => { const k = b.dataset.sup; b.disabled = !supportReady(k); b.lastChild.textContent = `${S.sup[k]} left${S.supCd[k] > 0 ? ' · ' + Math.ceil(S.supCd[k]) + ' s' : ''}`; });
@@ -1821,6 +2091,8 @@ function tipHTML(key) {
   if (kind === 'unit') { const t = TYPES[id], s = t.stats; return `<b>${esc(t.name)}</b>${esc(t.role)}<br><small>HP ${s.hp} · armor ${s.armor} · dmg ${s.damage} · range ${s.range}<br>Command ${t.cmd} · arrives in ${t.build} s</small>`; }
   if (kind === 'pkg') { const p = CO.packages[id], tp = COT[p.tpl]; return `<b>${esc(tp.name)}</b>${p.units.map(u => esc(TYPES[u].name)).join(', ')}, arriving together and already bound.<br><b style="margin-top:4px">${esc(tp.bonusName)}</b>${esc(tp.desc)}<br><small>${Math.round((1 - CO.discount) * 100)}% cheaper than buying them one by one · arrives in ${pkgBuild(p)} s · links within ${CO.linkRange} px of the leader</small>`; }
   if (kind === 'orb') { const b = S.orbit[id]; if (!b) return ''; const tp = b.coh && COT[b.coh.tpl]; return `<b>${esc(tp ? tp.name : TYPES[b.us[0].type].name)}</b>${tp ? b.us.map(rr => esc(TYPES[rr.type].name)).join(', ') + ', landing together and already bound.<br>' : ''}<small>From your ships in orbit. Costs no supply: it needs ${orbCmd(b)} free command and lands in ${orbDrop(b)} s.</small>`; }
+  if (kind === 'call') { const t = TYPES[id], s = t.stats; return `<b>${esc(t.name)}</b>${esc(t.role)}<br><small>HP ${s.hp} · armor ${s.armor} · dmg ${s.damage} · range ${s.range}<br>${reqCost(t)} requisition · command ${t.cmd}<br>${S.role === 'attack' ? 'Attacking: pick a landing zone and an armed gunship flies it in. You can steer the gunship, and it stays to fight after landing.' : 'Defending: a dropship lands it by your HQ.'} Called-in units fight this battle only.</small>`; }
+  if (kind === 'res' && id === 'req') return `<b>Requisition</b>Earned every second of a conquest battle: ${REQ.base * 60}/min, +${REQ.perPoint * 60}/min per objective you hold${S.role === 'attack' ? ', +30% when attacking' : ''}${S.reqMult > 1 ? ', more from a nearby Hive World' : ''}. Spend it to call in infantry, vehicles and tanks. Titans and knights only come with your ships.`;
   if (kind === 'res' && id === 'mor') return `<b>Morale</b>Yours, then the enemy's. Holding more capture points than the other side wears their morale down, and every unit lost costs morale. A side at zero morale, or with no units left, loses the battle.`;
   if (kind === 'res') { if (id === 'cmd') return `<b>Command</b>Units in the field and inbound, against your cap of ${S.cap.player}.${S.camp ? ` In a conquest every ship at the battle adds ${(D.battleCap || {}).perShip || 15} command. The enemy's cap is ${S.cap.enemy}.` : ''}`; const r = D.resources.find(x => x.id === id); return `<b>${esc(r.name)}</b><small>${r.base * 60}/min base, +${r.perPoint * 60}/min per captured point</small>`; }
   return '';
@@ -1924,6 +2196,8 @@ document.addEventListener('click', e => {
   if (t.dataset.buy) return deploy(t.dataset.buy);
   if (t.dataset.pkg) return deployPkg(+t.dataset.pkg);
   if (t.dataset.orb) return callOrbit(+t.dataset.orb);
+  if (t.dataset.call) return callUnit(t.dataset.call);
+  if (t.dataset.wave) { const V = S.waves; if (V) { if (V.prep > 0) { V.prep = 0; launchWave(); } else if (V.i < V.groups.length) { V.t = 0; S.req += 60; } } return; }
   if (t.dataset.sup) { if (supportReady(t.dataset.sup)) { S.targeting = t.dataset.sup; document.body.classList.add('targeting'); } return; }
   if (t.dataset.i != null) return useSlot(+t.dataset.i);
   if (t.dataset.u) { const u = S.sel.find(x => x.id == t.dataset.u); if (!u) return; if (e.shiftKey) S.sel = S.sel.filter(x => x !== u); else if (S.pri !== u.t && S.sel.length > 1) S.pri = u.t; else { S.sel = [u]; S.pri = u.t; } return; }
