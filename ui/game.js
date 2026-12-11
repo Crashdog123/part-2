@@ -133,9 +133,10 @@ function parts(cls, n) {
     case 'carrier': return [['M-10 -5H9L11 -3V3L9 5H-10Z','t'],['M-8 -1.5H9V1.5H-8Z','k'],['M-3 -5H1V-3H-3Z','h'],['M-11.5 -3H-10V3H-11.5Z','g']];
     // ---- Strider war-walkers (original designs, top-down, facing +x) ----
     case 'strider_l': return walker({ w: .85, plates: 'light', armR: 'auto', armL: 'blade' });
+    case 'strider_a': return walker({ w: .75, plates: 'light', armR: 'auto', armL: 'blade' });
     case 'strider_m': return walker({ w: 1, plates: 'heavy', armR: 'rotary', armL: 'cannon' });
     case 'strider_r': return walker({ w: 1, plates: 'heavy', armR: 'rotary', armL: 'cannon', rack: 6 });
-    case 'warframe': case 'huntframe': case 'battleframe': case 'siegeframe': return warframe();
+    case 'warframe': case 'ascendframe': case 'huntframe': case 'battleframe': case 'siegeframe': return warframe();
     case 'gunship': return [['M-3 -14H2V14H-3Z','k'],['M12 0L8 -5H-10L-12 -3V3L-10 5H8Z','t'],['M7 -.6H15V.6H7Z','k'],[circ(-6, -12, 2.2) + circ(-6, 12, 2.2) + circ(6, -12, 2.2) + circ(6, 12, 2.2),'k']];
     case 'brood': return [[circ(4, 0, 2.6) + circ(-3, -5, 2.6) + circ(-3, 5, 2.6) + circ(-7, 0, 2.6),'t'],['M5 -1L9 -3L7 0L9 3L5 1Z','w']];
     case 'beast': return [['M-6 -9L-2 -5M-6 9L-2 5M0 -10L2 -5M0 10L2 5','k'],['M-11 0C-11 -6 -4 -7 0 -5C4 -4 8 -3 9 0C8 3 4 4 0 5C-4 7 -11 6 -11 0Z','t'],['M7 -2L14 -6L10 -1ZM7 2L14 6L10 1Z','w']];
@@ -152,7 +153,7 @@ function shapeSVG(t, team, rot, paint) {
   if (window.Sprites && Sprites.has(t.cls)) return `<g transform="rotate(${rot})"><image href="${Sprites.url(t.cls, COL[team], paint)}" x="-17" y="-17" width="34" height="34"/></g>`;
   if (window.Sprites && Sprites.light && /^(vehicle|artillery|infantry)$/.test(t.cls)) return `<g transform="rotate(${rot})"><image href="${Sprites.url('light:' + ({ vehicle: 'buggy', artillery: 'arty', infantry: 'inf' })[t.cls], COL[team], paint)}" x="-18" y="-18" width="36" height="36"/></g>`;
   if (window.Sprites && Sprites.tank && t.cls === 'tank') return `<g transform="rotate(${rot})"><image href="${Sprites.url('tank:' + (t.look || 'std') + ':full', COL[team], paint)}" x="-19" y="-19" width="38" height="38"/></g>`;
-  const k = /strider|warframe/.test(t.cls) ? (t.cls === 'warframe' ? .72 : .8) : 1;
+  const k = /strider|warframe/.test(t.cls) ? (/^(warframe|ascendframe)$/.test(t.cls) ? .72 : .8) : 1;
   return `<g transform="rotate(${rot}) scale(${k})">` + parts(pcls(t), fullN(t)).map(([d, r]) => `<path d="${d}" fill="${r === 't' ? (isWalker(t.cls) ? wpaint(COL[team]) : COL[team]) : COL[r]}"/>`).join('') + '</g>';
 }
 const craftPics = {};
@@ -837,7 +838,7 @@ function makeWaves(list, groups) {
 function quickWaves() {
   if (S.o.swarm) { // the swarm comes in floods: broods first, beasts and hulks later, maybe a tunneler at the end
     const G = []; for (let k = 0; k < 5; k++) { const g = []; for (let i = 0; i < 5 + k * 3; i++) g.push(i % 4 === 3 && k ? 'sw_spitter' : 'sw_skitter'); for (let i = 0; i < k; i++) g.push(i % 2 ? 'sw_bile' : 'sw_ravager'); G.push(g); }
-    G[4].push('sw_tunneler'); return G;
+    G[4].push('sw_tunneler', Math.random() < .5 ? 'sw_behemoth' : 'sw_sporecol'); return G;
   }
   const pool = D.units.filter(t => t.theater === 'ground' && !t.swarm && t.stats.size < 19 && t.cls !== 'artillery'), G = [];
   for (let k = 0; k < 5; k++) { const g = []; for (let i = 0; i < 3 + k * 2; i++) g.push(pool[Math.floor(Math.random() * pool.length)].id); G.push(g); }
@@ -911,6 +912,12 @@ const FXP = {
   heavy_arc_lance:   { s: 'beam', c: '#5fb8ff', c2: '#ffffff', w: 2.2, jag: 9, imp: 'arcs' },
   heavy_rotary:      { s: 'tracer', c: '#ffd27a', w: 1.4, L: .24, imp: 'spark' },
   twin_heavy_rotary: { s: 'twin', c: '#ffc860', w: 1.4, L: .24, o: 2.4, imp: 'spark' },
+  sunfire_cannon:    { s: 'beam', c: '#ffb43a', c2: '#fffbe0', w: 7, wave: 4, life: .55, imp: 'melt' },
+  doom_gatling:      { s: 'twin', c: '#ffb040', w: 2, L: .3, o: 3.4, imp: 'dust' },
+  tower_batteries:   { s: 'beam', c: '#ff5a3b', c2: '#fff0e8', w: 1.8, dash: 3, imp: 'scorch' },
+  maw_mandibles:     { melee: 'claw', c: '#ff8ab4', big: 1 },
+  acid_torrent:      { s: 'tracer', c: '#9ef03a', w: 3.2, L: .4, imp: 'melt' },
+  spore_mortar:      { s: 'lob', c: '#c8ff6a', w: 4, h: 160, smoke: 1, imp: 'quake' },
   las_turret:        { s: 'beam', c: '#ff3b3b', c2: '#fff0f0', w: 1.6, dash: 3, imp: 'scorch' },
   fusion_cannon:     { s: 'beam', c: '#ffd27a', c2: '#fffbe0', w: 5, wave: 3, life: .45, imp: 'melt' },
   quake_mortar:      { s: 'lob', c: '#ffcf8a', w: 3, h: 90, imp: 'quake' },
@@ -1065,12 +1072,12 @@ function fireWeapon(u, m, e, bonus = 0) {
 function spend(u, m) { if (m.ammo > 0) m.ammo--; if (u.t.def && u.t.def.reactor) u.heat += m.w.heat * (u.crit.body ? 1.3 : 1); m.rl = m.w.reload; }
 // direct control: a shot at a point on the map (a unit there, a building, or open ground)
 // where a weapon's shot leaves the model: the barrel tip of that arm, carapace or turret (sprite frame units)
-const ARMY = { strider_l: 7, strider_m: 8.7, strider_r: 8.7, huntframe: 7.6, battleframe: 11.2, siegeframe: 12.3, warframe: 11.5 };
+const ARMY = { strider_a: 6, ascendframe: 10.6, strider_l: 7, strider_m: 8.7, strider_r: 8.7, huntframe: 7.6, battleframe: 11.2, siegeframe: 12.3, warframe: 11.5 };
 const TANKM = { aa: [-1, 13.2], std: [-1, 18], heavy: [-1, 21.7], td: [-2.5, 21.5], msl: [-2, 3], charge: [-1, 19.6], flame: [-1, 10.6], assault: [-1, 13.6], super: [-1, 21] };
 // where each drawn weapon's barrel ends, in sprite units forward of the arm mount (sprites.js)
 const WID = new Map(Object.entries(WD.WEAPONS).map(([k, v]) => [v, k]));
 const visId = w => { const id = WID.get(w); return (w && w.look) || id; };
-const TIPX = { twin_autocannon: 14.1, siege_cannon: 18.7, quake_mortar: 19.5, rotary_cannon: 16, heavy_rotary: 16.6, twin_heavy_rotary: 17, rail_rifle: 18.6, thermal_lance: 17.4, arc_lance: 17.4, heavy_arc_lance: 17.4, flame_projector: 14.6, inferno_gun: 14.6, plasma_scourge: 18.3, fusion_cannon: 18.3 };
+const TIPX = { piston_spike: 12, twin_autocannon: 14.1, siege_cannon: 18.7, quake_mortar: 19.5, rotary_cannon: 16, heavy_rotary: 16.6, twin_heavy_rotary: 17, rail_rifle: 18.6, thermal_lance: 17.4, arc_lance: 17.4, heavy_arc_lance: 17.4, flame_projector: 14.6, inferno_gun: 14.6, plasma_scourge: 18.3, fusion_cannon: 18.3 };
 const gatling = w => !!(w && w.traits.storm && w.shots >= 6);
 const fxCap = w => gatling(w) ? 16 : 4;
 // carapace weapons: [forward, lateral spread] in sprite units, by class and drawn weapon
@@ -1078,6 +1085,7 @@ function topTip(c, id) {
   if (c === 'battleframe') return id === 'las_turret' ? [9.8, 1.2] : id === 'flak_battery' ? [5, 1.5] : [1.8, 2];
   if (c === 'siegeframe') return id === 'grand_bombard' ? [21, 0] : [0, 2];
   if (c === 'warframe') return id === 'spinal_lance' ? [17, 0] : id === 'flak_battery' ? [-2, 3] : [-2.4, 2];
+  if (c === 'ascendframe') return id === 'las_turret' ? [1.4, 5.2] : [-4.4, 4];
   if (c === 'huntframe') return [2, 1];
   return id === 'light_las' || id === 'flak_pod' ? [4.8, .55] : [0, 1.5];
 }
@@ -1089,7 +1097,7 @@ function muzzle(u, m) {
     const r = at(u.a, rx * q, 0), a = u.ta ?? u.a; return { x: r.x + Math.cos(a) * (coax ? 8 : tip - rx) * q - Math.sin(a) * (coax ? 2 : 0) * q, y: r.y + Math.sin(a) * (coax ? 8 : tip - rx) * q + Math.cos(a) * (coax ? 2 : 0) * q };
   }
   if (ARMY[c] != null && m.slot) {
-    const q = sz * .0625 * (c === 'strider_l' ? .86 : 1), id = m.slot.id, v = visId(m.w);
+    const q = sz * .0625 * (c === 'strider_l' ? .86 : c === 'strider_a' ? .78 : c === 'ascendframe' ? .92 : 1), id = m.slot.id, v = visId(m.w);
     if (id === 'left' || id === 'right') return at(u.a, m.w.traits.melee ? 11 * q : (TIPX[v] || 15) * q, ((id === 'left' ? -1 : 1) * ARMY[c] + (gatling(m.w) ? jit * .55 : 0)) * q);
     if (id === 'lp' || id === 'rp') return at(u.a, 6.5 * q, (id === 'lp' ? -1 : 1) * 11 * q);
     const [fw, sp] = topTip(c, v); return at(u.a, fw * q, (jit > 0 ? sp : -sp) * q);
@@ -1364,7 +1372,7 @@ function cohortOrder() {
   const co = formCohort(m.idx.map(i => free[i]), m.tpl);
   S.sel = co.members.slice(); S.pri = co.lead.t;
 }
-const clsName = c => ({ strider_l: 'Sentry', strider_m: 'Bulwark', strider_r: 'Tempest', huntframe: 'Jackal', battleframe: 'Warden', siegeframe: 'Citadel', warframe: 'Colossus' })[c] || c;
+const clsName = c => ({ strider_a: 'Hound', ascendframe: 'Monarch', strider_l: 'Sentry', strider_m: 'Bulwark', strider_r: 'Tempest', huntframe: 'Jackal', battleframe: 'Warden', siegeframe: 'Citadel', warframe: 'Colossus' })[c] || c;
 // a ready-made cohort bought in battle: the walkers arrive together, already bound
 const pkgCost = pk => { const c = {}; for (const id of pk.units) for (const r of D.resources) c[r.id] = (c[r.id] || 0) + (TYPES[id].cost[r.id] || 0); for (const k in c) c[k] = Math.round(c[k] * CO.discount); return c; };
 const pkgCmd = pk => pk.units.reduce((a, id) => a + TYPES[id].cmd, 0);
@@ -1497,7 +1505,7 @@ function aiOrbit(team, mine) {
 function aiSpawn(team, t) {
   const h = hqOf(team), u = mk(t.id, team, h.x + (team === 'enemy' ? -70 : 70) + (Math.random() - .5) * 30, h.y + (team === 'enemy' ? 70 : -70) + (Math.random() - .5) * 30);
   if (!u) return; unstick(u);
-  if (isWalkerT(t) && S.time > 5) dropUnit(u, u.x, u.y);
+  if (isWalkerT(t) && S.time > 5 && t.stats.size < 45) dropUnit(u, u.x, u.y); // a titan the size of a Monarch walks in: no dropship can lift it
   const tgt = S.points.filter(p => p.own === team).sort((a, b) => dist(a, h) - dist(b, h))[0] || S.points[1];
   u.home = { x: tgt.x + (Math.random() - .5) * 100, y: tgt.y + (Math.random() - .5) * 100 }; u.tx = u.home.x; u.ty = u.home.y; u.am = true;
   if (team === 'enemy' && big(u)) log(`Enemy ${t.name} detected entering the field.`, 'bad');
@@ -1523,7 +1531,7 @@ function update(dt) {
   const pks = {};
   S.queue = S.queue.filter(q => {
     // walkers and anything dropped from orbit come down by dropship, launched so they touch down on time
-    const air = q.orb || isWalkerT(TYPES[q.id]);
+    const air = q.orb || (isWalkerT(TYPES[q.id]) && TYPES[q.id].stats.size < 45);
     if (q.t > (air ? 2.9 : 0)) return true;
     const lx = S.hq.x + 110 + Math.random() * 160, ly = S.hq.y - 110 - Math.random() * 160;
     const u = mk(q.id, 'player', air ? lx : S.hq.x + (Math.random() - .5) * 60, air ? ly : S.hq.y + (Math.random() - .5) * 60);
@@ -1666,6 +1674,11 @@ function drawSwarm(u) {
     return;
   }
   // six-legged beasts: the Ravager with scythe arms, the Bile Hulk with a glowing sac on its back
+  const bio = t.look === 'behemoth' || t.look === 'sporecol';
+  if (bio) { // bio-titans walk on an extra pair of long, jointed rear legs
+    g.strokeStyle = shade(col, -.65); g.lineCap = 'round';
+    for (const sd of [-1, 1]) { const sw = Math.sin(ph * .7 + (sd > 0 ? Math.PI : 0)) * .5; g.lineWidth = 1.9; g.beginPath(); g.moveTo(-8, sd * 3); g.lineTo(-10 + sw * 2, sd * 9); g.lineTo(-13 + sw * 3, sd * 11.5); g.stroke(); g.fillStyle = SWB; g.beginPath(); g.arc(-10 + sw * 2, sd * 9, .9, 0, 7); g.fill(); }
+  }
   g.strokeStyle = shade(col, -.6); g.lineCap = 'round';
   for (let i = 0; i < 3; i++) for (const sd of [-1, 1]) { const sw = Math.sin(ph + i * 2.1 + (sd > 0 ? Math.PI : 0)) * .4, bx = 2.5 - i * 3; g.lineWidth = 1.5; g.beginPath(); g.moveTo(bx, sd * 3); g.lineTo(bx + 2 + sw * 2.4, sd * 7.5); g.lineTo(bx + .6 + sw * 3.6, sd * 10); g.stroke(); g.fillStyle = SWB; g.beginPath(); g.arc(bx + 2 + sw * 2.4, sd * 7.5, .7, 0, 7); g.fill(); }
   const body = (x, y, rx, ry, c) => { const gr = g.createRadialGradient(x - rx * .3, y - ry * .4, 0, x, y, Math.max(rx, ry)); gr.addColorStop(0, shade(c, .25)); gr.addColorStop(1, shade(c, -.45)); g.fillStyle = gr; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, 7); g.fill(); };
@@ -1674,6 +1687,18 @@ function drawSwarm(u) {
   g.fillStyle = SWB; for (const [x, y] of [[-6, -3.4], [-6, 3.4], [-2, -3.3], [-2, 3.3], [0, 0]]) { g.beginPath(); g.moveTo(x - 1, y); g.lineTo(x + .6, y - .7); g.lineTo(x + .6, y + .7); g.fill(); } // spines
   g.fillStyle = '#ff3b5c'; for (const sd of [-1, 1]) { g.beginPath(); g.arc(7.2, sd * 1.1, .55, 0, 7); g.fill(); }          // eyes
   if (t.look === 'bile') { const p = .7 + .3 * Math.sin(S.time * 3); const gr = g.createRadialGradient(-5, 0, 0, -5, 0, 4.6); gr.addColorStop(0, `rgba(220,255,140,${p})`); gr.addColorStop(.6, 'rgba(150,220,60,.8)'); gr.addColorStop(1, 'rgba(60,110,20,.9)'); g.fillStyle = gr; g.beginPath(); g.arc(-5, 0, 4.4, 0, 7); g.fill(); g.strokeStyle = SWB; g.lineWidth = 1.2; g.beginPath(); g.moveTo(-1, 0); g.lineTo(3.6, 0); g.stroke(); }
+  else if (t.look === 'behemoth') { // the Maw Behemoth: a crown of bone horns and two pairs of crushing mandibles
+    const sw = S.time - (u.firedT || -9) < .5 ? 1 : 0;
+    g.fillStyle = SWB; for (let i = 0; i < 7; i++) { const x = -9 + i * 2.2, h = 2 + (i % 2) * 1.2; for (const sd of [-1, 1]) { g.beginPath(); g.moveTo(x - .9, sd * 3.6); g.lineTo(x + .4, sd * (3.6 + h)); g.lineTo(x + .9, sd * 3.6); g.fill(); } }
+    g.strokeStyle = SWB; for (const [L, w, o] of [[14.5, 1.9, 3], [11, 1.3, 1.6]]) for (const sd of [-1, 1]) { g.lineWidth = w; g.beginPath(); g.moveTo(6.5, sd * o); g.quadraticCurveTo(L - 2, sd * (o + 4 - sw * 2.5), L, sd * (.6 - sw * .4)); g.stroke(); }
+    g.fillStyle = '#3a0c18'; g.beginPath(); g.ellipse(8.2, 0, 1.6, 1.1, 0, 0, 7); g.fill();
+  } else if (t.look === 'sporecol') { // the Spore Colossus: glowing spore pods and vent chimneys along its back
+    const p = .6 + .4 * Math.sin(S.time * 2.2);
+    for (const [x, y, r] of [[-7, -2.2, 2], [-7, 2.2, 2], [-3.6, 0, 2.4], [-.4, -1.8, 1.5], [-.4, 1.8, 1.5]]) { const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(230,255,170,${p})`); gr.addColorStop(.7, 'rgba(150,210,60,.85)'); gr.addColorStop(1, 'rgba(50,90,20,.95)'); g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.strokeStyle = SWB; g.lineWidth = .35; g.stroke(); }
+    g.fillStyle = shade(SWB, -.2); for (const sd of [-1, 1]) for (const x of [-10, -5.2]) { g.beginPath(); g.arc(x, sd * 4.4, 1, 0, 7); g.fill(); g.fillStyle = '#1a2a0a'; g.beginPath(); g.arc(x, sd * 4.4, .5, 0, 7); g.fill(); g.fillStyle = shade(SWB, -.2); }
+    if (Math.random() < .08) S.fx.push({ k: 'puff', x: u.x + (Math.random() - .5) * s.size, y: u.y + (Math.random() - .5) * s.size, r: 6, t: 1.6, m: 1.6, c: '#a6d05a', dy: -3 });
+    g.strokeStyle = SWB; g.lineWidth = 1.1; for (const sd of [-1, 1]) { g.beginPath(); g.moveTo(6.5, sd * 1.8); g.quadraticCurveTo(10, sd * 3.6, 11.2, sd * .8); g.stroke(); }
+  }
   else { const sw = u.scanT && S.time - (u.firedT || -9) < .4 ? .9 : 0; g.strokeStyle = SWB; g.lineWidth = 1.3; for (const sd of [-1, 1]) { g.beginPath(); g.moveTo(3, sd * 2.6); g.quadraticCurveTo(9, sd * (6 - sw * 3), 12.5, sd * (1.5 - sw)); g.stroke(); } }
 }
 // burrowing: underground the worm can't be seen or hit; it surfaces in a blast

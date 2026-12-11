@@ -56,6 +56,14 @@ window.WEAPON_DATA = {
     bone_scythes:    { name: 'Bone scythes', range: [0, 34], acc: [.3, .3], shots: 2, dmg: 62, pen: 75, reload: 1.4, heat: 0, traits: { melee: 1, reach: 1 }, fx: 'blade' },
     bile_mortar:     { name: 'Bile mortar', range: [160, 640], acc: [0, -.1], shots: 1, dmg: 70, pen: 30, reload: 5, heat: 0, traits: { blast: 46 }, fx: 'shell' },
     tunnel_maw:      { name: 'Grinding maw', range: [0, 28], acc: [.3, .3], shots: 1, dmg: 150, pen: 95, reload: 2, heat: 0, traits: { melee: 1 }, fx: 'blade' },
+    // Monarch Ascendant-Frame
+    sunfire_cannon:  { name: 'Sunfire cannon', look: 'fusion_cannon', range: [200, 700], acc: [.05, -.05], shots: 1, dmg: 560, pen: 170, reload: 6.5, heat: 32, traits: { blast: 60, titanbane: 1 }, fx: 'beam' },
+    doom_gatling:    { name: 'Doom gatling', look: 'twin_heavy_rotary', range: [160, 520], acc: [.1, -.1], shots: 16, dmg: 20, pen: 60, reload: 2, heat: 7, traits: { storm: 1 }, fx: 'bullet' },
+    tower_batteries: { name: 'Bastion-tower batteries', look: 'las_turret', range: [120, 460], acc: [.1, .05], shots: 4, dmg: 55, pen: 80, reload: 2, heat: 8, traits: { precise: 1 }, fx: 'beam' },
+    // swarm bio-titans
+    maw_mandibles:   { name: 'Crushing mandibles', range: [0, 60], acc: [.3, .3], shots: 2, dmg: 240, pen: 140, reload: 1.8, heat: 0, traits: { melee: 1, reach: 1, titanbane: 1 }, fx: 'blade' },
+    acid_torrent:    { name: 'Acid torrent', range: [80, 300], acc: [.2, 0], shots: 5, dmg: 34, pen: 50, reload: 1.8, heat: 0, traits: { blast: 26, sear: 1 }, fx: 'bullet' },
+    spore_mortar:    { name: 'Spore mortar', range: [220, 950], acc: [0, -.1], shots: 3, dmg: 90, pen: 45, reload: 6, heat: 0, traits: { blast: 60 }, fx: 'shell' },
     gunship_rotary:  { name: 'Nose rotary cannon', range: [100, 320], acc: [.1, -.1], shots: 8, dmg: 9, pen: 30, reload: 1.3, heat: 0, traits: { storm: 1 }, fx: 'bullet' },
     gunship_rockets: { name: 'Wing rocket pods', range: [120, 380], acc: [0, -.1], shots: 4, dmg: 45, pen: 55, reload: 6, heat: 0, traits: { blast: 22, limited: 10 }, fx: 'missile' },
     flak_quad:       { name: 'Quad flak autocannons', range: [60, 420], acc: [.2, .05], shots: 4, dmg: 14, pen: 30, reload: 1.2, heat: 0, traits: { aa: 1, storm: 1, blast: 10 }, fx: 'bullet' },
@@ -171,6 +179,21 @@ window.WEAPON_DATA = {
         { id: 'top', name: 'Carapace', fit: 'grand_bombard', options: ['grand_bombard', 'apex_missiles', 'barrage_launcher'] },
         { id: 'lp', name: 'Left pauldron', fit: null, needs: 'pauldron_mounts', options: ['shoulder_autocannon', 'shoulder_missiles', 'shoulder_las'] },
         { id: 'rp', name: 'Right pauldron', fit: null, needs: 'pauldron_mounts', options: ['shoulder_autocannon', 'shoulder_missiles', 'shoulder_las'] }]
+    },
+    sd_hound: {
+      shield: { max: 90, regen: 35, delay: 3 }, zones: { head: 14, body: 20, legs: 18 }, reactor: { max: 50, vent: 8 },
+      slots: [
+        { id: 'right', name: 'Right arm', fit: 'flame_projector', options: ['flame_projector', 'twin_autocannon', 'thermal_lance', 'scorch_carronade'] },
+        { id: 'left', name: 'Left arm', fit: 'piston_spike', options: ['piston_spike', 'shock_blade', 'chain_cleaver', 'twin_autocannon'] }]
+    },
+    sd_monarch: {
+      shield: { max: 3200, regen: 160, delay: 7 }, zones: { head: 80, body: 105, legs: 90 }, reactor: { max: 180, vent: 16 },
+      slots: [
+        { id: 'left', name: 'Left arm', fit: 'sunfire_cannon', options: ['sunfire_cannon', 'fusion_cannon', 'doom_gatling'] },
+        { id: 'right', name: 'Right arm', fit: 'doom_gatling', options: ['doom_gatling', 'twin_heavy_rotary', 'sunfire_cannon'] },
+        { id: 'top', name: 'Bastion tower', fit: 'tower_batteries', options: ['tower_batteries', 'apex_missiles', 'flak_battery'] },
+        { id: 'lp', name: 'Left pauldron', fit: 'shoulder_las', options: ['shoulder_autocannon', 'shoulder_missiles', 'shoulder_las'] },
+        { id: 'rp', name: 'Right pauldron', fit: 'shoulder_missiles', options: ['shoulder_autocannon', 'shoulder_missiles', 'shoulder_las'] }]
     },
     sd_warframe: {
       refit: true,

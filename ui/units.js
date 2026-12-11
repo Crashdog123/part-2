@@ -125,6 +125,7 @@ window.GAME_DATA = {
     torpedo:     { name: 'Torpedo salvo', icon: 'area',   effect: 'area',   target: 'point', range: 520, radius: 70, dmg: 140, delay: 1.5, cd: 30, desc: 'Heavy area damage after 1.5 s.' },
     emp:         { name: 'Ion pulse',     icon: 'emp',    effect: 'area',   target: 'point', range: 420, radius: 110, dmg: 25, slow: 0.4, delay: 0.5, cd: 45, desc: 'Light damage and slows enemies for 6 s.' },
     damagectl:   { name: 'Damage control',icon: 'heal',   effect: 'heal',   amount: 0.3, cd: 50, desc: 'Restore 30% hull.' },
+    brood:       { name: 'Birth brood', icon: 'spawn', effect: 'spawn', spawn: 'sw_skitter', cd: 45, desc: 'Disgorges a fresh Skitter Brood.' },
     burrow:      { name: 'Burrow', icon: 'burrow', effect: 'burrow', target: 'point', range: 1600, cd: 70, desc: 'Dives underground and tunnels to the target, unseen and untouchable, then bursts out in a blast that throws nearby enemies about.' },
     scramble:    { name: 'Launch wing',   icon: 'spawn',  effect: 'spawn',  spawn: 'ph_s_fighter', cd: 60, desc: 'Launch a free interceptor wing.' }
   },
@@ -213,6 +214,15 @@ window.GAME_DATA = {
       cost: { credits: 300, alloys: 0, fuel: 0 }, cmd: 4, build: 6, guns: ['bile_mortar'],
       stats: { hp: 900, armor: 12, pen: 30, damage: 70, reload: 5, range: 640, sight: 260, speed: 30, size: 11 },
       weapons: ['Bile mortar'], abilities: [] },
+    // swarm bio-titans: rare, huge, and they lead the last waves
+    { id: 'sw_behemoth', name: 'Maw Behemoth', theater: 'ground', cls: 'beast', look: 'behemoth', swarm: 1, role: 'Bio-titan: a crushing maw that births skitters',
+      cost: { credits: 2600, alloys: 0, fuel: 0 }, cmd: 18, build: 24, guns: ['maw_mandibles', 'acid_torrent'],
+      stats: { hp: 9000, armor: 70, pen: 140, damage: 480, reload: 1.8, range: 300, sight: 420, speed: 20, size: 30 },
+      weapons: ['Crushing mandibles', 'Acid torrent'], abilities: ['brood'] },
+    { id: 'sw_sporecol', name: 'Spore Colossus', theater: 'ground', cls: 'beast', look: 'sporecol', swarm: 1, role: 'Bio-titan: living siege artillery',
+      cost: { credits: 2800, alloys: 0, fuel: 0 }, cmd: 20, build: 26, guns: ['spore_mortar', 'bone_scythes'],
+      stats: { hp: 8000, armor: 65, pen: 75, damage: 270, reload: 6, range: 950, sight: 460, speed: 14, size: 34 },
+      weapons: ['Spore mortar', 'Bone scythes'], abilities: ['brood'] },
     { id: 'sw_tunneler', name: 'Tunneler Worm', theater: 'ground', cls: 'beast', look: 'worm', swarm: 1, rare: 1, role: 'Burrowing horror: rare and costly',
       cost: { credits: 900, alloys: 0, fuel: 0 }, cmd: 9, build: 10, guns: ['tunnel_maw'],
       stats: { hp: 2600, armor: 40, pen: 95, damage: 150, reload: 2, range: 28, sight: 280, speed: 46, size: 14 },
@@ -237,6 +247,10 @@ window.GAME_DATA = {
       cost: { credits: 340, alloys: 100, fuel: 40 }, cmd: 5, build: 8,
       stats: { hp: 700, armor: 25, pen: 40, damage: 30, reload: 0.9, range: 240, sight: 330, speed: 50, size: 11 },
       weapons: ['Twin autocannon arm', 'Shock blade arm', 'Carapace sensor mast'], abilities: ['overdrive', 'smoke', 'repair', 'vent'] },
+    { id: 'sd_hound', name: 'Hound Assault Strider', theater: 'ground', cls: 'strider_a', role: 'Small, fast assault walker: burns out trenches and bunkers',
+      cost: { credits: 240, alloys: 70, fuel: 30 }, cmd: 3, build: 6,
+      stats: { hp: 480, armor: 20, pen: 35, damage: 40, reload: 1.2, range: 150, sight: 300, speed: 64, size: 8 },
+      weapons: ['Flame projector arm', 'Piston spike arm'], abilities: ['overdrive', 'smoke', 'repair', 'vent'] },
     { id: 'sd_bulwark', name: 'Bulwark Strider', theater: 'ground', cls: 'strider_m', role: 'Line war-walker',
       cost: { credits: 520, alloys: 180, fuel: 60 }, cmd: 7, build: 11,
       stats: { hp: 1150, armor: 40, pen: 60, damage: 70, reload: 2.2, range: 300, sight: 300, speed: 36, size: 13 },
@@ -261,6 +275,11 @@ window.GAME_DATA = {
       cost: { credits: 2400, alloys: 900, fuel: 350 }, cmd: 16, build: 24,
       stats: { hp: 6500, armor: 80, pen: 100, damage: 160, reload: 2.6, range: 520, sight: 460, speed: 14, size: 40 },
       weapons: ['Fusion cannon arm', 'Twin heavy rotary arm', 'Nine-cell apex missile pod'], abilities: ['airlift', 'salvo', 'bombard', 'hunker', 'repair'] },
+    // the largest walker: a walking fortress with a bastion tower on its back. Too heavy to airlift; it walks in.
+    { id: 'sd_monarch', name: 'Monarch Ascendant-Frame', theater: 'ground', cls: 'ascendframe', role: 'Apex titan: a walking fortress',
+      cost: { credits: 4200, alloys: 1600, fuel: 600 }, cmd: 26, build: 34,
+      stats: { hp: 12000, armor: 95, pen: 170, damage: 300, reload: 3, range: 700, sight: 520, speed: 10, size: 56 },
+      weapons: ['Sunfire cannon arm', 'Doom gatling arm', 'Bastion-tower batteries', 'Pauldron las and missiles'], abilities: ['bombard', 'hunker', 'repair', 'vent'] },
 
     // ---------------- SPACE (placeholders, not used right now) ----------------
     // All battles are land battles for now, so these never appear in game.

@@ -708,7 +708,7 @@ function card(kind, id, t, r) {
 }
 function crewFor(t, r) {
   if (t.stats.men) return Array.from({ length: t.stats.men }, (_, i) => `Trooper ${i + 1}${r && i >= Math.ceil(r.hp * t.stats.men) ? ' (casualty)' : ''}`);
-  return { vehicle: ['Commander', 'Driver', 'Gunner'], tank: ['Commander', 'Driver', 'Gunner', 'Loader'], walker: ['Pilot', 'Gunner'], strider_l: ['Pilot', 'Sensor officer'], strider_m: ['Pilot', 'Gunner', 'Sensor officer'], strider_r: ['Pilot', 'Gunner', 'Missile officer'], huntframe: ['Commander', 'Pilot', 'Gunner', 'Engineer'], battleframe: ['Commander', 'Pilot', 'Gunner', 'Turret gunner', 'Engineer'], siegeframe: ['Princeps', 'Pilot', 'Bombard master', 'Loader crew', 'Gunner', 'Engineer'], warframe: ['Commander', 'Pilot', 'Gunner', 'Missile officer', 'Engineer'], artillery: ['Section lead', 'Loader', 'Gunner'] }[t.cls] || ['Crew'];
+  return { vehicle: ['Commander', 'Driver', 'Gunner'], tank: ['Commander', 'Driver', 'Gunner', 'Loader'], walker: ['Pilot', 'Gunner'], strider_a: ['Pilot'], ascendframe: ['Grand Princeps', 'Moderati', 'Moderati', 'Tower commander', 'Battery crew', 'Reactor adept', 'Steersman'], strider_l: ['Pilot', 'Sensor officer'], strider_m: ['Pilot', 'Gunner', 'Sensor officer'], strider_r: ['Pilot', 'Gunner', 'Missile officer'], huntframe: ['Commander', 'Pilot', 'Gunner', 'Engineer'], battleframe: ['Commander', 'Pilot', 'Gunner', 'Turret gunner', 'Engineer'], siegeframe: ['Princeps', 'Pilot', 'Bombard master', 'Loader crew', 'Gunner', 'Engineer'], warframe: ['Commander', 'Pilot', 'Gunner', 'Missile officer', 'Engineer'], artillery: ['Section lead', 'Loader', 'Gunner'] }[t.cls] || ['Crew'];
 }
 function showShip() {
   const f = fleet(C.selF); if (!f) return showGalaxy();

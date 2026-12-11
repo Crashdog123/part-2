@@ -541,27 +541,58 @@ function drawSiege(p, P, rng) {
 function drawStrider(c, cls, P) {
   const p = painter(c); p.c = c;
   { const g0 = p.grime; let slot = 0; p.grime = (build, rng, amt) => { deco(p, P, build, slot++); g0(build, rng, amt); }; }
-  const rng = p.seedRng({ strider_l: 11, strider_m: 23, strider_r: 37, warframe: 51, huntframe: 63, battleframe: 77, siegeframe: 89 }[cls] || 7);
+  const rng = p.seedRng({ strider_l: 11, strider_m: 23, strider_r: 37, warframe: 51, huntframe: 63, battleframe: 77, siegeframe: 89, strider_a: 97, ascendframe: 103 }[cls] || 7);
   if (cls === 'siegeframe') return drawSiege(p, P, rng);
   if (cls === 'warframe') return drawWarframe(p, P, rng);
   if (cls === 'huntframe') return drawHunter(p, P, rng);
   if (cls === 'battleframe') return drawBattle(p, P, rng);
-  const light = cls === 'strider_l', s = light ? .86 : 1;
+  if (cls === 'ascendframe') return drawAscendant(p, P, rng);
+  const hound = cls === 'strider_a', light = cls === 'strider_l' || hound, s = hound ? .78 : light ? .86 : 1;
   c.save(); c.scale(s, s);
   leg(p, P, -8.4, 8.6, 1); leg(p, P, 7.4, -8.6, -1);
   p.solid(() => p.circ(0, 0, 4.4), p.steel(-4, -4, 4, 4), { bev: .8 });
   p.rivets([[0, -3.6], [0, 3.6], [-3.6, 0], [3.4, 0]], .24);
   const fit = P.fit || {};
-  armDraw(p, fit.right || (light ? 'twin_autocannon' : 'rotary_cannon'), light ? 7 : 8.6, 1);
-  armDraw(p, fit.left || (light ? 'shock_blade' : 'siege_cannon'), light ? -7 : -8.8, 1);
+  armDraw(p, fit.right || (hound ? 'flame_projector' : light ? 'twin_autocannon' : 'rotary_cannon'), light ? 7 : 8.6, 1);
+  armDraw(p, fit.left || (hound ? 'piston_spike' : light ? 'shock_blade' : 'siege_cannon'), light ? -7 : -8.8, 1);
   carapace(p, P, { heavy: !light }, rng);
   const top = vis(fit.top) || (cls === 'strider_r' ? 'missile_rack' : 'stubbers');
   spine(p, P, { rack: top === 'missile_rack' ? 6 : 0 });
   if (top === 'light_las') { p.solid(() => p.circ(-2.6, 0, 1.9), p.darkSteel(-4, -2, -1, 2), { bev: .3 }); p.barrel(-1.2, -.55, 6, .3); p.barrel(-1.2, .55, 6, .3); }
   if (top === 'flak_pod') { p.solid(() => p.circ(-2.6, 0, 1.9), p.darkSteel(-4, -2, -1, 2), { bev: .3 }); for (const b of [-.9, -.3, .3, .9]) p.barrel(-1.4, b, 3.6, .2); }
   head(p, P);
+  if (hound) { // wedge-shaped ram plate across the front, with a hazard stripe
+    const ram = [[9.2, 0], [7.4, -4.6], [5.6, -5.2], [6.6, 0], [5.6, 5.2], [7.4, 4.6]];
+    p.solid(() => p.poly(ram), p.lin(5.6, -5, 9, 5, [[0, P.lite], [.6, P.base], [1, P.deep]]), { bev: .4 });
+    p.c.save(); p.poly(ram); p.c.clip(); for (let i = -6; i < 6; i += 1.4) { p.c.beginPath(); p.c.moveTo(5, i); p.c.lineTo(10, i + 2.4); p.c.lineWidth = .5; p.c.strokeStyle = 'rgba(230,200,60,.45)'; p.c.stroke(); } p.c.restore();
+    p.rivets([[7.2, -3.6], [7.2, 3.6], [8.2, 0]], .22);
+  }
   p.holes(light ? [[-3.5, -7.4], [1.4, 6.6]] : [[-4.6, -9.8], [-1.2, 8.2], [2.8, -3.6]]);
   c.restore();
+}
+// Monarch Ascendant-Frame: a warframe hull carrying a stepped bastion tower on its back
+function drawAscendant(p, P, rng) {
+  const { c } = p;
+  c.save(); c.scale(.92, .92); drawWarframe(p, P, rng); c.restore();
+  const tier = (w, h, x0, col) => { p.solid(() => p.rrect(x0 - w / 2, -h / 2, w, h, .5), col, { bev: .5 }); };
+  tier(14, 13, -4.4, p.lin(-11, -6, 2, 6, [[0, P.lite], [.5, P.base], [1, P.deep]]));
+  // crenellations around the lower tier
+  for (let i = 0; i < 6; i++) for (const sd of [-1, 1]) { p.solid(() => p.rect(-10.6 + i * 2.3, sd * 6.5 - (sd > 0 ? 1 : 0), 1.3, 1), P.dark, { bev: .15 }); }
+  tier(9.2, 8.6, -4.8, p.lin(-9, -4, -1, 4, [[0, P.base], [1, P.dark]]));
+  p.rivetLine(-9, -4, -.6, -4, 8, .12); p.rivetLine(-9, 4, -.6, 4, 8, .12);
+  tier(4.6, 4.6, -5, p.steel(-7.3, -2.3, -2.7, 2.3));
+  // command spire and antenna
+  p.solid(() => p.circ(-5, 0, 1.4), p.darkSteel(-6.4, -1.4, -3.6, 1.4), { bev: .3 });
+  c.lineWidth = .3; c.strokeStyle = '#1a1e21'; c.beginPath(); c.moveTo(-5, 0); c.lineTo(-13.5, -2.4); c.stroke();
+  c.beginPath(); c.arc(-13.5, -2.4, .45, 0, 6.29); c.fillStyle = '#ff5a3c'; c.fill();
+  // four corner turrets with twin las barrels
+  for (const [x, y] of [[1.4, -5.2], [1.4, 5.2], [-10.2, -5.2], [-10.2, 5.2]]) {
+    p.solid(() => p.circ(x, y, 1.5), p.darkSteel(x - 1.5, y - 1.5, x + 1.5, y + 1.5), { bev: .3 });
+    p.barrel(x + .6, y - .45, 3.2, .22); p.barrel(x + .6, y + .45, 3.2, .22);
+  }
+  // banner strips hanging from the tower's front
+  for (const y of [-2.6, 2.6]) { p.solid(() => p.poly([[2.6, y - .9], [6.4, y - .7], [7, y], [6.4, y + .7], [2.6, y + .9]]), P.sec || P.dark, { bev: .15 }); c.fillStyle = TRIM; p.circ(4.6, y, .45); c.fill(); }
+  p.grime(() => p.rrect(-11.4, -6.5, 14, 13, .5), rng, .6);
 }
 function drawWarframe(p, P, rng) {
   const { c } = p;
@@ -926,7 +957,7 @@ function render(cls, color, px, liv) {
 }
 const urls = {};
 window.Sprites = {
-  has: cls => /^(strider_l|strider_m|strider_r|warframe|huntframe|battleframe|siegeframe)$/.test(cls),
+  has: cls => /^(strider_l|strider_m|strider_r|strider_a|ascendframe|warframe|huntframe|battleframe|siegeframe)$/.test(cls),
   PATTERNS,
   get: (cls, color, px = 320, liv) => render(cls, color, px, liv),
   // tanks: part is 'hull', 'top' (turret, drawn around the turret ring) or 'full'
