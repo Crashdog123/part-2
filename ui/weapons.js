@@ -31,6 +31,8 @@ window.WEAPON_DATA = {
     limited:{ name: 'Limited',     desc: 'Carries only this many volleys per battle (shown in brackets).' },
     melee:  { name: 'Melee',       desc: 'Close-combat weapon. Only strikes at touching distance.' },
     guard:  { name: 'Guard',       desc: 'A shield arm, not a gun. Hits from the front (melee included) do this much less damage once past the ward shield (shown in brackets, as a percentage).' },
+    charge: { name: 'Charge',      desc: 'Must stand still for this many seconds to charge before each shot (shown in brackets). Moving drains the charge.' },
+    titanbane:{ name: 'Titan-killer', desc: '+50% damage against titans.' },
     reach:  { name: 'Reach',       desc: 'A long melee weapon: strikes first, from further away than other close-combat arms.' }
   },
 
@@ -46,6 +48,11 @@ window.WEAPON_DATA = {
     lance_gun:       { name: 'Long lance gun', range: [200, 460], acc: [.15, .1], shots: 1, dmg: 260, pen: 150, reload: 5, heat: 0, traits: { precise: 1 }, fx: 'shell' },
     breaker_cannon:  { name: 'Breaker cannon', range: [160, 400], acc: [.05, -.05], shots: 1, dmg: 190, pen: 135, reload: 4, heat: 0, traits: { blast: 20 }, fx: 'shell' },
     hunter_missiles: { name: 'Hunter missiles', range: [220, 520], acc: [.1, .05], shots: 2, dmg: 120, pen: 120, reload: 6, heat: 0, traits: { breaker: 1, limited: 12 }, fx: 'missile' },
+    charge_cannon:   { name: 'Charge cannon', range: [200, 560], acc: [.2, .15], shots: 1, dmg: 1300, pen: 260, reload: 10, heat: 0, traits: { charge: 3, precise: 1, titanbane: 1, breaker: 1 }, fx: 'beam' },
+    pyre_flamer:     { name: 'Twin pyre flamers', range: [50, 150], acc: [.3, .1], shots: 4, dmg: 30, pen: 25, reload: 1.4, heat: 0, traits: { blast: 34, storm: 1, sear: 1 }, fx: 'flame' },
+    demolisher_gun:  { name: 'Demolition gun', range: [80, 240], acc: [.05, -.1], shots: 1, dmg: 320, pen: 120, reload: 4.5, heat: 0, traits: { blast: 45 }, fx: 'shell' },
+    colossus_cannon: { name: 'Colossus cannon', range: [220, 600], acc: [.1, 0], shots: 1, dmg: 600, pen: 190, reload: 6, heat: 0, traits: { blast: 40 }, fx: 'shell' },
+    sponson_las:     { name: 'Sponson laser', range: [160, 400], acc: [.1, .05], shots: 1, dmg: 90, pen: 100, reload: 2.4, heat: 0, traits: { precise: 1 }, fx: 'beam' },
     coax_mg:         { name: 'Coaxial machine gun', range: [60, 220], acc: [.1, -.1], shots: 5, dmg: 6, pen: 8, reload: .9, heat: 0, traits: { storm: 1 }, fx: 'bullet' },
     rail_rifle:      { name: 'Rail rifle', range: [200, 380], acc: [.15, .1], shots: 1, dmg: 70, pen: 90, reload: 2.6, heat: 4, traits: { precise: 1 }, fx: 'beam' },
     chain_cleaver:   { name: 'Chain cleaver', range: [0, 36], acc: [.25, .25], shots: 2, dmg: 90, pen: 80, reload: 1.5, heat: 0, traits: { melee: 1, shred: 1 }, fx: 'blade' },

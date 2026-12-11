@@ -80,6 +80,7 @@ window.GAME_DATA = {
     attack: { name: 'Attack move',   icon: 'attack', order: true, target: 'point', desc: 'Move, engaging any enemy met on the way.' },
     stop:   { name: 'Stop',          icon: 'stop',   order: true, desc: 'Cancel current orders.' },
     hold:   { name: 'Hold position', icon: 'hold',   order: true, toggle: true, desc: 'Do not chase targets. Fire only at what is in range.' },
+    form:   { name: 'Formation', icon: 'form', desc: 'Group the selection into a formation (also X). It moves as one block at the pace of its slowest unit. Press again to swap between small units in front (screening the big ones) and small units behind (big units lead the push). A third press breaks the formation.' },
     cohort: { name: 'Form cohort', icon: 'cohort', desc: 'Bind the selected walkers into a cohort if they fit one (also C). Select a whole cohort and press again to break it up.' },
     direct: { name: 'Direct control', icon: 'direct', desc: 'Take the controls of one walker or tank (also G). W/S drive, A/D turn, the mouse aims, left click fires the arms or main gun, right click fires carapace and shoulder weapons or the coaxial gun, number keys use abilities. G or Esc hands it back.' },
 
@@ -133,6 +134,26 @@ window.GAME_DATA = {
       stats: { hp: 800, armor: 30, pen: 120, damage: 120, reload: 6, range: 520, sight: 300, speed: 48, size: 10 },
       guns: ['hunter_missiles'],
       weapons: ['Placeholder hunter missiles (triple damage to ward shields, 12 volleys)'], abilities: ['overdrive', 'smoke'] },
+    { id: 'ph_g_charge', name: 'PH Sunderer Charge Tank', theater: 'ground', cls: 'tank', look: 'charge', role: 'Charged anti-titan cannon',
+      cost: { credits: 640, alloys: 230, fuel: 90 }, cmd: 6, build: 13,
+      stats: { hp: 1300, armor: 55, pen: 260, damage: 1300, reload: 10, range: 560, sight: 300, speed: 34, size: 12 },
+      guns: ['charge_cannon', 'coax_mg'],
+      weapons: ['Placeholder charge cannon (must sit still 3 s to charge; +50% against titans)', 'Placeholder coaxial machine gun'], abilities: ['hunker', 'smoke', 'repair'] },
+    { id: 'ph_g_flame', name: 'PH Pyre Flame Tank', theater: 'ground', cls: 'tank', look: 'flame', role: 'Close assault, clears infantry',
+      cost: { credits: 380, alloys: 110, fuel: 100 }, cmd: 5, build: 9,
+      stats: { hp: 1400, armor: 50, pen: 25, damage: 30, reload: 1.4, range: 150, sight: 280, speed: 46, size: 11 },
+      guns: ['pyre_flamer', 'coax_mg'],
+      weapons: ['Placeholder twin pyre flamers', 'Placeholder coaxial machine gun'], abilities: ['overdrive', 'smoke', 'repair'] },
+    { id: 'ph_g_assault', name: 'PH Rampart Assault Tank', theater: 'ground', cls: 'tank', look: 'assault', role: 'Bunker and building buster',
+      cost: { credits: 520, alloys: 180, fuel: 100 }, cmd: 6, build: 12,
+      stats: { hp: 1800, armor: 65, pen: 120, damage: 320, reload: 4.5, range: 240, sight: 280, speed: 34, size: 12 },
+      guns: ['demolisher_gun', 'coax_mg'],
+      weapons: ['Placeholder demolition gun (huge blast, short range)', 'Placeholder coaxial machine gun'], abilities: ['hunker', 'smoke', 'repair'] },
+    { id: 'ph_g_super', name: 'PH Monolith Super-Heavy', theater: 'ground', cls: 'tank', look: 'super', role: 'Super-heavy tank, duels titans',
+      cost: { credits: 1500, alloys: 600, fuel: 260 }, cmd: 12, build: 20,
+      stats: { hp: 5200, armor: 85, pen: 190, damage: 600, reload: 6, range: 600, sight: 320, speed: 22, size: 18 },
+      guns: ['colossus_cannon', 'sponson_las', 'sponson_las'],
+      weapons: ['Placeholder colossus cannon', 'Placeholder twin sponson lasers'], abilities: ['hunker', 'smoke', 'repair'] },
     { id: 'ph_g_arty', name: 'PH Field Artillery', theater: 'ground', cls: 'artillery', role: 'Indirect fire',
       cost: { credits: 300, alloys: 80, fuel: 40 }, cmd: 4, build: 8,
       stats: { hp: 260, armor: 8, pen: 30, damage: 60, reload: 4.5, range: 420, sight: 220, speed: 28, size: 8 },
@@ -203,6 +224,14 @@ window.GAME_DATA = {
   // Cohorts: walkers bound into one fighting formation (an original take on titan maniples).
   // A cohort needs its leader (if any) plus enough wing walkers, matched by silhouette class.
   // Members within linkRange of the leader share the cohort's bonus. Below min members it breaks.
+  // Titan legions: chosen when a conquest starts. Each offers its own cohorts, and its ability applies to
+  // every unit aboard the legion's flagship (the first ship) in battle.
+  legions: [
+    { id: 'ferrous', name: 'Ferrous Host', color: '#9aa7b0', cohorts: ['hammer', 'bastion'], ability: 'Unbreakable', desc: 'Flagship units take 12% less damage.' },
+    { id: 'storm', name: 'Storm Wardens', color: '#6fb6e8', cohorts: ['hunt', 'lance'], ability: 'Swift advance', desc: 'Flagship units move 20% faster.' },
+    { id: 'cinder', name: 'Cinder Choir', color: '#e8743a', cohorts: ['hammer', 'lance'], ability: 'Purging fire', desc: 'Flagship units deal 15% more damage.' },
+    { id: 'lantern', name: 'Night Lanterns', color: '#b9a0e8', cohorts: ['hunt', 'bastion'], ability: 'Far sight', desc: 'Flagship units see 25% further and gain +8% accuracy.' }
+  ],
   cohorts: {
     linkRange: 280,
     discount: 0.9,   // price of a ready-made cohort, against buying the walkers one by one
