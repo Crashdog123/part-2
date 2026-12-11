@@ -943,7 +943,41 @@ function drawJet(c, P) {
   for (const s of [-1, 1]) { p.circ(-3.5, s * 9.5, 1.5); c.fillStyle = TRIM; c.fill(); p.circ(-3.5, s * 9.5, .9); c.fillStyle = P.sec || P.dark; c.fill(); }
   c.lineWidth = .28; c.strokeStyle = TRIM; p.poly(body); c.stroke();
 }
+// 3D-rendered walkers: walk-cycle strips from sprites3d.js (base in neutral grey, mask R = armour, G = trim bands).
+// Armour is multiplied by the unit's paint; the old painted art stays as the fallback until the strips load.
+const W3 = {}; let w3ready = false;
+function w3load() {
+  const D = window.SPR3D; if (!D) return; let left = 0;
+  for (const cls in D) {
+    const d = D[cls], b = new Image(), m = new Image(); left += 2;
+    const done = () => { if (--left) return;
+      for (const c in D) { const e = W3[c], w = e.n * e.fs, h = e.fs;
+        const mc = document.createElement('canvas'); mc.width = w; mc.height = h; const x = mc.getContext('2d'); x.drawImage(e.mi, 0, 0);
+        const md = x.getImageData(0, 0, w, h), ar = new ImageData(w, h), bd = new ImageData(w, h);
+        for (let i = 0; i < md.data.length; i += 4) { ar.data[i + 3] = md.data[i]; bd.data[i + 3] = md.data[i + 1]; }
+        const mk = im => { const k = document.createElement('canvas'); k.width = w; k.height = h; k.getContext('2d').putImageData(im, 0, 0); return k; };
+        e.arm = mk(ar); e.band = mk(bd); }
+      w3ready = true; for (const k in cache) if (Sprites.has(k.split('#')[0])) delete cache[k]; for (const k in urls) delete urls[k];
+      window.dispatchEvent(new Event('sprites3d'));
+    };
+    W3[cls] = Object.assign({}, d, { bi: b, mi: m }); b.onload = m.onload = done; b.onerror = m.onerror = done; b.src = d.base; m.src = d.mask;
+  }
+}
+function w3strip(cls, color, liv) {
+  const e = W3[cls], key = 'w3' + cls + color + (liv ? [liv.p, liv.s].join() : ''); if (cache[key]) return cache[key];
+  const w = e.n * e.fs, h = e.fs, mk = () => { const k = document.createElement('canvas'); k.width = w; k.height = h; return [k, k.getContext('2d')]; };
+  const tint = (alpha, col) => { const [k, x] = mk(); x.drawImage(e.bi, 0, 0); x.globalCompositeOperation = 'multiply'; x.fillStyle = col; x.fillRect(0, 0, w, h); x.globalCompositeOperation = 'destination-in'; x.drawImage(alpha, 0, 0); return k; };
+  const [cv, c] = mk(); c.drawImage(e.bi, 0, 0);
+  const pc = liv && liv.p || color, lift = css(mix(rgb(pc), [255, 255, 255], .12));
+  c.drawImage(tint(e.arm, lift), 0, 0);
+  if (liv && liv.s) c.drawImage(tint(e.band, css(mix(rgb(liv.s), [255, 255, 255], .1))), 0, 0);
+  const [sh, s] = mk(); s.drawImage(cv, 0, 0); s.globalCompositeOperation = 'source-in'; s.fillStyle = '#000'; s.fillRect(0, 0, w, h);
+  return cache[key] = { img: cv, shadow: sh, n: e.n, fs: e.fs, ext: e.ext, loop: e.loop };
+}
 function render(cls, color, px, liv) {
+  if (w3ready && W3[cls]) { const key = 'w3f' + cls + color + px + (liv ? [liv.p, liv.s].join() : ''); if (cache[key]) return cache[key];
+    const st = w3strip(cls, color, liv), one = src => { const k = document.createElement('canvas'); k.width = k.height = px; const x = k.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(src, 0, 0, st.fs, st.fs, 0, 0, px, px); return k; };
+    return cache[key] = { img: one(st.img), shadow: one(st.shadow) }; }
   const key = cls + color + px + (liv ? [liv.p, liv.s, liv.t, liv.pat, liv.seed, liv.fit && JSON.stringify(liv.fit)].join() : ''); if (cache[key]) return cache[key];
   TRIM = liv && liv.t || '#c3ccd3';
   const cv = document.createElement('canvas'); cv.width = cv.height = px;
@@ -966,6 +1000,8 @@ window.Sprites = {
   craft: (kind, color, px = 256, liv) => render('craft:' + kind, color, px, liv),
   soldier: (color, liv) => render('light:man', color, 48, liv),
   tank: (look, part, color, px = 256, liv) => render('tank:' + (look || 'std') + ':' + part, color, px, liv),
+  walk: (cls, color, liv) => w3ready && W3[cls] ? w3strip(cls, color, liv) : null,
   url(cls, color, liv) { const k = cls + color + (liv ? [liv.p, liv.s, liv.t, liv.pat, liv.seed, liv.fit && JSON.stringify(liv.fit)].join() : ''); if (!urls[k]) { const cv = render(cls, color, 384, liv).img; let u = ''; try { u = cv.toDataURL('image/webp', .9); } catch (e) {} urls[k] = u.startsWith('data:image/webp') ? u : cv.toDataURL(); } return urls[k]; }
 };
+w3load();
 }

@@ -163,6 +163,14 @@ Weapons and damage rules live in `ui/weapons.js` (original rules, inspired by ta
   - The battle recruitment panel is now a compact tabbed tray (Fire support, Call in, Cohorts, Units, Call down) with small tiles instead of one long column.
   - Weapon effects: the heaviest beam weapons (sunfire, fusion, spinal lance, magma, ember, charge, thermal lance, scorch carronade) hold a sustained beam for 1 to 2 seconds: a layered glow with a white-hot core, heat shimmer, molten spray, screen shake and a glowing scar burned into the ground. Damage is spread over the burn and lands on whatever is under the beam. Under direct control the beam follows the mouse, so you can drag it across a line of enemies. Plasma weapons fire slower glowing balls with sputtering tails and crackling arcs, and burst in a white flash, shockwave rings and scattered droplets.
 
+### 3D-rendered titans and knights (`ui/sprites3d.js`, `tools/titan-3d/`)
+
+- All nine war-walkers (five titans, four knights) are drawn from 3D models rendered top-down: rounded gothic pauldrons, chunky hulls, no exhaust stacks.
+- Each walker has a 12-frame walk cycle. The frame follows the distance it has walked, so the feet stay planted instead of sliding.
+- Armour is tinted to the faction colour (or the unit's livery primary). The trim bands take the livery secondary when one is set.
+- The old hand-painted art remains as a fallback if the sheets fail to load. Camo patterns and loadout changes don't alter the 3D look yet.
+- To re-render: in `tools/titan-3d/` run `npm i three@0.170`, serve the folder on port 8765, run `node spr.js <model> 12 <384|256>` for each model, then `python3 mksheet.py`.
+
 ### Adding your own units
 
 All units are placeholders (`PH ...`). Edit **`ui/units.js`**: each entry sets name, theater, silhouette class, cost, command points, stats, weapons and abilities. The UI picks new entries up automatically. Abilities are defined in the same file.

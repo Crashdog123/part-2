@@ -1814,9 +1814,19 @@ function drawUnit(u, sel) {
   else if (u.t.cls === 'tank') drawTank(u);
   else if (window.Sprites && Sprites.has(u.t.cls)) {
     // high-detail painted walker: 40-unit sprite frame mapped to 2.5x the unit radius
-    const sp = Sprites.get(u.t.cls, COL[u.team], s.size > 40 ? 512 : 256, u.paint), h = SPR / 2;
-    g.save(); g.translate(1.4, 2); g.globalAlpha = .4; g.drawImage(sp.shadow, -h, -h, SPR, SPR); g.restore();
-    g.drawImage(sp.img, -h, -h, SPR, SPR);
+    const h = SPR / 2, wk = Sprites.walk && Sprites.walk(u.t.cls, COL[u.team], u.paint);
+    if (wk) {
+      // 3D-rendered walk cycle: the frame follows distance walked, so feet stay planted on the ground
+      if (u._wx === undefined) { u._wx = u.x; u._wy = u.y; u.wd = 0; }
+      u.wd += Math.min(40, Math.hypot(u.x - u._wx, u.y - u._wy)); u._wx = u.x; u._wy = u.y;
+      const loopPx = wk.loop * SPR * k / (2 * wk.ext), f = Math.floor(u.wd / loopPx * wk.n) % wk.n, sx = f * wk.fs;
+      g.save(); g.translate(1.4, 2); g.globalAlpha = .4; g.drawImage(wk.shadow, sx, 0, wk.fs, wk.fs, -h, -h, SPR, SPR); g.restore();
+      g.drawImage(wk.img, sx, 0, wk.fs, wk.fs, -h, -h, SPR, SPR);
+    } else {
+      const sp = Sprites.get(u.t.cls, COL[u.team], s.size > 40 ? 512 : 256, u.paint);
+      g.save(); g.translate(1.4, 2); g.globalAlpha = .4; g.drawImage(sp.shadow, -h, -h, SPR, SPR); g.restore();
+      g.drawImage(sp.img, -h, -h, SPR, SPR);
+    }
   } else if (window.Sprites && Sprites.light && (u.t.cls === 'vehicle' || u.t.cls === 'artillery')) {
     const sp = Sprites.light(u.t.cls === 'vehicle' ? 'buggy' : 'arty', COL[u.team], 192, u.paint), F = u.t.cls === 'vehicle' ? 30 : 34, h = F / 2;
     g.save(); g.translate(1.2, 1.6); g.globalAlpha = .4; g.drawImage(sp.shadow, -h, -h, F, F); g.restore();
