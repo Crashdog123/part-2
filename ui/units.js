@@ -37,7 +37,9 @@ window.GAME_DATA = {
     { name: 'Placeholder Faction C', color: '#b48cff' },
     { name: 'Placeholder Faction D', color: '#f0a04e' },
     { name: 'Placeholder Faction E', color: '#6fdc8c' },
-    { name: 'Placeholder Faction F', color: '#e8d870' }
+    { name: 'Placeholder Faction F', color: '#e8d870' },
+    // the alien swarm: an AI-only faction, never picked by the player
+    { name: 'The Gnawing Tide', color: '#d9468f', swarm: true }
   ],
 
   resources: [
@@ -123,6 +125,7 @@ window.GAME_DATA = {
     torpedo:     { name: 'Torpedo salvo', icon: 'area',   effect: 'area',   target: 'point', range: 520, radius: 70, dmg: 140, delay: 1.5, cd: 30, desc: 'Heavy area damage after 1.5 s.' },
     emp:         { name: 'Ion pulse',     icon: 'emp',    effect: 'area',   target: 'point', range: 420, radius: 110, dmg: 25, slow: 0.4, delay: 0.5, cd: 45, desc: 'Light damage and slows enemies for 6 s.' },
     damagectl:   { name: 'Damage control',icon: 'heal',   effect: 'heal',   amount: 0.3, cd: 50, desc: 'Restore 30% hull.' },
+    burrow:      { name: 'Burrow', icon: 'burrow', effect: 'burrow', target: 'point', range: 1600, cd: 70, desc: 'Dives underground and tunnels to the target, unseen and untouchable, then bursts out in a blast that throws nearby enemies about.' },
     scramble:    { name: 'Launch wing',   icon: 'spawn',  effect: 'spawn',  spawn: 'ph_s_fighter', cd: 60, desc: 'Launch a free interceptor wing.' }
   },
 
@@ -190,6 +193,30 @@ window.GAME_DATA = {
       cost: { credits: 300, alloys: 80, fuel: 40 }, cmd: 4, build: 8,
       stats: { hp: 260, armor: 8, pen: 30, damage: 60, reload: 4.5, range: 420, sight: 220, speed: 28, size: 8 },
       weapons: ['Placeholder howitzer'], abilities: ['barrage', 'hunker'] },
+
+    // ---------------- THE GNAWING TIDE (alien swarm, AI only) ----------------
+    // Original creatures: cheap, fast and mostly melee, so trenches, bunkers and massed infantry fire matter.
+    // Wounded swarm creatures knit back together when left alone. `swarm: 1` keeps them out of every human list.
+    { id: 'sw_skitter', name: 'Skitter Brood', theater: 'ground', cls: 'brood', swarm: 1, role: 'Fast swarm of clawed hunters',
+      cost: { credits: 70, alloys: 0, fuel: 0 }, cmd: 2, build: 3, guns: ['rend_claws'],
+      stats: { hp: 240, armor: 0, pen: 22, damage: 42, reload: .9, range: 22, sight: 280, speed: 64, size: 10, men: 12 },
+      weapons: ['Rending claws'], abilities: [] },
+    { id: 'sw_spitter', name: 'Spitter Brood', theater: 'ground', cls: 'brood', look: 'spit', swarm: 1, role: 'Acid-spitting swarm',
+      cost: { credits: 90, alloys: 0, fuel: 0 }, cmd: 2, build: 3, guns: ['acid_spit'],
+      stats: { hp: 200, armor: 0, pen: 32, damage: 34, reload: 1.6, range: 230, sight: 280, speed: 50, size: 10, men: 8 },
+      weapons: ['Acid spit'], abilities: [] },
+    { id: 'sw_ravager', name: 'Ravager Beast', theater: 'ground', cls: 'beast', swarm: 1, role: 'Armoured shock beast that cuts open tanks',
+      cost: { credits: 380, alloys: 0, fuel: 0 }, cmd: 5, build: 6, guns: ['bone_scythes'],
+      stats: { hp: 1500, armor: 34, pen: 75, damage: 124, reload: 1.4, range: 34, sight: 300, speed: 54, size: 12 },
+      weapons: ['Bone scythes'], abilities: [] },
+    { id: 'sw_bile', name: 'Bile Hulk', theater: 'ground', cls: 'artillery', look: 'bile', swarm: 1, role: 'Living artillery',
+      cost: { credits: 300, alloys: 0, fuel: 0 }, cmd: 4, build: 6, guns: ['bile_mortar'],
+      stats: { hp: 900, armor: 12, pen: 30, damage: 70, reload: 5, range: 640, sight: 260, speed: 30, size: 11 },
+      weapons: ['Bile mortar'], abilities: [] },
+    { id: 'sw_tunneler', name: 'Tunneler Worm', theater: 'ground', cls: 'beast', look: 'worm', swarm: 1, rare: 1, role: 'Burrowing horror: rare and costly',
+      cost: { credits: 900, alloys: 0, fuel: 0 }, cmd: 9, build: 10, guns: ['tunnel_maw'],
+      stats: { hp: 2600, armor: 40, pen: 95, damage: 150, reload: 2, range: 28, sight: 280, speed: 46, size: 14 },
+      weapons: ['Grinding maw'], abilities: ['burrow'] },
 
     // ---------------- ASSAULT GUNSHIP (battle only) ----------------
     // Brings units called in with requisition down to a landing zone you pick when attacking, then stays

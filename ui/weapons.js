@@ -50,6 +50,12 @@ window.WEAPON_DATA = {
     breaker_cannon:  { name: 'Breaker cannon', range: [160, 400], acc: [.05, -.05], shots: 1, dmg: 190, pen: 135, reload: 4, heat: 0, traits: { blast: 20 }, fx: 'shell' },
     hunter_missiles: { name: 'Hunter missiles', range: [220, 520], acc: [.1, .05], shots: 2, dmg: 120, pen: 120, reload: 6, heat: 0, traits: { breaker: 1, limited: 12 }, fx: 'missile' },
     charge_cannon:   { name: 'Charge cannon', range: [200, 560], acc: [.2, .15], shots: 1, dmg: 1300, pen: 260, reload: 10, heat: 0, traits: { charge: 3, precise: 1, titanbane: 1, breaker: 1 }, fx: 'beam' },
+    // the Gnawing Tide: living weapons grown, not built
+    rend_claws:      { name: 'Rending claws', range: [0, 22], acc: [.3, .3], shots: 3, dmg: 14, pen: 22, reload: .9, heat: 0, traits: { melee: 1, storm: 1 }, fx: 'blade' },
+    acid_spit:       { name: 'Acid spit', range: [70, 230], acc: [.1, -.1], shots: 2, dmg: 17, pen: 32, reload: 1.6, heat: 0, traits: { sear: 1 }, fx: 'bullet' },
+    bone_scythes:    { name: 'Bone scythes', range: [0, 34], acc: [.3, .3], shots: 2, dmg: 62, pen: 75, reload: 1.4, heat: 0, traits: { melee: 1, reach: 1 }, fx: 'blade' },
+    bile_mortar:     { name: 'Bile mortar', range: [160, 640], acc: [0, -.1], shots: 1, dmg: 70, pen: 30, reload: 5, heat: 0, traits: { blast: 46 }, fx: 'shell' },
+    tunnel_maw:      { name: 'Grinding maw', range: [0, 28], acc: [.3, .3], shots: 1, dmg: 150, pen: 95, reload: 2, heat: 0, traits: { melee: 1 }, fx: 'blade' },
     gunship_rotary:  { name: 'Nose rotary cannon', range: [100, 320], acc: [.1, -.1], shots: 8, dmg: 9, pen: 30, reload: 1.3, heat: 0, traits: { storm: 1 }, fx: 'bullet' },
     gunship_rockets: { name: 'Wing rocket pods', range: [120, 380], acc: [0, -.1], shots: 4, dmg: 45, pen: 55, reload: 6, heat: 0, traits: { blast: 22, limited: 10 }, fx: 'missile' },
     flak_quad:       { name: 'Quad flak autocannons', range: [60, 420], acc: [.2, .05], shots: 4, dmg: 14, pen: 30, reload: 1.2, heat: 0, traits: { aa: 1, storm: 1, blast: 10 }, fx: 'bullet' },

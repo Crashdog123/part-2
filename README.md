@@ -138,6 +138,17 @@ Weapons and damage rules live in `ui/weapons.js` (original rules, inspired by ta
   - **Hive World** (1,000): infantry costs 40% less to recruit anywhere. Battles on that planet and its neighbours earn 50% more requisition.
   - **Titan Forge** (1,800): the only place titans can be recruited, and the only place they repair to full. Anywhere else a titan repairs to 70% at most. Your Home World starts with one.
   - **Sensor World** (900): covers everything within 2 jumps. It shows each enemy fleet's exact size and makeup, draws an arrow to where it will likely move next, and reveals troops hidden in forest sectors. Outside its range, enemy fleet sizes show only as an estimate (for example "~10 units").
+- **Fleets.** Ships are now grouped into fleets. The left panel lists each fleet with its ships inside it, and the map shows one marker per fleet. Click a fleet to select it, or click a ship inside it to manage that ship. A fleet only moves when every ship in it still has jumps. Merge fleets here puts every ship at a planet into the selected fleet, and Detach ship splits one off into a new fleet. New ships form their own fleet until you merge them in. Older saves group the ships at each planet into one fleet.
+- **Plotted courses.** Select a fleet, pick any planet and press Plot course here. The fleet flies there over the next turns, using its jumps each turn. The route is drawn on the map, and the fleet card shows the destination and turns left. A course stops early at a planet with an enemy fleet or enemy troops (a blockade). Cancel course clears it.
+- **Enemy fleets with objectives.** Enemy fleets no longer wander at random. Each one picks an objective it can reach, weighing distance against how much it wants the planet (yours, upgraded or trait worlds, rival capitals) and how many of your ships guard it. It flies there at a steady pace of about 1.2 jumps a turn (0.9 for the swarm), so Sensor World predictions are accurate. Sensor scans show each fleet's objective and next jump.
+- **The Gnawing Tide (alien swarm).** A new AI-only faction, turned on with the Alien swarm option on the new-conquest form. It fights you and every rival, and its Hive Nexus must be taken to win. Its creatures are cheap, fast and mostly melee, and they knit their wounds closed when left alone, so trenches, bunkers and massed infantry fire matter. Each is drawn as an animated creature with scuttling legs:
+  - **Skitter Brood:** 12 clawed hunters.
+  - **Spitter Brood:** 8 acid spitters.
+  - **Ravager Beast:** an armoured shock beast with bone scythes that cut open tanks.
+  - **Bile Hulk:** living artillery with a glowing bile sac.
+  - **Tunneler Worm:** rare and costly. It burrows unseen and untouchable under your line, then bursts out in a blast.
+  - When the swarm takes a world it devours it: any upgrade is destroyed and the world loses a star. Taking a world someone held feeds its fleet. New hive fleets spawn every third turn.
+  - The main menu has a Swarm defense option: wave defense against the Tide, five waves from brood swarms up to beasts and a tunneler.
 
 ### Adding your own units
 

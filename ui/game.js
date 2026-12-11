@@ -136,6 +136,8 @@ function parts(cls, n) {
     case 'strider_r': return walker({ w: 1, plates: 'heavy', armR: 'rotary', armL: 'cannon', rack: 6 });
     case 'warframe': case 'huntframe': case 'battleframe': case 'siegeframe': return warframe();
     case 'gunship': return [['M-3 -14H2V14H-3Z','k'],['M12 0L8 -5H-10L-12 -3V3L-10 5H8Z','t'],['M7 -.6H15V.6H7Z','k'],[circ(-6, -12, 2.2) + circ(-6, 12, 2.2) + circ(6, -12, 2.2) + circ(6, 12, 2.2),'k']];
+    case 'brood': return [[circ(4, 0, 2.6) + circ(-3, -5, 2.6) + circ(-3, 5, 2.6) + circ(-7, 0, 2.6),'t'],['M5 -1L9 -3L7 0L9 3L5 1Z','w']];
+    case 'beast': return [['M-6 -9L-2 -5M-6 9L-2 5M0 -10L2 -5M0 10L2 5','k'],['M-11 0C-11 -6 -4 -7 0 -5C4 -4 8 -3 9 0C8 3 4 4 0 5C-4 7 -11 6 -11 0Z','t'],['M7 -2L14 -6L10 -1ZM7 2L14 6L10 1Z','w']];
     default: return [[circ(0, 0, 8),'t']];
   }
 }
@@ -179,6 +181,7 @@ const ICONS = {
   trench: '<path d="M2 15l4-3 4 3 4-3 4 3 4-3"/><path d="M2 19h20M6 8l2 2M12 7v3M18 8l-2 2"/>',
   bunker: '<path d="M3 17h18v3H3zM5 17l2-7h10l2 7"/><path d="M9 13h6"/>',
   shells: '<path d="M7 3l2 7M12 2l1 8M17 3l-1 7"/><circle cx="12" cy="17" r="4"/><path d="M5 21h14"/>',
+  burrow: '<path d="M2 18h20"/><path d="M6 18c0-6 4-9 6-9s6 3 6 9"/><path d="M12 3v4M9 5l3 2 3-2"/>',
   lift: '<path d="M3 8h18l-3 4H6zM8 12v3M16 12v3M10 15h4v5h-4z"/>',
   formb: '<path d="M6 5h5v5H6zM13 5h5v5h-5zM4 14h4v4H4zM10 14h4v4h-4zM16 14h4v4h-4z"/>',
   direct: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2"/><path d="M4 12h6M14 12h6M12 14v6"/>'
@@ -432,6 +435,7 @@ function exec(u, id, x, y) {
   else if (ab.effect === 'heal') { u.heals = (u.heals || 0) + 1; u.hp = Math.min(u.t.stats.hp, u.hp + u.t.stats.hp * ab.amount); S.fx.push({ k: 'ring', x: u.x, y: u.y, r: u.t.stats.size + 14, c: '#7ed6a5', t: .8, m: .8 }); }
   else if (ab.effect === 'smoke') { S.smokes.push({ x, y, r: ab.radius, until: S.time + ab.dur }); S.fx.push({ k: 'tr', x1: u.x, y1: u.y, x2: x, y2: y, c: '#cfd6db', t: .3, m: .3 }); }
   else if (ab.effect === 'dig') startDig(u, ab.fort, x, y);
+  else if (ab.effect === 'burrow') { u.under = { x, y }; u.tgt = null; u.tx = null; S.fx.push({ k: 'ring', x: u.x, y: u.y, r: 50, c: '#8a6a4a', t: .7, m: .7 }); crater(u.x, u.y, 10); }
   else if (ab.effect === 'shells') { const mz = u.wp.find(m => m.slot && m.slot.id === 'top') || u.wp[0], o0 = mz ? muzzle(u, mz) : u; S.fx.push({ k: 'tr', x1: o0.x, y1: o0.y, x2: x, y2: y, c: '#ffb36b', t: .3, m: .3 }); S.fx.push({ k: 'tgt', x, y, r: ab.radius, t: ab.delay, m: ab.delay }); shells(u.team, x, y, ab); if (u.team === 'player') log(`${u.t.name}: siege salvo away.`, 'good'); }
   else if (ab.effect === 'spawn') { const n = mk(ab.spawn, u.team, u.x + 30, u.y + 30); if (n && u.team === 'player') log(`${n.t.name} launched.`, 'good'); }
   else if (ab.effect === 'area') {
@@ -616,7 +620,7 @@ function drawCraft(g, c) {
 function blast(x, y, r, dmg, from) {
   S.fx.push({ k: 'boom', x, y, r, t: .7, m: .7 });
   blastForts(x, y, r, dmg);
-  S.units.forEach(e => { if ((from && e.team === from) || (e.t.fly && e.alt > .2)) return; const dd = Math.hypot(e.x - x, e.y - y); if (dd > r + e.t.stats.size) return; e.hp -= dmg * (1 - .5 * Math.min(1, dd / r)) * (buff(e, 'shield') ? .5 : 1); e.hitT = S.time; });
+  S.units.forEach(e => { if ((from && e.team === from) || (e.t.fly && e.alt > .2) || e.under) return; const dd = Math.hypot(e.x - x, e.y - y); if (dd > r + e.t.stats.size) return; e.hp -= dmg * (1 - .5 * Math.min(1, dd / r)) * (buff(e, 'shield') ? .5 : 1); e.hitT = S.time; });
   if (S.map) { const pw = { dmg, pen: 80, traits: { blast: r } }; for (const o of TM.near(S.map, x, y, r)) if (!o.dead && TM.edge(o, x, y).d < r * .8) hitObj(o, pw, null, .6); crater(x, y, r * .2); }
 }
 function supportReady(id) { return S.sup && S.sup[id] > 0 && !(S.supCd[id] > 0); }
@@ -773,7 +777,7 @@ function enemyArt(dt) {
 
 // ---------- requisition: campaign battles earn it every second; it calls in infantry and tanks ----------
 const REQ = { start: 120, base: 3, perPoint: 1.2, gunships: 3 };
-const callable = () => D.units.filter(t => t.theater === 'ground' && /^(infantry|vehicle|tank)$/.test(t.cls));
+const callable = () => D.units.filter(t => t.theater === 'ground' && !t.swarm && /^(infantry|vehicle|tank)$/.test(t.cls));
 const reqCost = t => Math.round((t.cost.credits + 1.5 * (t.cost.alloys || 0) + (t.cost.fuel || 0)) * .55);
 const reqRate = () => (REQ.base + REQ.perPoint * S.points.filter(p => p.own === 'player').length) * (S.role === 'attack' ? ROLE.attRes : 1) * (S.reqMult || 1);
 const canCall = t => S.req >= reqCost(t) && cmdUsed() + t.cmd <= S.cap.player;
@@ -830,7 +834,11 @@ function makeWaves(list, groups) {
 }
 // quick battles: five waves that grow, the last one led by a titan
 function quickWaves() {
-  const pool = D.units.filter(t => t.theater === 'ground' && t.stats.size < 19 && t.cls !== 'artillery'), G = [];
+  if (S.o.swarm) { // the swarm comes in floods: broods first, beasts and hulks later, maybe a tunneler at the end
+    const G = []; for (let k = 0; k < 5; k++) { const g = []; for (let i = 0; i < 5 + k * 3; i++) g.push(i % 4 === 3 && k ? 'sw_spitter' : 'sw_skitter'); for (let i = 0; i < k; i++) g.push(i % 2 ? 'sw_bile' : 'sw_ravager'); G.push(g); }
+    G[4].push('sw_tunneler'); return G;
+  }
+  const pool = D.units.filter(t => t.theater === 'ground' && !t.swarm && t.stats.size < 19 && t.cls !== 'artillery'), G = [];
   for (let k = 0; k < 5; k++) { const g = []; for (let i = 0; i < 3 + k * 2; i++) g.push(pool[Math.floor(Math.random() * pool.length)].id); G.push(g); }
   G[4].push('sd_warden'); return G;
 }
@@ -914,6 +922,11 @@ const FXP = {
   crusher_claw:      { melee: 'claw', c: '#ffb070', big: 1 },
   breach_fist:       { melee: 'fist', c: '#9fe0ff' },
   shock_blade:       { melee: 'blade', c: '#9fe0ff' },
+  rend_claws:        { melee: 'claw', c: '#f6c0dc' },
+  bone_scythes:      { melee: 'claw', c: '#ffe0ee', big: 1 },
+  tunnel_maw:        { melee: 'claw', c: '#ff9ab0', big: 1 },
+  acid_spit:         { s: 'tracer', c: '#b6f04a', w: 1.6, L: .25, imp: 'spark' },
+  bile_mortar:       { s: 'lob', c: '#b6f04a', w: 3.4, h: 130, imp: 'quake' },
   chain_cleaver:     { melee: 'saw', c: '#ffd36b' },
   piston_spike:      { melee: 'spike', c: '#ffffff' },
   grapple_claw:      { melee: 'claw', c: '#ffe08a' },
@@ -959,7 +972,7 @@ function critical(e, z) {
 const ROLE = { clock: 1500, attLoss: .6, attRes: 1.3 }; // seconds the defender must hold out
 const PACE = { loss: 1.1, dmg: .5, cap: 11, drain: .035, drainAfter: 90, rear: 1.3, cover: 1.25 };
 function hitUnit(e, w, dmg, src, d) {
-  if (e.lift) return; // in the air: only anti-air can touch its dropship
+  if (e.lift || e.under) return; // in the air or underground: out of reach
   if (e.t.fly) dmg *= w.traits.aa ? 2 : e.alt > .2 ? .3 : 1; // gunships: small arms barely scratch them in the air, flak tears them up
   e.shT = 0; e.last = src; e.hitT = S.time;
   if (e.sh > 0 && !w.traits.melee) {
@@ -1233,6 +1246,9 @@ function stepUnit(u, dt) {
     else if (m.rl > 0 && m.rl < ch && (u.tgt || u === S.dc) && (m.cgT = (m.cgT || 0) - dt) <= 0) { m.cgT = .08; const o = muzzle(u, m), f = 1 - m.rl / ch; S.fx.push({ k: 'imp', st: 'plasma', x: o.x, y: o.y, a: 0, c: '#6fd0ff', r: 2 + f * 6, t: .12, m: .12, sd: 0 }); }
   }
   systems(u, dt); u.wade = Math.max(0, (u.wade || 0) - dt);
+  if (u.under) { for (const k in u.cd) u.cd[k] = Math.max(0, u.cd[k] - dt); return burrowTick(u, dt); }
+  // swarm creatures knit their wounds closed when left alone
+  if (u.t.swarm && S.time - (u.hitT || -9) > 5 && u.hp < u.t.stats.hp) u.hp = Math.min(u.t.stats.hp, u.hp + u.t.stats.hp * .012 * dt);
   if (u.t.fly) { u.trail = u.trail || []; u.trail.push([u.x, u.y - u.alt * 60]); if (u.trail.length > 18) u.trail.shift(); if (flyTick(u, dt)) return; }
   if ((u.covT = (u.covT || 0) - dt) <= 0) { u.covT = .5; u.cov = coverOf(u); }
   if (u.dig) digTick(u, dt);
@@ -1379,6 +1395,12 @@ function aiAbilities(u, foes) {
       case 'speed': go = !!u.retreat || (u.tx != null && Math.hypot(u.tx - u.x, u.ty - u.y) > 350); break;
       case 'smoke': go = (u.retreat || (underFire && hpF < .5)) && ab.range; if (go && u.retreat) { const h = hqOf(u.team), d = Math.hypot(h.x - u.x, h.y - u.y) || 1; x = u.x + (h.x - u.x) / d * 40; y = u.y + (h.y - u.y) / d * 40; } break;
       case 'spawn': go = true; break;
+      case 'burrow': { // tunnel under the line to the thickest knot of foes, or behind a held objective
+        if (u.tgt || foes.some(f => dist(f, u) < 260)) break;
+        const vis = foes.filter(f => visibleTo(u.team, f)); if (!vis.length || Math.random() > .25) break;
+        const best = vis.map(f => [f, vis.filter(v => dist(f, v) < 200).length]).sort((a, b) => b[1] - a[1])[0][0];
+        if (dist(best, u) > 400) { go = true; x = best.x; y = best.y; } break;
+      }
       case 'airlift': { // escape when badly hurt, or hop to a far objective when nothing is near
         if (hpF < .3 && underFire && Math.random() < .5) { const h = hqOf(u.team); go = true; x = h.x + (u.team === 'enemy' ? -120 : 120); y = h.y + (u.team === 'enemy' ? 120 : -120); }
         else if (S.time > 60 && !foes.some(f => visibleTo(u.team, f) && Math.hypot(f.x - u.x, f.y - u.y) < 800) && Math.random() < .03) { const p = S.points.filter(p => p.own !== u.team).sort((a, b) => dist(a, u) - dist(b, u))[0]; if (p && dist(p, u) > 900) { go = true; x = p.x + (Math.random() - .5) * 120; y = p.y + (Math.random() - .5) * 120; } }
@@ -1485,7 +1507,7 @@ function aiBuy(team, mine, foes) {
   if (used >= S.cap[team] - 2 || mine.length >= (S.camp ? 36 : 60)) return;
   const armHP = foes.filter(f => (f.t.def ? f.t.def.zones.body : f.t.stats.armor) >= 25).reduce((a, f) => a + f.hp, 0), allHP = foes.reduce((a, f) => a + f.hp, 0) || 1, armour = armHP / allHP;
   const bigOnes = mine.filter(big).length;
-  const pool = D.units.filter(t => t.theater === S.th && D.resources.every(r => A.res[r.id] >= (t.cost[r.id] || 0)) && used + t.cmd <= S.cap[team] && !(t.stats.size >= 19 && bigOnes >= 1));
+  const pool = D.units.filter(t => t.theater === S.th && !!t.swarm === (team === 'enemy' && !!S.o.swarm) && D.resources.every(r => A.res[r.id] >= (t.cost[r.id] || 0)) && used + t.cmd <= S.cap[team] && !(t.stats.size >= 19 && bigOnes >= 1));
   if (!pool.length) return;
   const score = t => { const ws = fitOf(t), at = Math.max(...ws.map(m => m.w.pen)) / 100, soft = ws.reduce((a, m) => a + m.w.shots * (m.w.traits.blast ? 2 : 1), 0) / 8; return ((at * armour + soft * (1 - armour) * .6) * t.stats.hp / 400 + .3) / Math.sqrt(t.cost.credits + 50) * (.7 + Math.random() * .6); };
   const t = pool.sort((a, b) => score(b) - score(a))[0];
@@ -1514,7 +1536,7 @@ function update(dt) {
   const P = S.units.filter(u => u.team === 'player'), E = S.units.filter(u => u.team === 'enemy');
   const hid = u => u.dug && S.time - (u.firedT || -9) > HOLD.reveal ? HOLD.sight : 1;
   for (const e of E) e.vis = !S.fog || P.some(p => dist(p, e) <= sightOf(p) * hid(e)) || S.points.some(p => p.own === 'player' && dist(p, e) < 220);
-  for (const e of E) if (e.lift) e.vis = false;
+  for (const e of E) if (e.lift || e.under) e.vis = false;
   for (const p of P) p.seen = !S.fog || E.some(e => dist(p, e) <= sightOf(e) * hid(p)) || S.points.some(q => q.own === 'enemy' && dist(q, p) < 220) || dist(p, S.ehq) < 400;
   for (const p of P) if (p.lift) p.seen = false;
   for (const u of S.units) u.cap = S.points.some(p => p.own !== u.team && dist(u, p) < p.r);
@@ -1609,6 +1631,61 @@ function endBattle(kind) {
 }
 
 // ---------- rendering ----------
+// ---------- the Gnawing Tide: drawn as living creatures, legs scuttling as they move ----------
+const SWB = '#e4d9c0'; // bone plates
+function shade(hex, f) { const n = parseInt(hex.slice(1), 16), c = [n >> 16, n >> 8 & 255, n & 255].map(v => Math.round(f < 0 ? v * (1 + f) : v + (255 - v) * f)); return `rgb(${c.join(',')})`; }
+function bug(g, x, y, a, L, col, ph, kind) { // one small creature, length L, facing a
+  g.save(); g.translate(x, y); g.rotate(a);
+  g.strokeStyle = shade(col, -.55); g.lineWidth = L * .09; g.lineCap = 'round';
+  for (let i = 0; i < 3; i++) for (const s of [-1, 1]) { const sw = Math.sin(ph + i * 2.1 + (s > 0 ? Math.PI : 0)) * .35, bx = L * (.18 - i * .2); g.beginPath(); g.moveTo(bx, 0); g.lineTo(bx + L * (.12 + sw * .3), s * L * .42); g.lineTo(bx + L * (.02 + sw * .5), s * L * .62); g.stroke(); }
+  g.fillStyle = shade(col, -.35); g.beginPath(); g.ellipse(-L * .22, 0, L * .3, L * .2, 0, 0, 7); g.fill();          // abdomen
+  g.fillStyle = col; g.beginPath(); g.ellipse(L * .08, 0, L * .22, L * .17, 0, 0, 7); g.fill();                    // thorax
+  g.fillStyle = SWB; g.beginPath(); g.ellipse(L * .32, 0, L * .13, L * .11, 0, 0, 7); g.fill();                    // head
+  g.strokeStyle = SWB; g.lineWidth = L * .07;
+  if (kind === 'spit') { g.fillStyle = '#b6f04a'; g.beginPath(); g.arc(-L * .26, 0, L * .12, 0, 7); g.fill(); }
+  else for (const s of [-1, 1]) { g.beginPath(); g.moveTo(L * .3, s * L * .08); g.quadraticCurveTo(L * .55, s * L * .22, L * .5, s * L * .02); g.stroke(); } // claws
+  g.restore();
+}
+function drawSwarm(u) {
+  const t = u.t, s = t.stats, k = s.size / 10, col = COL[u.team];
+  const mv = u.px == null ? 0 : Math.hypot(u.x - u.px, u.y - u.py); u.px = u.x; u.py = u.y; u.gait = (u.gait || 0) + (mv > .05 ? .45 : .04);
+  if (t.cls === 'brood') { // a loose pack, each creature with its own wobble
+    g.scale(1 / k, 1 / k); const n = aliveN(u), R = s.size * 1.1;
+    g.fillStyle = col + '1c'; g.beginPath(); g.arc(0, 0, s.size, 0, 7); g.fill();
+    for (let i = 0; i < n; i++) { const a = i * 2.39996, r = R * Math.sqrt((i + .5) / s.men), x = Math.cos(a) * r + Math.sin(S.time * 3 + i) * .6, y = Math.sin(a) * r + Math.cos(S.time * 2.6 + i * 1.7) * .6;
+      g.fillStyle = '#0005'; g.beginPath(); g.ellipse(x + .5, y + .8, 2.2, 1.4, 0, 0, 7); g.fill(); bug(g, x, y, Math.sin(i * 1.3) * .35, 5.2, col, u.gait * 2 + i, t.look); }
+    return;
+  }
+  const ph = u.gait;
+  g.save(); g.translate(1.2, 1.8); g.globalAlpha = .35; g.fillStyle = '#000'; g.beginPath(); g.ellipse(-1, 0, 11, 7, 0, 0, 7); g.fill(); g.restore();
+  if (t.look === 'worm') { // a segmented burrower with a ring of teeth
+    for (let i = 5; i >= 0; i--) { const x = 6 - i * 3.4, y = Math.sin(ph * .6 + i * .9) * 1.2, r = 5.4 - i * .45; g.fillStyle = i % 2 ? shade(col, -.35) : col; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.strokeStyle = SWB; g.lineWidth = .7; g.beginPath(); g.arc(x, y, r, -1.2, 1.2); g.stroke(); }
+    g.fillStyle = '#2a0f18'; g.beginPath(); g.arc(8.8, 0, 3.4, 0, 7); g.fill();
+    g.fillStyle = SWB; for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283 + ph * .2; g.beginPath(); g.moveTo(8.8 + Math.cos(a) * 3.4, Math.sin(a) * 3.4); g.lineTo(8.8 + Math.cos(a + .2) * 1.6, Math.sin(a + .2) * 1.6); g.lineTo(8.8 + Math.cos(a + .4) * 3.4, Math.sin(a + .4) * 3.4); g.fill(); }
+    return;
+  }
+  // six-legged beasts: the Ravager with scythe arms, the Bile Hulk with a glowing sac on its back
+  g.strokeStyle = shade(col, -.6); g.lineCap = 'round';
+  for (let i = 0; i < 3; i++) for (const sd of [-1, 1]) { const sw = Math.sin(ph + i * 2.1 + (sd > 0 ? Math.PI : 0)) * .4, bx = 2.5 - i * 3; g.lineWidth = 1.5; g.beginPath(); g.moveTo(bx, sd * 3); g.lineTo(bx + 2 + sw * 2.4, sd * 7.5); g.lineTo(bx + .6 + sw * 3.6, sd * 10); g.stroke(); g.fillStyle = SWB; g.beginPath(); g.arc(bx + 2 + sw * 2.4, sd * 7.5, .7, 0, 7); g.fill(); }
+  const body = (x, y, rx, ry, c) => { const gr = g.createRadialGradient(x - rx * .3, y - ry * .4, 0, x, y, Math.max(rx, ry)); gr.addColorStop(0, shade(c, .25)); gr.addColorStop(1, shade(c, -.45)); g.fillStyle = gr; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, 7); g.fill(); };
+  body(-5, 0, 5.4, 4.4, col); body(1.2, 0, 4.4, 3.8, col); body(6, 0, 2.8, 2.6, SWB);
+  g.strokeStyle = shade(SWB, -.3); g.lineWidth = .5; for (const x of [-8, -5.5, -3]) { g.beginPath(); g.arc(x + 3, 0, 4, 2.2, 4.1); g.stroke(); }  // carapace ridges
+  g.fillStyle = SWB; for (const [x, y] of [[-6, -3.4], [-6, 3.4], [-2, -3.3], [-2, 3.3], [0, 0]]) { g.beginPath(); g.moveTo(x - 1, y); g.lineTo(x + .6, y - .7); g.lineTo(x + .6, y + .7); g.fill(); } // spines
+  g.fillStyle = '#ff3b5c'; for (const sd of [-1, 1]) { g.beginPath(); g.arc(7.2, sd * 1.1, .55, 0, 7); g.fill(); }          // eyes
+  if (t.look === 'bile') { const p = .7 + .3 * Math.sin(S.time * 3); const gr = g.createRadialGradient(-5, 0, 0, -5, 0, 4.6); gr.addColorStop(0, `rgba(220,255,140,${p})`); gr.addColorStop(.6, 'rgba(150,220,60,.8)'); gr.addColorStop(1, 'rgba(60,110,20,.9)'); g.fillStyle = gr; g.beginPath(); g.arc(-5, 0, 4.4, 0, 7); g.fill(); g.strokeStyle = SWB; g.lineWidth = 1.2; g.beginPath(); g.moveTo(-1, 0); g.lineTo(3.6, 0); g.stroke(); }
+  else { const sw = u.scanT && S.time - (u.firedT || -9) < .4 ? .9 : 0; g.strokeStyle = SWB; g.lineWidth = 1.3; for (const sd of [-1, 1]) { g.beginPath(); g.moveTo(3, sd * 2.6); g.quadraticCurveTo(9, sd * (6 - sw * 3), 12.5, sd * (1.5 - sw)); g.stroke(); } }
+}
+// burrowing: underground the worm can't be seen or hit; it surfaces in a blast
+function burrowTick(u, dt) {
+  const b = u.under, dx = b.x - u.x, dy = b.y - u.y, d = Math.hypot(dx, dy), sp = 110 * dt;
+  if (Math.random() < dt * 6) S.fx.push({ k: 'puff', x: u.x + (Math.random() - .5) * 14, y: u.y + (Math.random() - .5) * 14, r: 8, t: 1.4, m: 1.4, c: '#6e5a42', dy: -2 });
+  if (d > sp) { u.x += dx / d * sp; u.y += dy / d * sp; u.a = Math.atan2(dy, dx); return; }
+  u.x = b.x; u.y = b.y; u.under = null; u.tx = null;
+  blast(u.x, u.y, 80, 180, u.team); S.fx.push({ k: 'ring', x: u.x, y: u.y, r: 90, c: '#8a6a4a', t: .8, m: .8 });
+  for (let i = 0; i < 10; i++) S.fx.push({ k: 'puff', x: u.x + (Math.random() - .5) * 70, y: u.y + (Math.random() - .5) * 70, r: 16, t: 2.2, m: 2.2, c: '#6e5a42', dy: -5 });
+  if (u.team === 'enemy') log('Something has burst out of the ground!', 'bad');
+}
+const swarmPool = t => t.theater === 'ground' && !!t.swarm;
 function drawUnit(u, sel) {
   const s = u.t.stats, k = s.size / 10;
   g.save(); g.translate(u.x, u.y);
@@ -1616,7 +1693,8 @@ function drawUnit(u, sel) {
   if (u.sh > 0) { const hit = u.shHit && S.time - u.shHit < .25, f = u.sh / u.t.def.shield.max; g.strokeStyle = hit ? 'rgba(170,235,255,.85)' : `rgba(127,215,255,${.12 + .25 * f})`; g.lineWidth = hit ? 2.5 : 1.2; g.beginPath(); g.arc(0, 0, s.size * 1.15 + 3, 0, 7); g.stroke(); if (hit) { g.fillStyle = 'rgba(127,215,255,.12)'; g.fill(); } }
   if (buff(u, 'shield')) { g.strokeStyle = '#7fd7ff88'; g.lineWidth = 3; g.beginPath(); g.arc(0, 0, s.size + 3, 0, 7); g.stroke(); }
   g.rotate(u.a); g.scale(k, k);
-  if (u.t.cls === 'tank') drawTank(u);
+  if (u.t.swarm) drawSwarm(u);
+  else if (u.t.cls === 'tank') drawTank(u);
   else if (window.Sprites && Sprites.has(u.t.cls)) {
     // high-detail painted walker: 40-unit sprite frame mapped to 2.5x the unit radius
     const sp = Sprites.get(u.t.cls, COL[u.team], s.size > 40 ? 512 : 256, u.paint), h = SPR / 2;
