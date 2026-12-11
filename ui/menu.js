@@ -583,12 +583,13 @@ function startBattle() {
 // each sector of a planet has its own battlefield, keeping its own ruins and wrecks
 function planetMap(n, cell) { if (!n.biome) n.biome = ['desert', 'urban', 'forest'][Math.floor(Math.random() * 3)]; if (!n.mapSeed) n.mapSeed = 1 + Math.floor(Math.random() * 1e9); const k = cell || n; return { seed: cell ? (n.mapSeed + (cell.id + 1) * 7919) % 2147483647 : n.mapSeed, biome: n.biome, ruins: k.mapV === 2 ? k.ruins || [] : [], wrecks: k.mapV === 2 ? k.wrecks || [] : [] }; }
 // ---------- planet sectors: a contested planet is fought over one sector at a time ----------
-const SECW = 1000, SECH = 620, SECN = ['Ashfall Ridge', 'Cinder Basin', 'Hollow Spire', 'Iron Causeway', 'Saltmarsh Delta', 'Gallows Reach', 'Kiln Mesa', 'Gate of Teeth', 'Rust Hollow', 'Sable Flats', 'Pyre Steppe', 'Vigil Crags'];
+const SECW = 1000, SECH = 620, SECA = ['Ashfall', 'Cinder', 'Hollow', 'Iron', 'Saltmarsh', 'Gallows', 'Kiln', 'Sable', 'Pyre', 'Vigil', 'Rust', 'Grave', 'Ember', 'Thorn', 'Glass', 'Vesper', 'Bleak', 'Mourn', 'Cobalt', 'Lantern'], SECB = ['Ridge', 'Basin', 'Spire', 'Causeway', 'Delta', 'Reach', 'Mesa', 'Gate', 'Flats', 'Steppe', 'Crags', 'Hold', 'Trench', 'Narrows', 'Fields', 'Works'];
 // cells are a Voronoi split of the planet face; each edge remembers which neighbour cut it, which gives adjacency
 function makeSectors(n) {
-  const r = rng(n.id * 977 + (n.mapSeed || 1)), K = 4 + n.stars + (n.hq ? 1 : 0), pts = [];
-  for (let i = 0; i < K; i++) { const a = i / K * 6.283 + r() * .6, rad = i === K - 1 && K > 5 ? 0 : 180 + r() * 90; pts.push({ x: SECW / 2 + Math.cos(a) * rad * 1.5, y: SECH / 2 + Math.sin(a) * rad }); }
-  const names = SECN.slice().sort(() => r() - .5);
+  // 15 to 20 sectors: more for richer worlds and capitals. Points are spread by best-candidate sampling
+  const r = rng(n.id * 977 + (n.mapSeed || 1)), K = 14 + n.stars + (n.hq ? 3 : 0), pts = [];
+  for (let i = 0; i < K; i++) { let best = null, bd = -1; for (let k = 0; k < 24; k++) { const c = { x: 40 + r() * (SECW - 80), y: 40 + r() * (SECH - 80) }, d = pts.reduce((m, q) => Math.min(m, (q.x - c.x) ** 2 + (q.y - c.y) ** 2), 1e12); if (d > bd) { bd = d; best = c; } } pts.push(best); }
+  const used = new Set(), names = pts.map(() => { let nm; do nm = SECA[Math.floor(r() * SECA.length)] + ' ' + SECB[Math.floor(r() * SECB.length)]; while (used.has(nm)); used.add(nm); return nm; });
   const cells = pts.map((p, i) => {
     let poly = [{ x: 0, y: 0, t: -1 }, { x: SECW, y: 0, t: -1 }, { x: SECW, y: SECH, t: -1 }, { x: 0, y: SECH, t: -1 }];
     pts.forEach((q, j) => {
@@ -605,7 +606,8 @@ function makeSectors(n) {
   cells.forEach(c => c.nb.forEach(j => { if (!cells[j].nb.includes(c.id)) cells[j].nb.push(c.id); }));
   return cells;
 }
-const secs = n => n.sec || (n.sec = makeSectors(n));
+// older saves made 5 to 8 sectors; remake them at the new size unless a fight is under way
+const secs = n => { if (n.sec && n.sec.length < 15 && !(n.sec.some(c => c.own === 'player') && n.sec.some(c => c.own === 'enemy'))) n.sec = null; return n.sec || (n.sec = makeSectors(n)); };
 const secCount = (n, side) => secs(n).filter(c => c.own === side).length;
 const contested = n => !!n.sec && secCount(n, 'player') > 0 && secCount(n, 'enemy') > 0;
 const forcesAt = at => C.fleets.some(f => f.at === at) || reserveAt(at).length > 0;
@@ -615,6 +617,7 @@ function landing(n, attack) {
   const holder = attack ? 'enemy' : 'player', lander = attack ? 'player' : 'enemy';
   cs.forEach(c => { c.own = holder; delete c.land; });
   const edge = cs.slice().sort((a, b) => attack ? a.x - b.x : b.x - a.x)[0]; edge.own = lander; edge.land = lander;
+  const next = edge.nb.map(j => cs[j]).sort((a, b) => attack ? a.x - b.x : b.x - a.x)[0]; if (next) next.own = lander; // a landing takes the beachhead and one sector beside it
 }
 // sectors cut off from every sector you can land in (your landing zone and the edge cells) are unsupplied
 function supplied(n, side) {
@@ -636,10 +639,10 @@ function showSectors() {
   const svg = `<svg id="ssvg" viewBox="-10 -10 ${SECW + 20} ${SECH + 20}" preserveAspectRatio="xMidYMid meet"><rect x="0" y="0" width="${SECW}" height="${SECH}" fill="#0c1218" stroke="#2a3640"/>
     ${cs.map(c => { const go = p.attack && tg.includes(c), on = c.id === tgt, uns = !(c.own === 'player' ? sp : se).has(c.id);
       return `<g class="sec${go ? ' go' : ''}" ${go ? `data-sec="${c.id}" style="cursor:pointer"` : ''}><polygon points="${c.poly.map(v => v.join(',')).join(' ')}" fill="${fill(c)}" fill-opacity="${on ? .5 : .2}" stroke="${on ? '#f2c14e' : '#0c1218'}" stroke-width="${on ? 5 : 3}" stroke-linejoin="round"/>
-      <text x="${c.x}" y="${c.y - 8}" text-anchor="middle" fill="#e6edf2" font-family="Chakra Petch" font-size="19" font-weight="600" paint-order="stroke" stroke="#05080f" stroke-width="4">${esc(c.name)}</text>
-      <text x="${c.x}" y="${c.y + 16}" text-anchor="middle" fill="#c7d0d8" font-size="15" paint-order="stroke" stroke="#05080f" stroke-width="3">${c.vp} VP${c.land ? ' · landing zone' : ''}</text>
-      ${uns ? `<text x="${c.x}" y="${c.y + 36}" text-anchor="middle" fill="#ff7a6b" font-size="13" font-weight="700" letter-spacing="1" paint-order="stroke" stroke="#05080f" stroke-width="3">UNSUPPLIED</text>` : ''}</g>`; }).join('')}
-    ${tgt != null ? `<circle cx="${cs[tgt].x}" cy="${cs[tgt].y - 40}" r="11" fill="none" stroke="#f2c14e" stroke-width="3"/><path d="M${cs[tgt].x - 16} ${cs[tgt].y - 40}h32M${cs[tgt].x} ${cs[tgt].y - 56}v32" stroke="#f2c14e" stroke-width="2"/>` : ''}</svg>`;
+      <text x="${c.x}" y="${c.y - 8}" text-anchor="middle" fill="#e6edf2" font-family="Chakra Petch" font-size="15" font-weight="600" paint-order="stroke" stroke="#05080f" stroke-width="4">${esc(c.name)}</text>
+      <text x="${c.x}" y="${c.y + 12}" text-anchor="middle" fill="#c7d0d8" font-size="12" paint-order="stroke" stroke="#05080f" stroke-width="3">${c.vp} VP${c.land ? ' · landing' : ''}</text>
+      ${uns ? `<text x="${c.x}" y="${c.y + 28}" text-anchor="middle" fill="#ff7a6b" font-size="11" font-weight="700" letter-spacing="1" paint-order="stroke" stroke="#05080f" stroke-width="3">UNSUPPLIED</text>` : ''}</g>`; }).join('')}
+    ${tgt != null ? `<circle cx="${cs[tgt].x}" cy="${cs[tgt].y - 34}" r="8" fill="none" stroke="#f2c14e" stroke-width="3"/><path d="M${cs[tgt].x - 12} ${cs[tgt].y - 34}h24M${cs[tgt].x} ${cs[tgt].y - 46}v24" stroke="#f2c14e" stroke-width="2"/>` : ''}</svg>`;
   const t = tgt != null ? cs[tgt] : null, hp = cs.filter(c => c.own === 'player'), he = cs.filter(c => c.own === 'enemy');
   const vp = side => cs.filter(c => c.own === side).reduce((a, c) => a + c.vp, 0);
   $('dlg').hidden = true;
