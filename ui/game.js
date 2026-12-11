@@ -27,8 +27,10 @@ const RELIC = { dmg: 1.3, taken: .75, reload: 1.15, acc: .08 };
 const isTitan = u => !!(u.t && u.t.def) && u.t.stats.size >= 19;
 const txp = u => (u.kills || 0) + 3 * (u.wins || 0) + (u.bat || 0);
 const trank = u => isTitan(u) ? TITAN_RANKS.reduce((r, x, i) => txp(u) >= x.at ? i : r, 0) : 0;
-const power = u => u ? (u.leg === 'cinder' ? 1.15 : 1) * (1 + .1 * vet(u)) * (1 + .07 * trank(u) + (isTitan(u) ? .01 * Math.min(25, u.wins || 0) : 0)) * (u.relic ? RELIC.dmg : 1) : 1;
-const toughness = u => (u.leg === 'ferrous' ? .88 : 1) * (1 - .03 * trank(u)) * (u.relic ? RELIC.taken : 1);
+// side-wide modifiers from the planet map: flanking raises an attacker's damage, ground and bastions cut a defender's damage taken
+const sideMod = (u, k) => (S && S.mods && u && S.mods[u.team] && S.mods[u.team][k]) || 1;
+const power = u => u ? sideMod(u, 'dmg') * (u.leg === 'cinder' ? 1.15 : 1) * (1 + .1 * vet(u)) * (1 + .07 * trank(u) + (isTitan(u) ? .01 * Math.min(25, u.wins || 0) : 0)) * (u.relic ? RELIC.dmg : 1) : 1;
+const toughness = u => sideMod(u, 'taken') * (u.leg === 'ferrous' ? .88 : 1) * (1 - .03 * trank(u)) * (u.relic ? RELIC.taken : 1);
 const quickness = u => (1 + .04 * trank(u)) * (u.relic ? RELIC.reload : 1);
 const accB = u => (u.leg === 'lantern' ? .08 : 0) + .02 * trank(u) + (u.relic ? RELIC.acc : 0);
 const buff = (u, k) => u.bf[k] && u.bf[k].until > S.time ? u.bf[k] : null;
@@ -170,6 +172,7 @@ const ICONS = {
   spawn: '<path d="M3 12l8-5v10zM17 7v10M12 12h10"/>',
   cohort: '<path d="M12 3l3 5h-6zM5 13l3 5H2zM19 13l3 5h-6z"/><path d="M12 8v4M12 12l-5 3M12 12l5 3"/>',
   form: '<path d="M4 6h4v4H4zM10 6h4v4h-4zM16 6h4v4h-4zM6 14h5v5H6zM13 14h5v5h-5z"/>',
+  lift: '<path d="M3 8h18l-3 4H6zM8 12v3M16 12v3M10 15h4v5h-4z"/>',
   formb: '<path d="M6 5h5v5H6zM13 5h5v5h-5zM4 14h4v4H4zM10 14h4v4h-4zM16 14h4v4h-4z"/>',
   direct: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2"/><path d="M4 12h6M14 12h6M12 14v6"/>'
 };
@@ -297,7 +300,10 @@ function start(th, o = {}) {
   // command cap: quick battles get a large fixed cap; in a conquest each ship at the battle adds command
   const BC = D.battleCap || { quick: 140, base: 40, perShip: 25, max: 220 }, shipCap = n => Math.min(BC.max, BC.base + BC.perShip * Math.max(1, n || 1));
   // fleet support from ships in orbit: battleships give orbital strikes, carriers give air strike runs
-  S.sup = { orbital: S.camp && o.support ? o.support.bomb || 0 : 0, airstrike: S.camp && o.support ? o.support.air || 0 : 0 }; S.supCd = { orbital: 0, airstrike: 0 };
+  S.mods = o.mods || null; S.air = [];
+  // the enemy's air: a strike run or two a battle, more in big fights
+  S.esup = { air: o.camp ? (o.eships >= 3 ? 2 : 1) : 2 }; S.eAirT = 70 + Math.random() * 40;
+  S.sup = { orbital: S.camp && o.support ? o.support.bomb || 0 : 0, airstrike: S.camp ? (o.support ? o.support.air || 0 : 0) : 2 }; S.supCd = { orbital: 0, airstrike: 0 };
   S.cap = S.camp ? { player: shipCap(o.ships), enemy: shipCap(o.eships) } : { player: o.cap || BC.quick, enemy: o.cap || BC.quick };
   S.orbit = []; S.eorbit = [];
   const mine = S.camp ? splitOrbit(all, S.orbit) : all;
@@ -405,6 +411,7 @@ const HEALS = 2; // repairs a unit gets per battle, from its own ability or at t
 function exec(u, id, x, y) {
   const ab = AB[id]; u.cd[id] = ab.cd || 0;
   if (ab.effect === 'speed') u.bf.speed = { mult: ab.mult, until: S.time + ab.dur };
+  else if (ab.effect === 'airlift') { airlift(u, x, y); if (u.team === 'player') log(`Dropship inbound to lift ${u.t.name}.`, 'good'); }
   else if (ab.effect === 'vent') { u.heat = 0; u.sh = 0; u.shT = 0; S.fx.push({ k: 'ring', x: u.x, y: u.y, r: u.t.stats.size + 18, c: '#ffd27a', t: .8, m: .8 }); }
   else if (ab.effect === 'shield') u.bf.shield = { until: S.time + ab.dur };
   else if (ab.effect === 'heal' && (u.heals || 0) >= HEALS) { if (u.team === 'player') log(`${u.t.name} has no repairs left this battle.`, 'bad'); }
@@ -461,6 +468,129 @@ function applyTarget(w) {
   u.pend = { ab: id, x: w.x, y: w.y }; u.tgt = null;
   marker(w.x, w.y, '#ffb36b');
 }
+// ---------- aircraft: strike jets and dropships. They fly above the battle and only anti-air guns can hit them ----------
+// A craft follows legs: each leg flies to (x, y) and/or changes altitude over T seconds, then runs fn.
+function craft(k, team, x, y, legs, extra) {
+  const c = { k, team, x, y, alt: 1, hp: k === 'jet' ? 160 : 520, mhp: k === 'jet' ? 160 : 520, legs, leg: 0, lt: 0, trail: [], a: 0, ...extra };
+  c.from = { x, y, alt: 1 }; S.air.push(c); return c;
+}
+// craft come in from beyond the team's own map edge, behind its HQ
+function airEntry(team, tx, ty, far = 1500) { const h = hqOf(team), dx = tx - h.x, dy = ty - h.y, L = Math.hypot(dx, dy) || 1; return { x: tx - dx / L * far, y: ty - dy / L * far, ux: dx / L, uy: dy / L }; }
+function airTick(dt) {
+  for (const c of S.air) {
+    if (c.dead) { // shot down: it trails smoke and spins in
+      c.fall += dt; c.alt = Math.max(0, c.alt - dt * .8); c.x += c.vx * dt * .5; c.y += c.vy * dt * .5; c.spin = (c.spin || 0) + dt * 7;
+      if (Math.random() < .7) S.fx.push({ k: 'puff', x: c.x, y: c.y - c.alt * 60, r: 10, t: 1.4, m: 1.4, c: '#2a2622', dy: -6 });
+      if (c.alt <= 0 && !c.boomed) { c.boomed = 1; blast(c.x, c.y, c.k === 'drop' ? 70 : 45, c.k === 'drop' ? 160 : 80, null); if (c.onCrash) c.onCrash(c); }
+      continue;
+    }
+    const L = c.legs[c.leg]; if (!L) { c.gone = 1; continue; }
+    c.lt += dt; const p = Math.min(1, c.lt / L.T), e = L.ease === false ? p : p * p * (3 - 2 * p);
+    const ox = c.x, oy = c.y;
+    if (L.x != null) { c.x = c.from.x + (L.x - c.from.x) * (L.ease === false ? p : e); c.y = c.from.y + (L.y - c.from.y) * (L.ease === false ? p : e); }
+    if (L.alt != null) c.alt = c.from.alt + (L.alt - c.from.alt) * e;
+    if (Math.hypot(c.x - ox, c.y - oy) > .5) { c.a = Math.atan2(c.y - oy, c.x - ox); c.vx = (c.x - ox) / dt; c.vy = (c.y - oy) / dt; }
+    if (L.each) L.each(c, p);
+    if (p >= 1) { if (L.fn) L.fn(c); c.leg++; c.lt = 0; c.from = { x: c.x, y: c.y, alt: c.alt }; }
+    c.trail.push([c.x, c.y - c.alt * 60]); if (c.trail.length > 22) c.trail.shift();
+    if (c.k === 'drop' && c.alt < .12 && Math.random() < .5) S.fx.push({ k: 'puff', x: c.x + (Math.random() - .5) * 60, y: c.y + (Math.random() - .5) * 40, r: 16, t: 1, m: 1, c: '#8a7a62', dy: -4 });
+  }
+  S.air = S.air.filter(c => !c.gone && !(c.boomed && c.fall > 1));
+}
+// a strike run: two jets cross the target from the team's side, dropping a line of bombs on the other side's units
+function jetRun(team, w, ab) {
+  const E = airEntry(team, w.x, w.y, 1600), spd = 900;
+  for (const off of [-30, 30]) {
+    const sx = E.x - E.uy * off, sy = E.y + E.ux * off, ex = w.x + E.ux * 1100 - E.uy * off, ey = w.y + E.uy * 1100 + E.ux * off, T = Math.hypot(ex - sx, ey - sy) / spd;
+    const bombs = []; for (let i = 0; i < Math.ceil(ab.bombs / 2); i++) { const f = ((i * 2 + (off > 0 ? 1 : 0)) / (ab.bombs - 1) - .5) * ab.len; bombs.push({ f, x: w.x + E.ux * f - E.uy * off * .4 + (Math.random() - .5) * 26, y: w.y + E.uy * f + E.ux * off * .4 + (Math.random() - .5) * 26 }); }
+    const d0 = Math.hypot(w.x - sx, w.y - sy);
+    craft('jet', team, sx, sy, [{ x: ex, y: ey, T, ease: false, each: (c, p) => { const s = p * Math.hypot(ex - sx, ey - sy) - d0; c.alt = .55 + Math.min(.45, Math.max(0, s) / 900); for (const b of bombs) if (!b.done && s >= b.f - 120) { b.done = 1; const bx = b.x, by = b.y; S.fx.push({ k: 'bomb', x1: c.x, y1: c.y - c.alt * 60, x2: bx, y2: by, t: .45, m: .45 }); S.later.push({ t: .45, fn: () => blast(bx, by, ab.radius, ab.dmg, team) }); } } }]);
+  }
+}
+// a dropship brings a unit down: it flies in, settles, the unit walks out, and it lifts away
+function dropIn(team, x, y, onLand, onCrash) {
+  const E = airEntry(team, x, y, 1300);
+  return craft('drop', team, E.x, E.y, [{ x, y, alt: .35, T: 2.2 }, { alt: 0, T: .7, fn: onLand }, { alt: 0, T: .6 }, { alt: .4, T: .7 }, { x: x - E.ux * 1400, y: y - E.uy * 1400, alt: 1, T: 2.2 }], { onCrash });
+}
+// airlift: a dropship collects a walker, carries it across the field and sets it down
+function airlift(u, x, y) {
+  const E = airEntry(u.team, u.x, u.y, 1200);
+  u.liftWait = true; u.tx = null; u.tgt = null;
+  const c = craft('drop', u.team, E.x, E.y, [
+    { x: u.x, y: u.y, alt: .35, T: 1.8, each: (c) => { c.legs[0].x = u.x; c.legs[0].y = u.y; } },
+    { alt: 0, T: .6, fn: c => { if (u.hp <= 0) { c.leg = 5; return; } u.lift = c; u.liftWait = false; } },
+    { alt: .45, T: .8 },
+    { x, y, alt: .45, T: Math.max(1.5, Math.hypot(x - u.x, y - u.y) / 380) },
+    { alt: 0, T: .7, fn: () => { if (u.lift) { u.lift = null; u.x = x; u.y = y; unstick(u); u.tx = null; if (u.team === 'player') log(`${u.t.name} set down.`, 'good'); } } },
+    { alt: .4, T: .7 }, { x: x - E.ux * 1400, y: y - E.uy * 1400, alt: 1, T: 2.2 }
+  ], { carry: u, onCrash: c => { u.liftWait = false; if (u.lift === c) { u.lift = null; u.x = c.x; u.y = c.y; unstick(u); u.hp -= u.t.stats.hp * .3; u.hitT = S.time; log(`The dropship carrying ${u.t.name} was shot down. It crashed with it.`, 'bad'); } } });
+  return c;
+}
+// a unit brought down by dropship: it rides the craft in and walks off where it lands
+function dropUnit(u, x, y) {
+  const E = airEntry(u.team, x, y, 1300);
+  const c = craft('drop', u.team, E.x, E.y, [{ x, y, alt: .35, T: 2.2 }, { alt: 0, T: .7, fn: () => { if (u.lift === c) { u.lift = null; u.x = x; u.y = y; unstick(u); } } }, { alt: 0, T: .5 }, { alt: .4, T: .7 }, { x: x - E.ux * 1400, y: y - E.uy * 1400, alt: 1, T: 2.2 }],
+    { carry: u, onCrash: c => { if (u.lift === c) { u.lift = null; u.x = c.x; u.y = c.y; unstick(u); u.hp -= u.t.stats.hp * .3; u.hitT = S.time; if (u.team === 'player') log(`The dropship carrying ${u.t.name} was shot down. It crashed with it.`, 'bad'); } } });
+  u.lift = c; u.x = c.x; u.y = c.y; return c;
+}
+const isWalkerT = t => !!t && /strider|frame/.test(t.cls);
+// anti-air guns pick off craft in range, as well as firing at the ground as usual
+function aaTick(dt) {
+  if (!S.air.length) return;
+  for (const u of S.units) {
+    if (u.hp <= 0 || u.lift) continue;
+    const m = u.wp.find(m => m.w.traits && m.w.traits.aa); if (!m) continue;
+    u.aaT = (u.aaT || 0) - dt; if (u.aaT > 0) continue;
+    const R = m.w.range[1] * 1.25, c = S.air.filter(c => c.team !== u.team && !c.dead && c.alt > .05 && Math.hypot(c.x - u.x, c.y - u.y) < R).sort((a, b) => Math.hypot(a.x - u.x, a.y - u.y) - Math.hypot(b.x - u.x, b.y - u.y))[0];
+    if (!c) continue;
+    u.aaT = m.w.reload * (.9 + Math.random() * .2);
+    const o = muzzle(u, m), ty = c.y - c.alt * 60;
+    for (let i = 0; i < m.w.shots; i++) {
+      const hit = Math.random() < .55, jx = (Math.random() - .5) * (hit ? 10 : 70), jy = (Math.random() - .5) * (hit ? 10 : 70);
+      S.later.push({ t: i * .07, fn: () => { S.fx.push({ k: 'tr', x1: o.x, y1: o.y, x2: c.x + jx, y2: ty + jy, c: '#ffd36b', t: .12, m: .12 }); S.fx.push({ k: 'puff', x: c.x + jx, y: ty + jy, r: 9, t: .8, m: .8, c: '#3a3530', dy: -3 }); if (hit && !c.dead) { c.hp -= m.w.dmg * 2.2; if (c.hp <= 0) { c.dead = true; c.fall = 0; c.vx = c.vx || 0; c.vy = c.vy || 0; log(u.team === 'player' ? `Enemy ${c.k === 'jet' ? 'strike jet' : 'dropship'} shot down.` : `Our ${c.k === 'jet' ? 'strike jet' : 'dropship'} was shot down.`, u.team === 'player' ? 'good' : 'bad'); } } } });
+    }
+  }
+}
+// the enemy calls in air strikes on the thickest knot of your units
+function enemyAir(dt) {
+  if (!S.esup || S.esup.air <= 0) return;
+  S.eAirT -= dt; if (S.eAirT > 0) return;
+  S.eAirT = 100 + Math.random() * 60;
+  const P = S.units.filter(u => u.team === 'player' && u.seen && !u.lift); if (!P.length) return;
+  const best = P.map(u => [u, P.filter(v => dist(u, v) < 200).length]).sort((a, b) => b[1] - a[1])[0][0];
+  S.esup.air--; jetRun('enemy', { x: best.x, y: best.y }, AB.airstrike); log('Enemy aircraft inbound!', 'bad');
+}
+function drawCraft(g, c) {
+  const z = c.alt, sx = c.x + z * 36, sy = c.y + z * 50, hy = c.y - z * 60, sc = (c.k === 'jet' ? 1 : 1.25) * (1 + z * .35);
+  const col = COL[c.team] || '#888';
+  // ground shadow
+  g.save(); g.translate(sx, sy); g.rotate(c.a); g.scale(sc * (1 - z * .3), sc * (1 - z * .3)); g.globalAlpha = .28 - z * .12; g.fillStyle = '#000';
+  if (c.k === 'jet') { g.beginPath(); g.moveTo(26, 0); g.lineTo(-16, -22); g.lineTo(-10, 0); g.lineTo(-16, 22); g.closePath(); g.fill(); } else g.fillRect(-26, -18, 52, 36);
+  g.restore();
+  // contrails from the wingtips (jets) or engine wash (dropships)
+  if (c.trail.length > 2 && !c.dead) { g.save(); g.lineCap = 'round'; for (const off of c.k === 'jet' ? [-18, 18] : [0]) { g.beginPath(); c.trail.forEach(([x, y], i) => { const a = c.a + Math.PI / 2, px = x + Math.cos(a) * off * sc * .8, py = y + Math.sin(a) * off * sc * .8; i ? g.lineTo(px, py) : g.moveTo(px, py); }); g.strokeStyle = c.k === 'jet' ? 'rgba(235,240,245,.35)' : 'rgba(160,210,255,.18)'; g.lineWidth = c.k === 'jet' ? 2.5 : 8; g.stroke(); } g.restore(); }
+  g.save(); g.translate(c.x, hy); g.rotate(c.a + (c.dead ? c.spin : 0)); g.scale(sc, sc);
+  if (c.k === 'jet') {
+    const bank = Math.sin(S.time * 3 + c.x * .01) * .08; g.scale(1, 1 - Math.abs(bank));
+    // afterburners
+    const fl = 8 + Math.random() * 6; for (const s of [-3.5, 3.5]) { const gr = g.createLinearGradient(-12, 0, -12 - fl, 0); gr.addColorStop(0, '#fff6d0'); gr.addColorStop(.4, '#ff9a3c'); gr.addColorStop(1, 'rgba(255,90,40,0)'); g.fillStyle = gr; g.beginPath(); g.moveTo(-11, s - 2.2); g.lineTo(-12 - fl, s); g.lineTo(-11, s + 2.2); g.fill(); }
+    // swept delta, tailfins, canopy, team stripes
+    g.fillStyle = '#38424c'; g.strokeStyle = '#0d1114'; g.lineWidth = 1.2;
+    g.beginPath(); g.moveTo(28, 0); g.lineTo(6, -5); g.lineTo(-8, -22); g.lineTo(-13, -21); g.lineTo(-9, -5); g.lineTo(-13, -4); g.lineTo(-13, 4); g.lineTo(-9, 5); g.lineTo(-13, 21); g.lineTo(-8, 22); g.lineTo(6, 5); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = '#4c5864'; g.beginPath(); g.moveTo(26, 0); g.lineTo(4, -3); g.lineTo(-12, -2.5); g.lineTo(-12, 2.5); g.lineTo(4, 3); g.closePath(); g.fill();
+    g.fillStyle = col; g.fillRect(-8, -18, 4, 5); g.fillRect(-8, 13, 4, 5); g.fillRect(-12, -1, 10, 2);
+    const cg = g.createLinearGradient(8, -2, 16, 2); cg.addColorStop(0, '#9fe0ff'); cg.addColorStop(1, '#1d4a66'); g.fillStyle = cg; g.beginPath(); g.ellipse(13, 0, 6, 2.2, 0, 0, 7); g.fill();
+  } else {
+    // dropship: armoured box hull, four swivel engines, cockpit, hazard trim; a carried walker hangs underneath
+    for (const [ex, ey] of [[-16, -20], [16, -20], [-16, 20], [16, 20]]) { const gl = .6 + Math.random() * .4, gr = g.createRadialGradient(ex, ey, 0, ex, ey, 14); gr.addColorStop(0, `rgba(170,225,255,${gl})`); gr.addColorStop(1, 'rgba(120,190,255,0)'); g.fillStyle = gr; g.beginPath(); g.arc(ex, ey, 14, 0, 7); g.fill(); g.fillStyle = '#2b333a'; g.strokeStyle = '#0d1114'; g.lineWidth = 1.2; g.beginPath(); g.ellipse(ex, ey, 7, 5, 0, 0, 7); g.fill(); g.stroke(); }
+    g.fillStyle = '#3f4a54'; g.strokeStyle = '#0d1114'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(30, -8); g.lineTo(30, 8); g.lineTo(18, 15); g.lineTo(-26, 15); g.lineTo(-30, 9); g.lineTo(-30, -9); g.lineTo(-26, -15); g.lineTo(18, -15); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = '#56626e'; g.fillRect(-22, -10, 36, 20);
+    g.fillStyle = col; g.fillRect(-26, -15, 6, 30); g.fillStyle = '#e0b43a'; for (let i = 0; i < 4; i++) g.fillRect(20 + i * 2.5, -15, 1.2, 30);
+    const cg = g.createLinearGradient(22, -5, 30, 5); cg.addColorStop(0, '#9fe0ff'); cg.addColorStop(1, '#1d4a66'); g.fillStyle = cg; g.fillRect(23, -5, 6, 10);
+  }
+  g.restore();
+  if (c.hp < c.mhp && !c.dead) { g.fillStyle = '#000a'; g.fillRect(c.x - 20, hy - 34 * sc, 40, 4); g.fillStyle = c.team === 'player' ? '#45c8d8' : '#ff5a4e'; g.fillRect(c.x - 20, hy - 34 * sc, 40 * Math.max(0, c.hp / c.mhp), 4); }
+}
 // a blast that ignores `from`'s team (or hits everyone when from is null)
 function blast(x, y, r, dmg, from) {
   S.fx.push({ k: 'boom', x, y, r, t: .7, m: .7 });
@@ -478,13 +608,9 @@ function fireSupport(id, w) {
     S.later.push({ t: ab.delay, fn: () => { blast(w.x, w.y, ab.radius, ab.dmg, null); for (let i = 0; i < 5; i++) { const a = Math.random() * 6.28, d = Math.random() * ab.radius * .7; S.later.push({ t: .1 + i * .12, fn: () => blast(w.x + Math.cos(a) * d, w.y + Math.sin(a) * d, ab.radius * .35, ab.dmg * .25, null) }); } } });
     return;
   }
-  // the aircraft come in from your side of the field and drop a line of bombs across the target
-  const dx = w.x - S.hq.x, dy = w.y - S.hq.y, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L, spd = 900;
-  const x0 = w.x - ux * 1400, y0 = w.y - uy * 1400, x1 = w.x + ux * 900, y1 = w.y + uy * 900, T = 2300 / spd;
   log('Air strike run inbound.', 'good');
-  S.fx.push({ k: 'tgt', x: w.x, y: w.y, r: ab.len / 2, t: 1400 / spd, m: 1400 / spd });
-  for (const off of [-26, 26]) S.fx.push({ k: 'jet', x0: x0 - uy * off, y0: y0 + ux * off, x1: x1 - uy * off, y1: y1 + ux * off, t: T, m: T });
-  for (let i = 0; i < ab.bombs; i++) { const f = (i / (ab.bombs - 1) - .5) * ab.len, bx = w.x + ux * f + (Math.random() - .5) * 30, by = w.y + uy * f + (Math.random() - .5) * 30; S.later.push({ t: (1400 + f) / spd + .25, fn: () => blast(bx, by, ab.radius, ab.dmg, 'player') }); }
+  S.fx.push({ k: 'tgt', x: w.x, y: w.y, r: ab.len / 2, t: 2, m: 2 });
+  jetRun('player', w, ab);
 }
 function endTargeting() { S.targeting = null; document.body.classList.remove('targeting'); }
 
@@ -522,6 +648,8 @@ const FXP = {
   breaker_cannon:    { s: 'shell', c: '#ffb070', w: 3, smoke: .6, imp: 'dust' },
   hunter_missiles:   { s: 'missile', c: '#9fe0ff', wob: 1, smoke: .6, head: 2.4, imp: 'boom' },
   charge_cannon:     { s: 'beam', c: '#6fd0ff', c2: '#ffffff', w: 6, rings: 7, life: .55, imp: 'melt' },
+  flak_quad:         { s: 'tracer', c: '#ffd36b', w: .9, L: .2, imp: 'spark' },
+  flak_launcher:     { s: 'tracer', c: '#ffe7a0', w: 1.1, L: .3, imp: 'spark' },
   pyre_flamer:       { s: 'flame', c: '#ff9a3c', cols: ['#fff2b0', '#ff8a2a', '#b8320c'], w: 1.3 },
   demolisher_gun:    { s: 'shell', c: '#ffc070', w: 3.8, smoke: .6, imp: 'quake' },
   colossus_cannon:   { s: 'shell', c: '#ffe2a8', w: 4.2, smoke: .7, imp: 'quake' },
@@ -589,6 +717,7 @@ function critical(e, z) {
 const ROLE = { clock: 1500, attLoss: .6, attRes: 1.3 }; // seconds the defender must hold out
 const PACE = { loss: 1.1, dmg: .5, cap: 11, drain: .035, drainAfter: 90, rear: 1.3, cover: 1.25 };
 function hitUnit(e, w, dmg, src, d) {
+  if (e.lift) return; // in the air: only anti-air can touch its dropship
   e.shT = 0; e.last = src; e.hitT = S.time;
   if (e.sh > 0 && !w.traits.melee) {
     e.sh -= dmg * PACE.dmg * (w.traits.breaker ? 3 : 1) * power(src); e.shHit = S.time;
@@ -680,7 +809,7 @@ function spend(u, m) { if (m.ammo > 0) m.ammo--; if (u.t.def && u.t.def.reactor)
 // direct control: a shot at a point on the map (a unit there, a building, or open ground)
 // where a weapon's shot leaves the model: the barrel tip of that arm, carapace or turret (sprite frame units)
 const ARMY = { strider_l: 7, strider_m: 8.7, strider_r: 8.7, huntframe: 7.6, battleframe: 11.2, siegeframe: 12.3, warframe: 11.5 };
-const TANKM = { std: [-1, 18], heavy: [-1, 21.7], td: [-2.5, 21.5], msl: [-2, 3], charge: [-1, 19.6], flame: [-1, 10.6], assault: [-1, 13.6], super: [-1, 21] };
+const TANKM = { aa: [-1, 13.2], std: [-1, 18], heavy: [-1, 21.7], td: [-2.5, 21.5], msl: [-2, 3], charge: [-1, 19.6], flame: [-1, 10.6], assault: [-1, 13.6], super: [-1, 21] };
 // where each drawn weapon's barrel ends, in sprite units forward of the arm mount (sprites.js)
 const WID = new Map(Object.entries(WD.WEAPONS).map(([k, v]) => [v, k]));
 const visId = w => { const id = WID.get(w); return (w && w.look) || id; };
@@ -850,6 +979,7 @@ function dcStep(u, dt) {
   }
 }
 function stepUnit(u, dt) {
+  if (u.lift) { u.x = u.lift.x; u.y = u.lift.y; u.tgt = null; if (u.lift.gone || (u.lift.dead && u.lift.boomed)) u.lift = null; return; }
   for (const k in u.cd) u.cd[k] = Math.max(0, u.cd[k] - dt * (coB(u, 'bastion') && AB[k] && AB[k].effect === 'area' ? 1.3 : 1));
   const strain = (u.t.def && u.heat > u.t.def.reactor.max * WR.strain ? .65 : 1) * (coB(u, 'lance') ? 1.1 : 1);
   const moving = u.tx != null || (u === S.dc && (keys.w || keys.s || keys.a || keys.d));
@@ -1001,6 +1131,11 @@ function aiAbilities(u, foes) {
       case 'speed': go = !!u.retreat || (u.tx != null && Math.hypot(u.tx - u.x, u.ty - u.y) > 350); break;
       case 'smoke': go = (u.retreat || (underFire && hpF < .5)) && ab.range; if (go && u.retreat) { const h = hqOf(u.team), d = Math.hypot(h.x - u.x, h.y - u.y) || 1; x = u.x + (h.x - u.x) / d * 40; y = u.y + (h.y - u.y) / d * 40; } break;
       case 'spawn': go = true; break;
+      case 'airlift': { // escape when badly hurt, or hop to a far objective when nothing is near
+        if (hpF < .3 && underFire && Math.random() < .5) { const h = hqOf(u.team); go = true; x = h.x + (u.team === 'enemy' ? -120 : 120); y = h.y + (u.team === 'enemy' ? 120 : -120); }
+        else if (S.time > 60 && !foes.some(f => visibleTo(u.team, f) && Math.hypot(f.x - u.x, f.y - u.y) < 800) && Math.random() < .03) { const p = S.points.filter(p => p.own !== u.team).sort((a, b) => dist(a, u) - dist(b, u))[0]; if (p && dist(p, u) > 900) { go = true; x = p.x + (Math.random() - .5) * 120; y = p.y + (Math.random() - .5) * 120; } }
+        break;
+      }
       case 'area': {
         let best = null, bs = 0;
         for (const f of foes) { if (!visibleTo(u.team, f) || Math.hypot(f.x - u.x, f.y - u.y) > ab.range) continue; let sc = 0; for (const g2 of foes) if (Math.hypot(g2.x - f.x, g2.y - f.y) < ab.radius) sc += g2.t.stats.size >= 11 ? 1.5 : 1; if (sc > bs) { bs = sc; best = f; } }
@@ -1085,6 +1220,7 @@ function aiOrbit(team, mine) {
 function aiSpawn(team, t) {
   const h = hqOf(team), u = mk(t.id, team, h.x + (team === 'enemy' ? -70 : 70) + (Math.random() - .5) * 30, h.y + (team === 'enemy' ? 70 : -70) + (Math.random() - .5) * 30);
   if (!u) return; unstick(u);
+  if (isWalkerT(t) && S.time > 5) dropUnit(u, u.x, u.y);
   const tgt = S.points.filter(p => p.own === team).sort((a, b) => dist(a, h) - dist(b, h))[0] || S.points[1];
   u.home = { x: tgt.x + (Math.random() - .5) * 100, y: tgt.y + (Math.random() - .5) * 100 }; u.tx = u.home.x; u.ty = u.home.y; u.am = true;
   if (team === 'enemy' && big(u)) log(`Enemy ${t.name} detected entering the field.`, 'bad');
@@ -1109,9 +1245,12 @@ function update(dt) {
   for (const q of S.queue) q.t -= dt;
   const pks = {};
   S.queue = S.queue.filter(q => {
-    if (q.t > 0) return true;
-    const u = mk(q.id, 'player', S.hq.x + (Math.random() - .5) * 60, S.hq.y + (Math.random() - .5) * 60);
-    if (u) { if (q.rr) applyRR(u, q.rr); unstick(u); u.tx = S.hq.x + 160 + Math.random() * 80; u.ty = S.hq.y - 160 - Math.random() * 80; if (q.pk) { (pks[q.pk] = pks[q.pk] || []).push(u); if (q.orb) pks[q.pk].orb = 1; } else log(`${u.t.name} has ${q.orb ? 'landed' : 'arrived'}.`, 'good'); }
+    // walkers and anything dropped from orbit come down by dropship, launched so they touch down on time
+    const air = q.orb || isWalkerT(TYPES[q.id]);
+    if (q.t > (air ? 2.9 : 0)) return true;
+    const lx = S.hq.x + 110 + Math.random() * 160, ly = S.hq.y - 110 - Math.random() * 160;
+    const u = mk(q.id, 'player', air ? lx : S.hq.x + (Math.random() - .5) * 60, air ? ly : S.hq.y + (Math.random() - .5) * 60);
+    if (u) { if (q.rr) applyRR(u, q.rr); unstick(u); u.tx = S.hq.x + 160 + Math.random() * 80; u.ty = S.hq.y - 160 - Math.random() * 80; if (air) dropUnit(u, u.x, u.y); if (q.pk) { (pks[q.pk] = pks[q.pk] || []).push(u); if (q.orb) pks[q.pk].orb = 1; } else log(`${u.t.name} has ${q.orb ? 'landed' : 'arrived'}.`, 'good'); }
     return false;
   });
   for (const k in pks) { const us = pks[k], co = formCohort(us, k.split('_')[1], true); if (co && us.orb) co.key = k.split('_')[0]; if (co) { log(`${co.tpl.name} has arrived.`, 'good'); orderMove(us, S.hq.x + 220, S.hq.y - 220); const g = [1, 2, 3, 4, 5].find(n => !(S.groups[n] || []).length); if (g) { S.groups[g] = us.slice(); log(`${co.tpl.name} set as group ${g}.`); } } }
@@ -1121,7 +1260,9 @@ function update(dt) {
   const P = S.units.filter(u => u.team === 'player'), E = S.units.filter(u => u.team === 'enemy');
   const hid = u => u.dug && S.time - (u.firedT || -9) > HOLD.reveal ? HOLD.sight : 1;
   for (const e of E) e.vis = !S.fog || P.some(p => dist(p, e) <= sightOf(p) * hid(e)) || S.points.some(p => p.own === 'player' && dist(p, e) < 220);
+  for (const e of E) if (e.lift) e.vis = false;
   for (const p of P) p.seen = !S.fog || E.some(e => dist(p, e) <= sightOf(e) * hid(p)) || S.points.some(q => q.own === 'enemy' && dist(q, p) < 220) || dist(p, S.ehq) < 400;
+  for (const p of P) if (p.lift) p.seen = false;
   for (const u of S.units) u.cap = S.points.some(p => p.own !== u.team && dist(u, p) < p.r);
   S.focus = new Map(); for (const u of S.units) { const t = u.tgt || u.scanT; if (t) S.focus.set(t, (S.focus.get(t) || 0) + 1); }
   for (const co of S.cohorts.slice()) cohortTick(co);
@@ -1139,6 +1280,7 @@ function update(dt) {
   if (S.map && (S.smokeT = (S.smokeT || 0) - dt) <= 0) { S.smokeT = .35; for (const o of S.map.objs) if (!o.dead && o.k === 'bld' && o.st === 2 && Math.random() < .5) S.fx.push({ k: 'puff', x: o.x + (Math.random() - .5) * o.w * .5, y: o.y + (Math.random() - .5) * o.h * .5, r: 8 + Math.random() * 10, t: 2.5, m: 2.5, c: '#3b3631', dy: -6 }); }
   S.later = S.later.filter(l => (l.t -= dt) > 0 || (l.fn(), false));
   if (S.supCd) for (const k in S.supCd) S.supCd[k] = Math.max(0, S.supCd[k] - dt);
+  airTick(dt); aaTick(dt); enemyAir(dt);
   const dead = S.units.filter(u => u.hp <= 0);
   for (const u of dead) {
     S.fx.push({ k: 'boom', x: u.x, y: u.y, r: u.t.stats.size * 2.2, t: .9, m: .9 });
@@ -1521,7 +1663,9 @@ function render() {
     const tx = co.lead.x, ty = co.lead.y + co.lead.t.stats.size + 12, tw = g.measureText(co.tpl.short).width + 8;
     g.fillStyle = '#0b1116cc'; g.fillRect(tx - tw / 2, ty - 7, tw, 14); g.fillStyle = c; g.fillText(co.tpl.short, tx, ty + .5); g.globalAlpha = 1;
   }
-  for (const u of S.units) if (u.vis) drawUnit(u, selSet.has(u) || u === S.insp);
+  for (const u of S.units) if (u.vis && !u.lift) drawUnit(u, selSet.has(u) || u === S.insp);
+  // a carried walker hangs below its dropship, drawn lifted off the ground
+  for (const c of S.air) if (c.carry && c.carry.lift === c && (c.team === 'player' || c.carry.vis)) { const u = c.carry; g.save(); g.translate(0, -c.alt * 60 + 10); drawUnit(u, selSet.has(u)); g.restore(); }
   for (const f of S.fx) {
     const a = f.t / f.m;
     if (f.k === 'tr') drawShot(f, a);
@@ -1540,11 +1684,8 @@ function render() {
     else if (f.k === 'ring') { g.globalAlpha = a; g.strokeStyle = f.c; g.lineWidth = 2; g.beginPath(); g.arc(f.x, f.y, f.r * (1.6 - a * .6), 0, 7); g.stroke(); }
     else if (f.k === 'puff') { g.globalAlpha = a * .55; g.fillStyle = f.c || '#999'; g.beginPath(); g.arc(f.x, f.y + (f.dy || 0) * (f.m - f.t), f.r * (1.6 - a * .6), 0, 7); g.fill(); }
     else if (f.k === 'line') { g.globalAlpha = a; g.strokeStyle = f.c; g.lineWidth = 2; g.beginPath(); g.moveTo(f.x1, f.y1); g.lineTo(f.x2, f.y2); const mx = (f.x1 + f.x2) / 2, my = (f.y1 + f.y2) / 2; g.moveTo(mx, my); g.lineTo(mx + Math.cos(f.f) * 24, my + Math.sin(f.f) * 24); g.stroke(); }
-    else if (f.k === 'jet') { // strike aircraft: a dark delta with engine glow and a shadow below
-      const p = 1 - f.t / f.m, x = f.x0 + (f.x1 - f.x0) * p, y = f.y0 + (f.y1 - f.y0) * p, a = Math.atan2(f.y1 - f.y0, f.x1 - f.x0);
-      g.save(); g.translate(x + 22, y + 34); g.rotate(a); g.scale(.85, .85); g.fillStyle = '#0003'; g.beginPath(); g.moveTo(26, 0); g.lineTo(-18, -20); g.lineTo(-10, 0); g.lineTo(-18, 20); g.closePath(); g.fill(); g.restore();
-      g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = '#ffb35c'; g.beginPath(); g.arc(-14, 0, 5, 0, 7); g.fill();
-      g.fillStyle = '#3c4650'; g.strokeStyle = '#11161b'; g.lineWidth = 2; g.beginPath(); g.moveTo(26, 0); g.lineTo(-18, -20); g.lineTo(-10, 0); g.lineTo(-18, 20); g.closePath(); g.fill(); g.stroke(); g.fillStyle = '#9fb2c0'; g.fillRect(4, -2, 12, 4); g.restore();
+    else if (f.k === 'bomb') { // a falling bomb, shrinking as it drops toward the ground
+      const p = 1 - f.t / f.m, x = f.x1 + (f.x2 - f.x1) * p, y = f.y1 + (f.y2 - f.y1) * p * p; g.fillStyle = '#1a1d20'; g.beginPath(); g.ellipse(x, y, 4 - p * 1.5, 2 - p * .6, Math.atan2(f.y2 - f.y1, f.x2 - f.x1), 0, 7); g.fill();
     }
     else if (f.k === 'beam') { // orbital lance: a column of light narrowing onto the target
       const p = f.t / f.m; g.globalAlpha = Math.min(1, p * 2); const gr = g.createRadialGradient(f.x, f.y, 0, f.x, f.y, f.r); gr.addColorStop(0, '#ffffffcc'); gr.addColorStop(.4, '#9fe8ffaa'); gr.addColorStop(1, '#9fe8ff00');
@@ -1553,6 +1694,7 @@ function render() {
     else if (f.k === 'tgt') { g.globalAlpha = .5 + .3 * Math.sin(S.time * 14); g.strokeStyle = '#ff9a4e'; g.lineWidth = 2; g.setLineDash([10, 6]); g.beginPath(); g.arc(f.x, f.y, f.r, 0, 7); g.stroke(); g.setLineDash([]); }
     g.globalAlpha = 1;
   }
+  for (const c of S.air) drawCraft(g, c);
   if (S.targeting) {
     const ab = AB[S.targeting], w = toWorld(mouse.x, mouse.y);
     g.strokeStyle = '#45c8d8'; g.lineWidth = 1.5; g.setLineDash([6, 5]);
@@ -1590,15 +1732,15 @@ const costHTML = c => D.resources.filter(r => c[r.id]).map(r => `<span style="co
 const canAfford = t => D.resources.every(r => S.res[r.id] >= (t.cost[r.id] || 0)) && cmdUsed() + t.cmd <= S.cap.player;
 function buildReq() {
   $('reqHead').firstChild.textContent = S.camp ? 'In orbit ' : 'Requisition ';
+  const sup = S.sup.orbital + S.sup.airstrike || S.supCd.orbital || S.supCd.airstrike ? `<div class="rsec">Fleet support</div><div class="sup">${['orbital', 'airstrike'].map(k => `<button class="btn" data-sup="${k}" data-tip="ab:${k}" ${supportReady(k) ? '' : 'disabled'}><span>${AB[k].name}</span><b>${S.sup[k]} left${S.supCd[k] > 0 ? ' · ' + Math.ceil(S.supCd[k]) + ' s' : ''}</b></button>`).join('')}</div>` : '';
   if (S.camp) {
-    const sup = S.sup.orbital + S.sup.airstrike || S.supCd.orbital || S.supCd.airstrike ? `<div class="rsec">Fleet support</div><div class="sup">${['orbital', 'airstrike'].map(k => `<button class="btn" data-sup="${k}" data-tip="ab:${k}" ${supportReady(k) ? '' : 'disabled'}><span>${AB[k].name}</span><b>${S.sup[k]} left${S.supCd[k] > 0 ? ' · ' + Math.ceil(S.supCd[k]) + ' s' : ''}</b></button>`).join('')}</div>` : '';
     $('reqList').innerHTML = sup + (S.orbit.length ? `<div class="rsec">Call down</div>` + S.orbit.map((b, i) => { const tp = b.coh && COT[b.coh.tpl], hp = Math.round(b.us.reduce((a, rr) => a + (rr.hp ?? 1), 0) / b.us.length * 100);
       return `<button class="ru${tp ? ' pk' : ''}" data-orb="${i}" data-tip="orb:${i}">${tp ? `<span class="pkp">${b.us.map(rr => portrait(TYPES[rr.type], 'player', rr.paint)).join('')}</span>` : portrait(TYPES[b.us[0].type], 'player', b.us[0].paint)}<span><span class="n">${esc(tp ? tp.name : TYPES[b.us[0].type].name)}</span><span class="c"><span>${hp}%</span><span>${orbDrop(b)} s</span><span>⌘${orbCmd(b)}</span></span></span></button>`; }).join('')
       : `<p class="dim orbn">Your whole force is on the ground. In a conquest you fight with what your ships brought: units over your command cap of ${S.cap.player} (more ships at the battle raise it) wait in orbit here and drop in as losses free up command.</p>`);
     return;
   }
   const pk = S.th === 'ground' && CO.packages.length ? `<div class="rsec">Cohorts</div>` + CO.packages.map((p, i) => { const tp = COT[p.tpl]; return `<button class="ru pk" data-pkg="${i}" data-tip="pkg:${i}"><span class="pkp">${p.units.map(id => portrait(TYPES[id], 'player')).join('')}</span><span><span class="n">${esc(tp.name)}</span><span class="c">${costHTML(pkgCost(p))}<span>⌘${pkgCmd(p)}</span></span></span></button>`; }).join('') + `<div class="rsec">Units</div>` : '';
-  $('reqList').innerHTML = pk + D.units.filter(t => t.theater === S.th).map(t => `<button class="ru" data-buy="${esc(t.id)}" data-tip="unit:${esc(t.id)}">${portrait(t, 'player')}<span><span class="n">${esc(t.name)}</span><span class="c">${costHTML(t.cost)}<span>⌘${t.cmd}</span></span></span></button>`).join('');
+  $('reqList').innerHTML = sup + pk + D.units.filter(t => t.theater === S.th).map(t => `<button class="ru" data-buy="${esc(t.id)}" data-tip="unit:${esc(t.id)}">${portrait(t, 'player')}<span><span class="n">${esc(t.name)}</span><span class="c">${costHTML(t.cost)}<span>⌘${t.cmd}</span></span></span></button>`).join('');
 }
 function deploy(id) {
   const t = TYPES[id]; if (!S || !t) return;

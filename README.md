@@ -114,6 +114,15 @@ Weapons and damage rules live in `ui/weapons.js` (original rules, inspired by ta
   - Carrier: carries a 10-command escort and gives two aircraft strike runs in every battle on the planet it orbits.
 - **Ground war on the same turns as the fleet.** Ships carry troops between planets. On a planet, you land troops in any sector, march them up to 2 sectors a turn and attack neighbouring enemy sectors. An enemy fleet that reaches a planet digs its troops in across the sectors, or lands on an edge sector to invade one you are on. Each turn, enemy stacks attack weaker neighbours, walk into empty ground or close in. A planet changes hands when one side has no troops left on it. Planets with no hostiles are taken without a fight.
 - **Fleet support in battle.** The side panel has orbital strikes (a 3 s warning, then a blast that hits everything) and air strike runs (two aircraft fly in from your side and drop a line of bombs on the enemy).
+- **Planet tactics.** Every sector has terrain and some have a key feature:
+  - Terrain: hills and cities defend better, forests hide troops unless you are next to them, and wastes cost 2 moves. The terrain also sets the sector's battlefield.
+  - Spaceports let you land or assault deep inland. Manufactorums pay 60 supply a turn. Bastions cut defenders' damage taken by 25%.
+  - Ships can only land on ground you hold, the planet edge or a spaceport. Assaults from orbit can only hit the edge or a spaceport.
+  - Supply runs back to a held edge sector or spaceport. Cut-off troops lose strength each turn and march one sector; cut-off enemy stacks dwindle.
+  - Flanking: each other sector of yours with troops next to the target adds +10% damage in the battle, up to +30%. The attack panel shows the odds before you commit.
+- **Aircraft.** Strike jets are real craft now, with contrails, afterburners, ground shadows and falling bombs. Both sides get air strikes (two in quick battles; the enemy calls its own on your biggest cluster).
+- **Dropships.** Walkers and units called down from orbit arrive by dropship, for both sides. Titans have an Airlift ability: a dropship picks the titan up and sets it down anywhere on the field.
+- **Anti-air.** New Skyguard Flak Tank and Flak Team. They fire at enemy jets and dropships in range as well as at ground targets. A jet shot down drops no more bombs; a dropship shot down crashes and its walker takes 30% damage.
 
 ### Adding your own units
 

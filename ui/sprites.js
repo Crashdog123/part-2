@@ -700,12 +700,18 @@ function tankTop(p, P, look, rng) { // turret or casemate, centred on the turret
     c.lineWidth = .28; c.strokeStyle = TRIM; p.poly(bx); c.stroke();
     return;
   }
-  const G = { std: [1, 13, .7, [5]], heavy: [1.25, 15, .95, [4, 10]], charge: [1.1, 13.2, 1.05, []], flame: [.95, 5.2, .55, [2]], assault: [1.2, 6.2, 1.55, [2.5]], super: [1.4, 11.4, 1.15, [3, 8]] }[look] || [1, 13, .7, [5]];
+  const G = { aa: [.95, 9.5, .3, [3]], std: [1, 13, .7, [5]], heavy: [1.25, 15, .95, [4, 10]], charge: [1.1, 13.2, 1.05, []], flame: [.95, 5.2, .55, [2]], assault: [1.2, 6.2, 1.55, [2.5]], super: [1.4, 11.4, 1.15, [3, 8]] }[look] || [1, 13, .7, [5]];
   const big = look === 'heavy' || look === 'super', k = G[0], gl = G[1], gr = G[2];
   // main gun (twin nozzles on the flame tank), muzzle, then coaxial
   if (look === 'flame') for (const s of [-1, 1]) { p.barrel(4 * k, s * 1.1, gl, gr, { bands: G[3] }); const nx = 4 * k + gl; p.solid(() => p.poly([[nx, s * 1.1 - .6], [nx + 1.4, s * 1.1 - .9], [nx + 1.4, s * 1.1 + .9], [nx, s * 1.1 + .6]]), p.darkSteel(nx, -1, nx + 1.4, 1), { bev: .15 }); const g = c.createRadialGradient(nx + 1.6, s * 1.1, 0, nx + 1.6, s * 1.1, .9); g.addColorStop(0, '#fff3b0'); g.addColorStop(1, 'rgba(255,120,30,0)'); p.circ(nx + 1.6, s * 1.1, .9); c.fillStyle = g; c.fill(); }
+  else if (look === 'aa') for (const s of [-1.7, -.6, .6, 1.7]) p.barrel(4 * k, s, gl, gr, { bands: G[3] }); // quad flak guns
   else p.barrel(4 * k, 0, gl, gr, { bands: G[3] });
   const mx = 4 * k + gl;
+  if (look === 'aa') { // tracking radar dish on the turret's back
+    p.solid(() => p.circ(-3.2 * k, 0, 2.4), p.lin(-5, -2, -1, 2, [[0, '#c3ccd3'], [.6, '#5d6973'], [1, '#2a3036']]), { bev: .3, line: .15 });
+    c.strokeStyle = '#1a1f24'; c.lineWidth = .25; c.beginPath(); c.moveTo(-3.2 * k - 1.6, 0); c.lineTo(-3.2 * k + 1.6, 0); c.stroke();
+    for (const s of [-1.7, -.6, .6, 1.7]) { p.circ(mx + .1, s, .22); c.fillStyle = '#050607'; c.fill(); }
+  }
   if (look === 'charge') { // capacitor coils down the barrel and a glowing focusing tip
     for (let i = 0; i < 5; i++) p.solid(() => p.rrect(4 * k + 2 + i * 2.1, -1.7, 1.1, 3.4, .3), p.lin(0, -1.7, 0, 1.7, [[0, '#9fb4c4'], [.5, '#3c4d5a'], [1, '#141a1f']]), { bev: .15, line: .12 });
     for (let i = 0; i < 5; i++) { p.rect(4 * k + 2.25 + i * 2.1, -1.7, .6, 3.4); c.fillStyle = 'rgba(110,210,255,.35)'; c.fill(); }
@@ -713,7 +719,7 @@ function tankTop(p, P, look, rng) { // turret or casemate, centred on the turret
     const g = c.createRadialGradient(mx + 1.6, 0, 0, mx + 1.6, 0, 1.6); g.addColorStop(0, '#f0fdff'); g.addColorStop(.4, '#6fd0ff'); g.addColorStop(1, 'rgba(0,0,0,0)'); p.circ(mx + 1.6, 0, 1.6); c.fillStyle = g; c.fill();
   } else if (look === 'assault') { // short fat demolition gun with a heavy collar
     p.solid(() => p.rrect(mx - .6, -2.1, 1.8, 4.2, .5), p.darkSteel(mx, -2, mx + 2, 2), { bev: .3 }); p.circ(mx + 1.2, 0, 1.1); c.fillStyle = '#050607'; c.fill();
-  } else if (look !== 'flame') {
+  } else if (look !== 'flame' && look !== 'aa') {
     p.solid(() => p.rrect(mx - .4, -1.1 * k, 2.2 * k, 2.2 * k, .3), p.darkSteel(mx, -1, mx + 2, 1), { bev: .2 });
     for (const s of [-1, 1]) { p.rect(mx, s * k - .15, 1.8 * k, .3); c.fillStyle = '#050607'; c.fill(); }
   }
@@ -744,7 +750,7 @@ function tankTop(p, P, look, rng) { // turret or casemate, centred on the turret
 function drawTankSprite(c, look, part, P) {
   const p = painter(c); p.c = c;
   { const g0 = p.grime; let slot = 0; p.grime = (build, rng, amt) => { deco(p, P, build, slot++); g0(build, rng, amt); }; }
-  const rng = p.seedRng({ std: 101, td: 113, heavy: 127, msl: 131, charge: 137, flame: 139, assault: 149, super: 151 }[look] || 7);
+  const rng = p.seedRng({ aa: 157, std: 101, td: 113, heavy: 127, msl: 131, charge: 137, flame: 139, assault: 149, super: 151 }[look] || 7);
   if (part !== 'top') tankHull(p, P, look, rng);
   if (part !== 'hull') { c.save(); if (look === 'td') c.translate(-2.5, 0); else if (look === 'msl') c.translate(-2, 0); else c.translate(-1, 0); tankTop(p, P, look, rng); c.restore(); }
 }

@@ -33,6 +33,7 @@ window.WEAPON_DATA = {
     guard:  { name: 'Guard',       desc: 'A shield arm, not a gun. Hits from the front (melee included) do this much less damage once past the ward shield (shown in brackets, as a percentage).' },
     charge: { name: 'Charge',      desc: 'Must stand still for this many seconds to charge before each shot (shown in brackets). Moving drains the charge.' },
     titanbane:{ name: 'Titan-killer', desc: '+50% damage against titans.' },
+    aa:       { name: 'Anti-air', desc: 'Also fires on enemy jets and dropships in range, for more than double damage.' },
     reach:  { name: 'Reach',       desc: 'A long melee weapon: strikes first, from further away than other close-combat arms.' }
   },
 
@@ -49,6 +50,8 @@ window.WEAPON_DATA = {
     breaker_cannon:  { name: 'Breaker cannon', range: [160, 400], acc: [.05, -.05], shots: 1, dmg: 190, pen: 135, reload: 4, heat: 0, traits: { blast: 20 }, fx: 'shell' },
     hunter_missiles: { name: 'Hunter missiles', range: [220, 520], acc: [.1, .05], shots: 2, dmg: 120, pen: 120, reload: 6, heat: 0, traits: { breaker: 1, limited: 12 }, fx: 'missile' },
     charge_cannon:   { name: 'Charge cannon', range: [200, 560], acc: [.2, .15], shots: 1, dmg: 1300, pen: 260, reload: 10, heat: 0, traits: { charge: 3, precise: 1, titanbane: 1, breaker: 1 }, fx: 'beam' },
+    flak_quad:       { name: 'Quad flak autocannons', range: [60, 420], acc: [.2, .05], shots: 4, dmg: 14, pen: 30, reload: 1.2, heat: 0, traits: { aa: 1, storm: 1, blast: 10 }, fx: 'bullet' },
+    flak_launcher:   { name: 'Sky launchers', range: [80, 340], acc: [.15, .05], shots: 1, dmg: 40, pen: 25, reload: 2.4, heat: 0, traits: { aa: 1, blast: 16 }, fx: 'missile' },
     pyre_flamer:     { name: 'Twin pyre flamers', range: [50, 150], acc: [.3, .1], shots: 4, dmg: 30, pen: 25, reload: 1.4, heat: 0, traits: { blast: 34, storm: 1, sear: 1 }, fx: 'flame' },
     demolisher_gun:  { name: 'Demolition gun', range: [80, 240], acc: [.05, -.1], shots: 1, dmg: 320, pen: 120, reload: 4.5, heat: 0, traits: { blast: 45 }, fx: 'shell' },
     colossus_cannon: { name: 'Colossus cannon', range: [220, 600], acc: [.1, 0], shots: 1, dmg: 600, pen: 190, reload: 6, heat: 0, traits: { blast: 40 }, fx: 'shell' },
