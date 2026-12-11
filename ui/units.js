@@ -35,7 +35,9 @@ window.GAME_DATA = {
     { name: 'Placeholder Faction A', color: '#4fb8ff' },
     { name: 'Placeholder Faction B', color: '#ff5a4e' },
     { name: 'Placeholder Faction C', color: '#b48cff' },
-    { name: 'Placeholder Faction D', color: '#f0a04e' }
+    { name: 'Placeholder Faction D', color: '#f0a04e' },
+    { name: 'Placeholder Faction E', color: '#6fdc8c' },
+    { name: 'Placeholder Faction F', color: '#e8d870' }
   ],
 
   resources: [
@@ -77,6 +79,8 @@ window.GAME_DATA = {
       { name: 'Vanguard', cls: 'assault', units: ['ph_g_rifle', 'ph_g_rifle', 'ph_g_buggy', 'sd_sentry'] },
       { name: 'Bastion',  cls: 'battle',  units: ['ph_g_rifle', 'ph_g_buggy'] }
     ],
+    // troops standing on your Home World from the start, so a raid has to land and fight for it
+    homeGarrison: ['ph_g_rifle', 'ph_g_rifle', 'ph_g_rifle', 'ph_g_aainf', 'ph_g_tank', 'ph_g_aa', 'ph_g_td'],
     // the second starting ship; the first carries the titan cohort chosen at setup
     startMix: ['ph_g_rifle', 'ph_g_rifle', 'ph_g_rifle', 'ph_g_tank', 'ph_g_tank', 'ph_g_td', 'ph_g_buggy'],
     shipNames: ['Lance', 'Warden', 'Talon', 'Harrow', 'Aegis', 'Corsair', 'Sentinel', 'Halberd']
