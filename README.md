@@ -102,6 +102,12 @@ Weapons and damage rules live in `ui/weapons.js` (original rules, inspired by ta
   - Lancer Tank Destroyer: a long lance gun in a fixed mount, so the hull turns to aim. Pen 150, range 460.
   - Siege Breaker: a super-heavy tank with a breaker cannon.
   - Hunter Missile Carrier: missiles that do triple damage to ward shields.
+- **Formations.** With two or more units selected, the Formation button (X) groups them. Press again to swap between small units in front and small units behind; a third press breaks it up.
+- **More tanks.** Sunderer Charge Tank (a cannon that must stand still about 3 s to charge, then hits titans for heavy damage), Pyre Flame Tank, Rampart Assault Tank and the Monolith super-heavy.
+- **Attack and defence.** Every battle has an attacker and a defender. The defender starts holding every point and wins when the clock runs out; the attacker must take every point. The attacker gets more resources and loses less morale per unit lost.
+- **Titan legions.** A new conquest starts by picking a legion (Ferrous Host, Storm Wardens, Cinder Choir, Night Lanterns). It sets which cohorts you can choose, and its ability applies only to the flagship's units.
+- **Titan names.** Every titan gets a name. It shows only when the unit is selected (battle info panel, ship screen crew panel and specifications); lists show the type.
+- **Planet sectors.** A planet with hostiles on it is fought over sector by sector on a region map. Whoever has the initiative attacks a neighbouring sector, each sector with its own battlefield. The planet falls when one side holds every sector or has no troops left there. Planets with no hostiles are taken without a fight.
 
 ### Adding your own units
 
