@@ -107,7 +107,7 @@ Weapons and damage rules live in `ui/weapons.js` (original rules, inspired by ta
 - **Attack and defence.** Every battle has an attacker and a defender. The defender starts holding every point and wins when the clock runs out; the attacker must take every point. The attacker gets more resources and loses less morale per unit lost.
 - **Titan legions.** A new conquest starts by picking a legion (Ferrous Host, Storm Wardens, Cinder Choir, Night Lanterns). It sets which cohorts you can choose, and its ability applies only to the flagship's units.
 - **Titan names.** Every titan gets a name. It shows only when the unit is selected (battle info panel, ship screen crew panel and specifications); lists show the type.
-- **Planet sectors.** A planet with hostiles on it is fought over sector by sector on a region map of 15 to 20 sectors (more on richer worlds and capitals). A landing takes two edge sectors. Each sector has its own battlefield. Planets with no hostiles are taken without a fight.
+- **Planet sectors.** A planet with hostiles on it is fought over sector by sector on a region map of 15 to 20 sectors (more on richer worlds and capitals). Each sector has its own battlefield.
 - **Ship classes.** Cargo-bay refits are gone. You commission one of three classes:
   - Assault Transport: carries 90 command of titans and infantry.
   - Battleship: carries 45 command, bombards one sector from orbit each turn, and gives an orbital strike in battle.
