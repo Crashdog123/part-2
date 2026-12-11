@@ -153,6 +153,15 @@ Weapons and damage rules live in `ui/weapons.js` (original rules, inspired by ta
   - Hound Assault Strider: a small, fast walker (command 3) with a flame projector, a piston spike and a ram plate across its front. Built to burn out trenches and bunkers.
   - Monarch Ascendant-Frame: an apex titan (command 26, 12,000 HP) carrying a stepped bastion tower with four corner las turrets, a sunfire cannon and a doom gatling. It is too large for any dropship, so it walks onto the field, and it is recruited only at a Titan Forge.
   - Swarm bio-titans: the Maw Behemoth (bone-horn crown and two pairs of crushing mandibles) and the Spore Colossus (glowing spore pods, vent chimneys and spore mortars). Both walk on an extra pair of rear legs and birth skitter broods in battle. One leads the final wave of Swarm defense, and hive fleets can carry them, limited like other titans.
+- **Second feedback round.**
+  - The Gnawing Tide no longer calls in air strikes, artillery or orbital fire. They are creatures; the Bile Hulk is their artillery.
+  - Forge worlds scale with the galaxy: about one planet in eight (3 on 24 planets, 10 on 80, 19 on 150), spread apart. Older saves top up once.
+  - Manage forces lists every ship, grouped by fleet with its location, so any ship can be managed from one screen.
+  - New-conquest option "Defense battles": Wave defense (default) or One assault. The battle bar says when an attack comes in waves.
+  - Planet surface: an In orbit panel lists each ship over the planet, what it carries and its health, with a Deploy button for the selected sector.
+  - Reinforcements in battle (units, cohorts, call-downs from orbit, requisition call-ins) let you pick a landing zone anywhere on the map. The dropship flies there, and enemy flak can shoot it down; Esc lands them by the HQ. Titans of Monarch size walk in.
+  - The battle recruitment panel is now a compact tabbed tray (Fire support, Call in, Cohorts, Units, Call down) with small tiles instead of one long column.
+  - Weapon effects: the heaviest beam weapons (sunfire, fusion, spinal lance, magma, ember, charge, thermal lance, scorch carronade) hold a sustained beam for 1 to 2 seconds: a layered glow with a white-hot core, heat shimmer, molten spray, screen shake and a glowing scar burned into the ground. Damage is spread over the burn and lands on whatever is under the beam. Under direct control the beam follows the mouse, so you can drag it across a line of enemies. Plasma weapons fire slower glowing balls with sputtering tails and crackling arcs, and burst in a white flash, shockwave rings and scattered droplets.
 
 ### Adding your own units
 

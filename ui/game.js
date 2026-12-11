@@ -285,7 +285,7 @@ function start(th, o = {}) {
   uid = 1;
   const r = rng(o.seed || (th === 'ground' ? 1337 : 4242)), sc = D.scenarios[th];
   if (o.colors) Object.assign(COL, o.colors); else { COL.player = D.factions.player.color; COL.enemy = D.factions.enemy.color; }
-  S = { forms: {}, th, o, camp: !!o.camp, fog: o.fog !== false, over: false, lost: [], killed: 0, time: 0, units: [], fx: [], smokes: [], later: [], queue: [], sel: [], insp: null, groups: {}, targeting: null, paused: false, res: {}, inc: 0, sig: '', pri: null, dc: null, map: null, wx: 'clear', focus: new Map(), mor: { player: 100, enemy: 100 }, cohorts: [], forts: [], craters: [], req: o.camp ? REQ.start : 0, reqMult: o.reqMult || 1, callPend: null, waves: null, hq: { x: 170, y: H - 170 }, ehq: { x: W - 170, y: 170 } };
+  S = { forms: {}, th, o, camp: !!o.camp, fog: o.fog !== false, over: false, lost: [], killed: 0, time: 0, units: [], fx: [], smokes: [], later: [], queue: [], sel: [], insp: null, groups: {}, targeting: null, paused: false, res: {}, inc: 0, sig: '', pri: null, dc: null, map: null, wx: 'clear', focus: new Map(), mor: { player: 100, enemy: 100 }, cohorts: [], forts: [], craters: [], beams: [], burns: [], shake: 0, req: o.camp ? REQ.start : 0, reqMult: o.reqMult || 1, callPend: null, waves: null, hq: { x: 170, y: H - 170 }, ehq: { x: W - 170, y: 170 } };
   D.resources.forEach(x => S.res[x.id] = Math.round(x.start * (o.resMult || 1)));
   const P = [[.27, .62], [.5, .48], [.74, .36], [.36, .22], [.64, .8], [.13, .3], [.87, .7]]; // two flank points on the larger map
   S.points = sc.points.map((n, i) => ({ name: n, tag: 'ABCDEFG'[i], x: P[i][0] * W, y: P[i][1] * H, r: 75, v: i === 0 ? 1 : i === 2 || i === 3 ? -1 : 0, own: i === 0 ? 'player' : i === 2 || i === 3 ? 'enemy' : null }));
@@ -314,7 +314,8 @@ function start(th, o = {}) {
   // fleet support from ships in orbit: battleships give orbital strikes, carriers give air strike runs
   S.mods = o.mods || null; S.air = [];
   // the enemy's air: a strike run or two a battle, more in big fights
-  S.esup = { air: o.camp ? (o.eships >= 3 ? 2 : 1) : 2, art: 2 }; S.eAirT = 70 + Math.random() * 40; S.eArtT = 140 + Math.random() * 60;
+  // the swarm are creatures: no aircraft, no gun lines, no orbital fire
+  S.esup = o.swarm ? { air: 0, art: 0 } : { air: o.camp ? (o.eships >= 3 ? 2 : 1) : 2, art: 2 }; S.eAirT = 70 + Math.random() * 40; S.eArtT = 140 + Math.random() * 60;
   S.sup = { artillery: 3 + (o.artBonus || 0), orbital: S.camp && o.support ? o.support.bomb || 0 : 0, airstrike: S.camp ? (o.support ? o.support.air || 0 : 0) : 2 }; S.supCd = { artillery: 0, orbital: 0, airstrike: 0 };
   S.cap = S.camp ? { player: shipCap(o.ships), enemy: shipCap(o.eships) } : { player: o.cap || BC.quick, enemy: o.cap || BC.quick };
   S.orbit = []; S.eorbit = [];
@@ -366,8 +367,8 @@ function callOrbit(i) {
   if (cmdUsed() + orbCmd(b) > S.cap.player) return log('Command limit reached. Lose or withdraw units first.', 'bad');
   S.orbit.splice(i, 1);
   const t = orbDrop(b), key = b.coh ? b.coh.id + '_' + b.coh.tpl : null;
-  b.us.forEach(rr => S.queue.push({ id: rr.type, t, m: t, rr, pk: key, orb: 1 }));
-  log(`${b.coh && COT[b.coh.tpl] ? COT[b.coh.tpl].name : TYPES[b.us[0].type].name} dropping from orbit. Landing in ${t} s.`);
+  const nm = b.coh && COT[b.coh.tpl] ? COT[b.coh.tpl].name : TYPES[b.us[0].type].name;
+  askLZ(lz => { b.us.forEach(rr => S.queue.push({ id: rr.type, t, m: t, rr, pk: key, orb: 1, lz })); log(`${nm} dropping from orbit${lz ? ' to the landing zone' : ' by your HQ'}. Landing in ${t} s.`); });
   buildReq();
 }
 // move a unit out of anything solid it was placed inside
@@ -477,7 +478,9 @@ function useSlot(i) {
   ready.forEach(u => exec(u, id));
 }
 function applyTarget(w) {
-  const id = S.targeting, ab = AB[id]; endTargeting();
+  const id = S.targeting, ab = AB[id];
+  if (id === 'landzone') { const f = S.lzFn; S.lzFn = null; endTargeting(); const z = lzOf(w); S.fx.push({ k: 'ring', x: z.x, y: z.y, r: 70, c: '#45c8d8', t: 1.2, m: 1.2 }); return f && f(z); }
+  endTargeting();
   if (id === 'callin') return callIn(S.callPend, w);
   if (ab && ab.support) return fireSupport(id, w);
   if (id === 'attack') {
@@ -641,7 +644,14 @@ function fireSupport(id, w) {
   S.fx.push({ k: 'tgt', x: w.x, y: w.y, r: ab.len / 2, t: 2, m: 2 });
   jetRun('player', w, ab);
 }
-function endTargeting() { S.targeting = null; document.body.classList.remove('targeting'); }
+function endTargeting() { S.targeting = null; document.body.classList.remove('targeting'); if (S.lzFn) { const f = S.lzFn; S.lzFn = null; f(null); } }
+// reinforcements: the player picks a landing zone anywhere on the map; Esc (or another order) lands them by the HQ
+function askLZ(fn) {
+  if (S.lzFn) endTargeting();
+  if (S.o.auto) return fn(null);
+  S.lzFn = fn; S.targeting = 'landzone'; document.body.classList.add('targeting');
+}
+const lzOf = w => w ? { x: clamp(w.x, 60, W - 60), y: clamp(w.y, 60, H - 60) } : null;
 
 // ---------- craters: shelling scars the ground, and infantry shelter in the holes ----------
 function crater(x, y, r) {
@@ -787,7 +797,7 @@ function callUnit(id) {
   const t = TYPES[id]; if (!t) return;
   if (!canCall(t)) return log(cmdUsed() + t.cmd > S.cap.player ? 'Command limit reached.' : 'Not enough requisition.', 'bad');
   // attacking: you pick a landing zone and a gunship flies the unit in; defending: it drops near your HQ
-  if (S.role === 'attack') { S.callPend = id; S.targeting = 'callin'; document.body.classList.add('targeting'); return; }
+  if (!S.o.auto) { S.callPend = id; S.targeting = 'callin'; document.body.classList.add('targeting'); return; }
   S.req -= reqCost(t);
   S.queue.push({ id, t: 7, m: 7, orb: 1, temp: 1 }); log(`${t.name} called in. Dropship landing by the HQ in 7 s.`);
 }
@@ -1038,10 +1048,89 @@ function blockOf(u, e) {
   const b = TM.lineBlock(S.map, u.x, u.y, e.x, e.y, e.t.stats.size + 4);
   return b && TM.edge(b.o, u.x, u.y).d > u.t.stats.size + 4 ? b : null; // a building right next to the shooter does not block
 }
+// ---- sustained beams: the heaviest energy weapons hold their beam on for a second or two ----
+// Damage is spread over the burn and lands on whatever is under the beam's end. Under direct control the beam's end
+// follows the mouse, so you can drag it across a line of enemies. Look: layered additive glow (wide haze, coloured body,
+// white-hot core), a flickering wavy path, muzzle flare, a molten splash where it lands and a glowing scar left on the ground.
+const SUS = { sunfire_cannon: 2, fusion_cannon: 1.7, spinal_lance: 1.8, magma_lance: 1.6, ember_lance: 1.3, charge_cannon: 1.2, thermal_lance: 1, scorch_carronade: .9 };
+const susOf = w => w && w.shots === 1 && SUS[WID.get(w)];
+const BEAMK = 1.1; // a beam held on target lands a little more than one shot's damage, for the risk of the long burn
+function startBeam(u, m, e, pt, bonus) {
+  const w = m.w, dur = susOf(w), P = fxpOf(u, w);
+  if (S.beams.some(b => b.u === u && b.m === m)) return;
+  const miss = e ? clamp(1 - (WR.baseHit + w.acc[1] + e.t.stats.size * WR.sizeBonus + bonus), 0, .8) : 0, ma = Math.random() * 6.283, md = miss * (60 + Math.random() * 60);
+  const st = e ? { x: e.x + Math.cos(ma) * md, y: e.y + Math.sin(ma) * md } : { x: pt.x, y: pt.y };
+  S.beams.push({ u, m, w, P, e, pt, x: st.x, y: st.y, t: 0, dur, tick: 0, man: u === S.dc, sd: Math.random() * 1e3 });
+  spend(u, m); m.rl = Math.max(m.rl, dur + .4);
+  const o = muzzle(u, m); S.fx.push({ k: 'flash', x: o.x, y: o.y, a: Math.atan2(st.y - o.y, st.x - o.x), r: 4 + (P.w || 2) * 2, c: P.c, t: .3, m: .3 });
+  shake(1.5 + (P.w || 2) * .4);
+}
+function beamTick(dt) {
+  S.beams = S.beams.filter(b => {
+    const u = b.u, w = b.w; b.t += dt;
+    if (u.hp <= 0 || u.lift || b.t > b.dur + .3) { if (u.hp > 0 && b.ex != null) crater(b.ex, b.ey, 5 + (b.P.w || 2)); return false; }
+    const o = muzzle(u, b.m); b.ox = o.x; b.oy = o.y;
+    let want = b.man && u === S.dc ? toWorld(mouse.x, mouse.y) : b.e && b.e.hp > 0 ? { x: b.e.x, y: b.e.y } : b.pt || { x: b.x, y: b.y };
+    const rd = Math.hypot(want.x - u.x, want.y - u.y), mx = w.range[1] + 30; if (rd > mx) want = { x: u.x + (want.x - u.x) / rd * mx, y: u.y + (want.y - u.y) / rd * mx };
+    const dx = want.x - b.x, dy = want.y - b.y, dd = Math.hypot(dx, dy), sp = (b.man ? 560 : 230) * dt;
+    if (dd > sp) { b.x += dx / dd * sp; b.y += dy / dd * sp; } else { b.x = want.x; b.y = want.y; }
+    let ex = b.x, ey = b.y, blk = null;
+    if (S.map && !big(u)) { blk = TM.lineBlock(S.map, o.x, o.y, ex, ey, 0); if (blk) { ex = blk.x; ey = blk.y; } }
+    b.ex = ex; b.ey = ey;
+    if (b.t < .2 || b.t > b.dur) return true; // warm-up and fade: no damage
+    if ((b.tick -= dt) <= 0) {
+      b.tick = .1;
+      const dmg = w.dmg * BEAMK / ((b.dur - .2) / .1), R = 10 + (b.P.w || 2) * 1.6 + (w.traits.blast || 0) * .3;
+      for (const e of S.units) if (e.team !== u.team && e.hp > 0 && !e.t.fly && !e.under && !e.lift && Math.hypot(e.x - ex, e.y - ey) < R + e.t.stats.size) hitUnit(e, w, dmg, u, Math.hypot(e.x - u.x, e.y - u.y));
+      if (S.map) { if (blk) hitObj(blk.o, w, u, .35); for (const ob of TM.near(S.map, ex, ey, R)) if (!ob.dead && ob !== (blk && blk.o) && TM.edge(ob, ex, ey).d < R * .6) hitObj(ob, w, u, .2); }
+      for (const f of S.forts) if (!f.dead && f.k === 'bunker' && Math.hypot(f.x - ex, f.y - ey) < R + 14) { f.hp -= dmg * .5; if (f.hp <= 0) breakBunker(f); }
+      if (S.burns.length < 500) S.burns.push({ x: ex + (Math.random() - .5) * 4, y: ey + (Math.random() - .5) * 4, r: R * (.5 + Math.random() * .3), t: 9, m: 9 });
+      S.fx.push({ k: 'imp', st: 'melt', x: ex, y: ey, a: Math.atan2(ey - o.y, ex - o.x), c: b.P.c, r: 4 + (b.P.w || 2), t: .45, m: .45, sd: Math.random() * 1e3 });
+      if (Math.random() < .5) S.fx.push({ k: 'puff', x: ex + (Math.random() - .5) * 10, y: ey + (Math.random() - .5) * 10, r: 6 + (b.P.w || 2), t: 1.6, m: 1.6, c: '#2e2a27', dy: -6 });
+      shake(.6 + (b.P.w || 2) * .12);
+    }
+    return true;
+  });
+  S.burns = S.burns.filter(b => (b.t -= dt) > 0);
+  S.shake = Math.max(0, (S.shake || 0) - dt * 9);
+}
+function shake(k) { if (S) S.shake = Math.min(8, Math.max(S.shake || 0, k)); }
+function drawBurns() {
+  for (const b of S.burns) { const a = b.t / b.m, hot = Math.max(0, (a - .55) / .45);
+    const gr = g.createRadialGradient(b.x, b.y, 0, b.x, b.y, b.r); gr.addColorStop(0, `rgba(${Math.round(30 + 225 * hot)},${Math.round(20 + 120 * hot)},${Math.round(10 + 30 * hot)},${.55 * a + .2 * hot})`); gr.addColorStop(1, 'rgba(10,6,4,0)');
+    g.fillStyle = gr; g.beginPath(); g.arc(b.x, b.y, b.r, 0, 7); g.fill(); }
+}
+function drawBeams() {
+  if (!S.beams.length) return;
+  g.save(); g.globalCompositeOperation = 'lighter'; g.lineCap = 'round'; g.lineJoin = 'round';
+  for (const b of S.beams) {
+    if (b.ex == null || (!b.u.vis && b.u.team !== 'player')) continue;
+    const P = b.P, W = (P.w || 2) * 1.2, x1 = b.ox, y1 = b.oy, x2 = b.ex, y2 = b.ey, dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy) || 1, nx = -dy / len, ny = dx / len;
+    const warm = b.t < .2, fade = b.t > b.dur ? Math.max(0, 1 - (b.t - b.dur) / .3) : 1, k = warm ? b.t / .2 : fade, n = Math.max(6, Math.round(len / 14));
+    const path = (amp, ph) => { g.beginPath(); g.moveTo(x1, y1); for (let i = 1; i <= n; i++) { const t = i / n, j = i < n ? Math.sin(t * 19 + S.time * 47 + b.sd + ph) * amp * Math.sin(t * Math.PI) : 0; g.lineTo(x1 + dx * t + nx * j, y1 + dy * t + ny * j); } };
+    if (warm) { g.globalAlpha = .55 * k; g.strokeStyle = P.c; g.lineWidth = 1; path(0, 0); g.stroke(); }
+    else {
+      const fl = .85 + Math.random() * .3;
+      g.globalAlpha = .1 * k; g.strokeStyle = P.c; g.lineWidth = W * 11 * fl; path(W * .5, 0); g.stroke();                       // wide haze
+      g.globalAlpha = .32 * k; g.lineWidth = W * 5 * fl; path(W * .35, 1); g.stroke();                                               // coloured body
+      g.globalAlpha = .85 * k; g.strokeStyle = P.c2 || '#fff'; g.lineWidth = W * 2.2 * fl * k; path(W * .2, 2); g.stroke();          // hot band
+      g.globalAlpha = k; g.strokeStyle = '#ffffff'; g.lineWidth = Math.max(1, W * .8 * k); path(W * .1, 3); g.stroke();             // white core
+      g.globalAlpha = .18 * k; g.strokeStyle = P.c; g.lineWidth = 1;                                                                  // heat shimmer
+      for (const s of [-1, 1]) { g.beginPath(); for (let i = 0; i <= n; i++) { const t = i / n, j = (s * W * 3 + Math.sin(t * 31 - S.time * 23 + s) * W) * Math.sin(t * Math.PI); i ? g.lineTo(x1 + dx * t + nx * j, y1 + dy * t + ny * j) : g.moveTo(x1, y1); } g.stroke(); }
+      g.globalAlpha = .9 * k; g.strokeStyle = P.c2 || '#fff'; g.lineWidth = 1.1; const ba = Math.atan2(-dy, -dx);              // molten spray off the impact
+      for (let i = 0; i < 7; i++) { const an = ba + (Math.random() - .5) * 2.4, l = W * (2 + Math.random() * 5); g.beginPath(); g.moveTo(x2, y2); g.lineTo(x2 + Math.cos(an) * l, y2 + Math.sin(an) * l); g.stroke(); }
+    }
+    const glow = (x, y, r) => { const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, '#ffffff'); gr.addColorStop(.3, P.c2 || '#fff'); gr.addColorStop(.6, P.c); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.globalAlpha = .9 * k; g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
+    glow(x1, y1, W * (warm ? 2 + 3 * k : 4.2) * (.9 + Math.random() * .2));
+    if (!warm) glow(x2, y2, W * 6.5 * (.85 + Math.random() * .3));
+  }
+  g.restore(); g.globalAlpha = 1;
+}
 // holding ground (see stepUnit): how much a dug-in unit gains
 const HOLD = { after: 10, sight: .6, reveal: 3, ambushAcc: .25, ambushDmg: 1.5, crit: .15 };
 function fireWeapon(u, m, e, bonus = 0) {
   const w = m.w, d = dist(u, e) - e.t.stats.size, M = S.map;
+  if (susOf(m.w)) return startBeam(u, m, e, null, bonus);
   u.firedT = S.time; if (u.ambush && u.ambEnd == null) u.ambEnd = S.time + .25; const amb = u.ambush && S.time <= u.ambEnd; if (u.ambush && !amb) u.ambush = false; if (amb) bonus += HOLD.ambushAcc;
   const coT = u.co && u.co.tgt === e;
   let acc = WR.baseHit + (d <= w.range[0] ? w.acc[0] : w.acc[1]) + e.t.stats.size * WR.sizeBonus - (u.crit.head ? .2 : 0) + bonus + accB(u) + (coT && coB(u, 'wall') ? .1 : 0) + (coB(u, 'pack') && d > w.range[0] ? .15 : 0);
@@ -1118,7 +1207,7 @@ function shotFX1(u, m, x2, y2, col, i, gat) {
   const w = m.w, P = fxpOf(u, w), o = muzzle(u, m), ang = Math.atan2(y2 - o.y, x2 - o.x);
   if (w.traits.melee || P.melee) { const st = P.melee || 'blade'; S.fx.push({ k: 'slash', st, x: x2, y: y2, a: Math.atan2(y2 - u.y, x2 - u.x), r: u.t.stats.size * (P.big ? .85 : .7), c: P.c || '#fff', t: st === 'fist' || st === 'spike' ? .35 : .28, m: st === 'fist' || st === 'spike' ? .35 : .28 }); if (st === 'fist' || P.big) S.fx.push({ k: 'puff', x: x2, y: y2, r: 5, t: .6, m: .6, c: '#9a8f80', dy: -3 }); return; }
   const d = Math.hypot(x2 - o.x, y2 - o.y), st = P.s;
-  let life = (st === 'beam' ? .3 : st === 'missile' ? Math.min(1.1, .3 + d / 650) : st === 'lob' ? Math.min(1.4, .5 + d / 700) : st === 'flame' ? .35 : st === 'bolt' ? Math.min(.6, .12 + d / 900) : st === 'shell' ? Math.min(.45, .08 + d / 1400) : Math.min(.18, .05 + d / 2600) * (gat ? 1.5 : 1));
+  let life = (st === 'beam' ? .3 : st === 'missile' ? Math.min(1.1, .3 + d / 650) : st === 'lob' ? Math.min(1.4, .5 + d / 700) : st === 'flame' ? .35 : st === 'bolt' ? Math.min(1.1, .22 + d / (P.trail ? 560 : 800)) : st === 'shell' ? Math.min(.45, .08 + d / 1400) : Math.min(.18, .05 + d / 2600) * (gat ? 1.5 : 1));
   if (st === 'beam' && P.life) life = P.life;
   S.fx.push({ k: 'tr', P, x1: o.x, y1: o.y, x2, y2, c: P.c, t: life, m: life, sd: Math.random() * 1e3 });
   const fr = (st === 'beam' ? 3 + w.dmg / 60 : 2.5 + Math.sqrt(w.dmg) * .5) * (gat ? .8 : i ? .85 : 1);
@@ -1127,10 +1216,12 @@ function shotFX1(u, m, x2, y2, col, i, gat) {
   if (st === 'missile' || st === 'lob' || (st === 'shell' && w.dmg >= 150)) S.fx.push({ k: 'puff', x: o.x, y: o.y, r: 3 + w.dmg / 80, t: .8, m: .8, c: '#8d8a84', dy: -4 });
   // the hit itself, when the shot arrives
   const imp = P.imp || 'spark', arrive = st === 'beam' ? .02 : life * (st === 'tracer' || st === 'twin' || st === 'shell' ? .85 : .95);
-  if (imp !== 'none' && S.fx.length < 350 && (!gat || Math.random() < .5)) S.later.push({ t: arrive, fn: () => S.fx.push({ k: 'imp', st: imp, x: x2, y: y2, a: ang, c: P.c, r: 3 + Math.sqrt(w.dmg) * .45, t: imp === 'quake' || imp === 'melt' ? .7 : .4, m: imp === 'quake' || imp === 'melt' ? .7 : .4, sd: Math.random() * 1e3 }) });
+  const bigP = imp === 'plasma' && P.trail;
+  if (imp !== 'none' && S.fx.length < 350 && (!gat || Math.random() < .5)) S.later.push({ t: arrive, fn: () => { S.fx.push({ k: 'imp', st: imp, big: bigP, x: x2, y: y2, a: ang, c: P.c, r: (3 + Math.sqrt(w.dmg) * .45) * (bigP ? 1.6 : 1), t: bigP ? 1 : imp === 'quake' || imp === 'melt' ? .7 : .4, m: bigP ? 1 : imp === 'quake' || imp === 'melt' ? .7 : .4, sd: Math.random() * 1e3 }); if (bigP) { shake(2.5); if (S.burns.length < 500) S.burns.push({ x: x2, y: y2, r: 10 + Math.sqrt(w.dmg) * .6, t: 7, m: 7 }); } } });
 }
 function fireAtPoint(u, m, P) {
   const w = m.w;
+  if (susOf(w)) return startBeam(u, m, null, P, 0);
   let e = null, bd = 1e9;
   for (const o of S.units) if (o.team !== u.team && o.hp > 0 && (o.vis || u.team !== 'player')) { const d = dist(o, P); if (d < o.t.stats.size + 14 && d < bd) { bd = d; e = o; } }
   if (e && dist(u, e) - e.t.stats.size <= w.range[1]) return fireWeapon(u, m, e, .1);
@@ -1384,8 +1475,7 @@ function deployPkg(i) {
   if (!D.resources.every(r => S.res[r.id] >= (cost[r.id] || 0))) return log('Not enough resources.', 'bad');
   D.resources.forEach(r => S.res[r.id] -= cost[r.id] || 0);
   const key = 'pk' + coSeq++ + '_' + pk.tpl, t = pkgBuild(pk);
-  pk.units.forEach(id => S.queue.push({ id, t, m: t, pk: key }));
-  log(`${COT[pk.tpl].name} requested. Arriving in ${t} s.`);
+  askLZ(lz => { pk.units.forEach(id => S.queue.push({ id, t, m: t, pk: key, lz })); log(`${COT[pk.tpl].name} requested. ${lz ? 'Dropping on the landing zone' : 'Arriving'} in ${t} s.`); });
 }
 // ---------- AI (used by the enemy; also by the player side in test autoplay) ----------
 function aiState(team, mult) { return { team, mult, wave: 28 + Math.random() * 10, buy: 20, res: Object.fromEntries(D.resources.map(x => [x.id, x.start * .6 * mult])), think: 0 }; }
@@ -1524,6 +1614,7 @@ function aiBuy(team, mine, foes) {
   aiSpawn(team, t);
 }
 function update(dt) {
+  beamTick(dt);
   S.time += dt;
   S.inc += dt;
   while (S.inc >= 1) { S.inc -= 1; if (S.camp) S.req += reqRate(); const own = S.points.filter(p => p.own === 'player').length; D.resources.forEach(x => S.res[x.id] += (x.base + x.perPoint * own) * (S.role === 'attack' ? ROLE.attRes : 1)); }
@@ -1531,14 +1622,14 @@ function update(dt) {
   const pks = {};
   S.queue = S.queue.filter(q => {
     // walkers and anything dropped from orbit come down by dropship, launched so they touch down on time
-    const air = q.orb || (isWalkerT(TYPES[q.id]) && TYPES[q.id].stats.size < 45);
+    const air = (q.orb || q.lz || isWalkerT(TYPES[q.id])) && TYPES[q.id].stats.size < 45;
     if (q.t > (air ? 2.9 : 0)) return true;
-    const lx = S.hq.x + 110 + Math.random() * 160, ly = S.hq.y - 110 - Math.random() * 160;
+    const lx = q.lz ? q.lz.x + (Math.random() - .5) * 90 : S.hq.x + 110 + Math.random() * 160, ly = q.lz ? q.lz.y + (Math.random() - .5) * 90 : S.hq.y - 110 - Math.random() * 160;
     const u = mk(q.id, 'player', air ? lx : S.hq.x + (Math.random() - .5) * 60, air ? ly : S.hq.y + (Math.random() - .5) * 60);
-    if (u) { if (q.rr) applyRR(u, q.rr); if (q.temp) u.temp = 1; unstick(u); u.tx = S.hq.x + 160 + Math.random() * 80; u.ty = S.hq.y - 160 - Math.random() * 80; if (air) dropUnit(u, u.x, u.y); if (q.pk) { (pks[q.pk] = pks[q.pk] || []).push(u); if (q.orb) pks[q.pk].orb = 1; } else log(`${u.t.name} has ${q.orb ? 'landed' : 'arrived'}.`, 'good'); }
+    if (u) { if (q.rr) applyRR(u, q.rr); if (q.temp) u.temp = 1; unstick(u); u.tx = q.lz ? u.x : S.hq.x + 160 + Math.random() * 80; u.ty = q.lz ? u.y : S.hq.y - 160 - Math.random() * 80; if (air) dropUnit(u, u.x, u.y); if (q.pk) { (pks[q.pk] = pks[q.pk] || []).push(u); if (q.orb) pks[q.pk].orb = 1; if (q.lz) pks[q.pk].lz = q.lz; } else log(`${u.t.name} has ${q.orb ? 'landed' : 'arrived'}.`, 'good'); }
     return false;
   });
-  for (const k in pks) { const us = pks[k], co = formCohort(us, k.split('_')[1], true); if (co && us.orb) co.key = k.split('_')[0]; if (co) { log(`${co.tpl.name} has arrived.`, 'good'); orderMove(us, S.hq.x + 220, S.hq.y - 220); const g = [1, 2, 3, 4, 5].find(n => !(S.groups[n] || []).length); if (g) { S.groups[g] = us.slice(); log(`${co.tpl.name} set as group ${g}.`); } } }
+  for (const k in pks) { const us = pks[k], co = formCohort(us, k.split('_')[1], true); if (co && us.orb) co.key = k.split('_')[0]; if (co) { log(`${co.tpl.name} has arrived.`, 'good'); if (us.lz) orderMove(us, us.lz.x, us.lz.y); else orderMove(us, S.hq.x + 220, S.hq.y - 220); const g = [1, 2, 3, 4, 5].find(n => !(S.groups[n] || []).length); if (g) { S.groups[g] = us.slice(); log(`${co.tpl.name} set as group ${g}.`); } } }
   // weather can turn during a long battle
   if (S.map && S.time > S.wxNext) { S.wxNext = S.time + 240 + Math.random() * 240; const n = TM.rollWeather(S.map.biome); if (n !== S.wx) { S.wx = n; log(`The weather turns: ${TM.WEATHER[n].name}.`); $('thName').textContent = (S.o.title || D.scenarios[S.th].name) + ` · ${S.map.name} · ${TM.WEATHER[n].name}`; } }
   // who can see whom (weather shortens sight)
@@ -1873,11 +1964,14 @@ function drawShot(f, a) {
       g.strokeStyle = P.c2 || '#fff'; g.lineWidth = Math.max(.6, W * .6 * a); path(); g.stroke();
       if (P.rings) for (let k = 1; k <= P.rings; k++) { const [x, y] = L(k / (P.rings + 1)); g.globalAlpha = a * .7; g.strokeStyle = P.c; g.lineWidth = .7; g.beginPath(); g.ellipse(x + ox, y + oy, W * 1.2 + p * 3, W * 2.6 + p * 5, Math.atan2(dy, dx), 0, 7); g.stroke(); }
     }
-  } else if (st === 'bolt') { // plasma: a glowing ball with a fading tail
-    const [hx, hy] = L(Math.min(1, p * 1.05)), r = P.r || 2;
-    if (P.trail) { const [tx, ty] = L(Math.max(0, p - .25)); line(tx, ty, hx, hy, P.c, r * 1.4, .35); }
-    const gr = g.createRadialGradient(hx, hy, 0, hx, hy, r * 2.4); gr.addColorStop(0, P.c2 || '#fff'); gr.addColorStop(.35, P.c); gr.addColorStop(1, 'rgba(0,0,0,0)');
-    g.globalAlpha = 1; g.fillStyle = gr; g.beginPath(); g.arc(hx, hy, r * 2.4, 0, 7); g.fill();
+  } else if (st === 'bolt') { // plasma: a seething ball of star-stuff with a sputtering tail and crackling arcs
+    const q = Math.min(1, p * 1.05), [hx, hy] = L(q), r = (P.r || 2) * (P.trail ? 1.7 : 1.2) * (.9 + Math.random() * .2);
+    g.save(); g.globalCompositeOperation = 'lighter';
+    for (let k = 1; k <= 12; k++) { const t = q - k * .022 * (P.trail ? 1 : .6); if (t < 0) break; const [x, y] = L(t), j = Math.sin(f.sd + k * 1.7 + S.time * 30) * r * .5 * (k / 12); dot(x + nx * j, y + ny * j, r * (1 - k / 14), P.c, .3 * (1 - k / 12)); }
+    let gr = g.createRadialGradient(hx, hy, 0, hx, hy, r * 4.5); gr.addColorStop(0, P.c); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.globalAlpha = .45; g.fillStyle = gr; g.beginPath(); g.arc(hx, hy, r * 4.5, 0, 7); g.fill();
+    gr = g.createRadialGradient(hx, hy, 0, hx, hy, r * 1.7); gr.addColorStop(0, '#ffffff'); gr.addColorStop(.45, P.c2 || '#fff'); gr.addColorStop(1, P.c); g.globalAlpha = 1; g.fillStyle = gr; g.beginPath(); g.arc(hx, hy, r * 1.5, 0, 7); g.fill();
+    if (P.trail) { g.strokeStyle = P.c2 || '#fff'; g.lineWidth = .7; g.globalAlpha = .8; for (let k = 0; k < 3; k++) { let x = hx, y = hy, an = Math.random() * 6.283; g.beginPath(); g.moveTo(x, y); for (let j = 0; j < 3; j++) { an += (Math.random() - .5) * 1.4; x += Math.cos(an) * r * .9; y += Math.sin(an) * r * .9; g.lineTo(x, y); } g.stroke(); } }
+    g.restore();
   } else if (st === 'flame') {
     const [hx, hy] = L(Math.min(1, p * 1.4)), cs = P.cols || ['#ffe08a', '#ff9a3c', '#c2410c'];
     for (let i = 0; i < 3; i++) { g.globalAlpha = a * (.5 - i * .12); g.strokeStyle = cs[i]; g.lineWidth = (3 + i * 3) * W; g.beginPath(); g.moveTo(f.x1, f.y1); g.lineTo(hx + nx * Math.sin(S.time * 30 + i) * 2, hy + ny * Math.sin(S.time * 30 + i) * 2); g.stroke(); }
@@ -1926,7 +2020,12 @@ function drawImpact(f, a) {
     case 'dust': g.globalAlpha = a * .5; g.fillStyle = '#a3967f'; for (let k = 0; k < 3; k++) { g.beginPath(); g.arc(f.x + Math.cos(f.sd + k * 2) * r * .5 * p, f.y + Math.sin(f.sd + k * 2) * r * .5 * p, r * (.4 + p * .5), 0, 7); g.fill(); } g.globalAlpha = a; g.fillStyle = '#ffd9a0'; g.beginPath(); g.arc(f.x, f.y, r * .35 * a, 0, 7); g.fill(); break;
     case 'scorch': { g.globalAlpha = a; const gr = g.createRadialGradient(f.x, f.y, 0, f.x, f.y, r); gr.addColorStop(0, '#fff'); gr.addColorStop(.4, f.c); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.beginPath(); g.arc(f.x, f.y, r, 0, 7); g.fill(); break; }
     case 'arcs': g.strokeStyle = f.c; g.lineWidth = 1; g.globalAlpha = a; for (let k = 0; k < 3; k++) { let x = f.x, y = f.y; g.beginPath(); g.moveTo(x, y); for (let j = 0; j < 4; j++) { x += (Math.random() - .5) * r * 1.2; y += (Math.random() - .5) * r * 1.2; g.lineTo(x, y); } g.stroke(); } break;
-    case 'plasma': { g.globalAlpha = a; const R = r * (1 + p); const gr = g.createRadialGradient(f.x, f.y, 0, f.x, f.y, R); gr.addColorStop(0, '#f0fdff'); gr.addColorStop(.5, f.c); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.beginPath(); g.arc(f.x, f.y, R, 0, 7); g.fill(); break; }
+    case 'plasma': { g.save(); g.globalCompositeOperation = 'lighter';
+      if (f.big) { if (p < .25) { g.globalAlpha = 1 - p * 4; g.fillStyle = '#ffffff'; g.beginPath(); g.arc(f.x, f.y, r * (1.5 + p * 6), 0, 7); g.fill(); }
+        g.globalAlpha = a * .9; g.strokeStyle = f.c; g.lineWidth = 3 * a + .5; g.beginPath(); g.arc(f.x, f.y, r * (1 + p * 5), 0, 7); g.stroke();
+        g.globalAlpha = a * .5; g.lineWidth = 1; g.beginPath(); g.arc(f.x, f.y, r * (.6 + p * 3.2), 0, 7); g.stroke();
+        g.fillStyle = '#e8fbff'; for (let k = 0; k < 8; k++) { const an = f.sd + k * .785, d = r * (.5 + p * 4); g.globalAlpha = a; g.beginPath(); g.arc(f.x + Math.cos(an) * d, f.y + Math.sin(an) * d, 1.2 * a + .3, 0, 7); g.fill(); } }
+      g.globalAlpha = a; const R = r * (1 + p * (f.big ? 1.6 : 1)); const gr = g.createRadialGradient(f.x, f.y, 0, f.x, f.y, R); gr.addColorStop(0, '#f0fdff'); gr.addColorStop(.5, f.c); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.beginPath(); g.arc(f.x, f.y, R, 0, 7); g.fill(); g.restore(); break; }
     case 'melt': { g.globalAlpha = a; const R = r * (1.2 + p * .8); const gr = g.createRadialGradient(f.x, f.y, 0, f.x, f.y, R); gr.addColorStop(0, '#fffbe0'); gr.addColorStop(.3, f.c); gr.addColorStop(.7, 'rgba(120,30,10,.5)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.beginPath(); g.arc(f.x, f.y, R, 0, 7); g.fill(); break; }
     case 'quake': g.globalAlpha = a * .8; g.strokeStyle = '#d9c7a0'; g.lineWidth = 2; g.beginPath(); g.arc(f.x, f.y, r * (1 + p * 3), 0, 7); g.stroke(); g.globalAlpha = a * .4; g.lineWidth = 1; g.beginPath(); g.arc(f.x, f.y, r * (.5 + p * 2), 0, 7); g.stroke(); break;
     case 'boom': g.globalAlpha = a; g.fillStyle = '#ffd27a'; g.beginPath(); g.arc(f.x, f.y, r * (.5 + p * .5), 0, 7); g.fill(); break;
@@ -1978,7 +2077,7 @@ let hover = null;
 function render() {
   g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#000'; g.fillRect(0, 0, cv.width, cv.height);
   if (!S) return;
-  const z = view.z * dpr; g.setTransform(z, 0, 0, z, -view.x * z, -view.y * z);
+  const z = view.z * dpr, sk = S.shake || 0, sx = (Math.random() - .5) * sk, sy = (Math.random() - .5) * sk; g.setTransform(z, 0, 0, z, (-view.x + sx) * z, (-view.y + sy) * z);
   g.drawImage(S.ter, 0, 0);
   if (S.map) { if (S.map.dirty && (S.map.drawnAt || 0) < performance.now() - 200) { TM.drawObjs(S.map); S.map.drawnAt = performance.now(); } g.drawImage(S.map.layer, 0, 0); }
   g.strokeStyle = '#45c8d855'; g.lineWidth = 2; g.strokeRect(0, 0, W, H);
@@ -2025,6 +2124,7 @@ function render() {
     const tx = co.lead.x, ty = co.lead.y + co.lead.t.stats.size + 12, tw = g.measureText(co.tpl.short).width + 8;
     g.fillStyle = '#0b1116cc'; g.fillRect(tx - tw / 2, ty - 7, tw, 14); g.fillStyle = c; g.fillText(co.tpl.short, tx, ty + .5); g.globalAlpha = 1;
   }
+  drawBurns();
   for (const u of S.units) if (u.vis && !u.lift && !u.t.fly) drawUnit(u, selSet.has(u) || u === S.insp);
   // a carried walker hangs below its dropship, drawn lifted off the ground
   for (const c of S.air) if (c.carry && c.carry.lift === c && (c.team === 'player' || c.carry.vis)) { const u = c.carry; g.save(); g.translate(0, -c.alt * 60 + 10); drawUnit(u, selSet.has(u)); g.restore(); }
@@ -2059,6 +2159,7 @@ function render() {
     else if (f.k === 'tgt') { g.globalAlpha = .5 + .3 * Math.sin(S.time * 14); g.strokeStyle = '#ff9a4e'; g.lineWidth = 2; g.setLineDash([10, 6]); g.beginPath(); g.arc(f.x, f.y, f.r, 0, 7); g.stroke(); g.setLineDash([]); }
     g.globalAlpha = 1;
   }
+  drawBeams();
   for (const c of S.air) drawCraft(g, c);
   // gunships are units you control, drawn in the air with their selection ring on the ground below
   for (const u of S.units) if (u.t.fly && (u.vis || u.team === 'player')) {
@@ -2102,26 +2203,40 @@ function buildRes() {
 }
 const costHTML = c => D.resources.filter(r => c[r.id]).map(r => `<span style="color:${esc(r.color)}">${c[r.id]}</span>`).join('');
 const canAfford = t => D.resources.every(r => S.res[r.id] >= (t.cost[r.id] || 0)) && cmdUsed() + t.cmd <= S.cap.player;
-function buildReq() {
+function buildReq() { buildReqRaw(); reqTabs(); }
+// the reinforcement panel is split into tabs (support, call-ins, cohorts, units, orbit) and shows compact tiles
+function reqTabs() {
+  const L = $('reqList'), kids = [...L.children], groups = []; let cur = null;
+  for (const k of kids) { if (k.classList.contains('rsec')) { cur = { name: k.textContent.trim(), els: [] }; groups.push(cur); k.remove(); } else if (cur) cur.els.push(k); }
+  if (!groups.length) return;
+  if (!groups.some(g => g.name === S.reqTab)) S.reqTab = groups[groups.length - 1].name;
+  const bar = document.createElement('div'); bar.className = 'rtabs';
+  bar.innerHTML = groups.map(g => `<button class="rtab${g.name === S.reqTab ? ' on' : ''}" data-rtab="${esc(g.name)}">${esc(g.name)}<small>${g.els.filter(e => e.matches('button')).length || g.els.reduce((a, e) => a + e.querySelectorAll('button').length, 0) || ''}</small></button>`).join('');
+  L.insertBefore(bar, groups[0].els[0] || null);
+  const body = document.createElement('div'); body.className = 'rbody';
+  groups.forEach(g => { const box = document.createElement('div'); box.className = 'rgrp' + (g.els.some(e => e.classList.contains('ru')) ? ' tiles' : ''); box.hidden = g.name !== S.reqTab; g.els.forEach(e => box.appendChild(e)); body.appendChild(box); });
+  L.appendChild(body);
+}
+function buildReqRaw() {
   $('reqHead').firstChild.textContent = S.camp ? 'Reinforcements ' : 'Requisition ';
   const SK = ['artillery', 'orbital', 'airstrike'].filter(k => S.sup[k] > 0 || S.supCd[k] > 0);
   const wv = S.waves && S.waves.i < S.waves.groups.length ? `<div class="sup wv"><button class="btn" data-wave="go">${S.waves.prep > 0 ? 'Start the first wave now' : 'Call the next wave now (+60 requisition)'}</button></div>` : '';
-  const calls = S.camp ? `<div class="rsec">Call in · requisition</div>` + callable().map(t => `<button class="ru" data-call="${esc(t.id)}" data-tip="call:${esc(t.id)}">${portrait(t, 'player')}<span><span class="n">${esc(t.name)}</span><span class="c"><span style="color:#f0c75e">${reqCost(t)} req</span><span>⌘${t.cmd}</span></span></span></button>`).join('') : '';
+  const calls = S.camp ? `<div class="rsec">Call in</div>` + callable().map(t => `<button class="ru" data-call="${esc(t.id)}" data-tip="call:${esc(t.id)}">${portrait(t, 'player')}<span><span class="n">${esc(t.name)}</span><span class="c"><span style="color:#f0c75e">${reqCost(t)} req</span><span>⌘${t.cmd}</span></span></span></button>`).join('') : '';
   const sup = wv + (SK.length ? `<div class="rsec">Fire support</div><div class="sup">${SK.map(k => `<button class="btn" data-sup="${k}" data-tip="ab:${k}" ${supportReady(k) ? '' : 'disabled'}><span>${AB[k].name}</span><b>${S.sup[k]} left${S.supCd[k] > 0 ? ' · ' + Math.ceil(S.supCd[k]) + ' s' : ''}</b></button>`).join('')}</div>` : '');
   if (S.camp) {
     $('reqList').innerHTML = sup + calls + (S.orbit.length ? `<div class="rsec">Call down</div>` + S.orbit.map((b, i) => { const tp = b.coh && COT[b.coh.tpl], hp = Math.round(b.us.reduce((a, rr) => a + (rr.hp ?? 1), 0) / b.us.length * 100);
       return `<button class="ru${tp ? ' pk' : ''}" data-orb="${i}" data-tip="orb:${i}">${tp ? `<span class="pkp">${b.us.map(rr => portrait(TYPES[rr.type], 'player', rr.paint)).join('')}</span>` : portrait(TYPES[b.us[0].type], 'player', b.us[0].paint)}<span><span class="n">${esc(tp ? tp.name : TYPES[b.us[0].type].name)}</span><span class="c"><span>${hp}%</span><span>${orbDrop(b)} s</span><span>⌘${orbCmd(b)}</span></span></span></button>`; }).join('')
-      : `<p class="dim orbn">Your whole force is on the ground. In a conquest you fight with what your ships brought: units over your command cap of ${S.cap.player} (more ships at the battle raise it) wait in orbit here and drop in as losses free up command.</p>`);
+      : `<div class="rsec">Call down</div><p class="dim orbn">Your whole force is on the ground. In a conquest you fight with what your ships brought: units over your command cap of ${S.cap.player} (more ships at the battle raise it) wait in orbit here and drop in as losses free up command.</p>`);
     return;
   }
   const pk = S.th === 'ground' && CO.packages.length ? `<div class="rsec">Cohorts</div>` + CO.packages.map((p, i) => { const tp = COT[p.tpl]; return `<button class="ru pk" data-pkg="${i}" data-tip="pkg:${i}"><span class="pkp">${p.units.map(id => portrait(TYPES[id], 'player')).join('')}</span><span><span class="n">${esc(tp.name)}</span><span class="c">${costHTML(pkgCost(p))}<span>⌘${pkgCmd(p)}</span></span></span></button>`; }).join('') + `<div class="rsec">Units</div>` : '';
-  $('reqList').innerHTML = sup + pk + D.units.filter(t => t.theater === S.th).map(t => `<button class="ru" data-buy="${esc(t.id)}" data-tip="unit:${esc(t.id)}">${portrait(t, 'player')}<span><span class="n">${esc(t.name)}</span><span class="c">${costHTML(t.cost)}<span>⌘${t.cmd}</span></span></span></button>`).join('');
+  $('reqList').innerHTML = sup + pk + (pk ? '' : '<div class="rsec">Units</div>') + D.units.filter(t => t.theater === S.th && !t.swarm).map(t => `<button class="ru" data-buy="${esc(t.id)}" data-tip="unit:${esc(t.id)}">${portrait(t, 'player')}<span><span class="n">${esc(t.name)}</span><span class="c">${costHTML(t.cost)}<span>⌘${t.cmd}</span></span></span></button>`).join('');
 }
 function deploy(id) {
   const t = TYPES[id]; if (!S || !t) return;
   if (!canAfford(t)) return log(cmdUsed() + t.cmd > S.cap.player ? 'Command limit reached.' : 'Not enough resources.', 'bad');
   D.resources.forEach(r => S.res[r.id] -= t.cost[r.id] || 0);
-  S.queue.push({ id, t: t.build, m: t.build }); log(`${t.name} requested. Arriving in ${t.build} s.`);
+  askLZ(lz => { S.queue.push({ id, t: t.build, m: t.build, lz }); log(`${t.name} requested. ${lz ? 'Dropping on the landing zone' : 'Arriving'} in ${t.build} s.`); });
 }
 function sortSel() {
   const order = D.units.map(t => t.id);
@@ -2298,6 +2413,7 @@ document.addEventListener('click', e => {
   const t = e.target.closest('button'); if (!t) return;
   if (t.dataset.res && S) { const res = S.result; $('resultOv').hidden = true; S = null; return API.onEnd && API.onEnd(res); }
   if (!S || S.over) return;
+  if (t.dataset.rtab) { S.reqTab = t.dataset.rtab; return buildReq(); }
   if (t.dataset.buy) return deploy(t.dataset.buy);
   if (t.dataset.pkg) return deployPkg(+t.dataset.pkg);
   if (t.dataset.orb) return callOrbit(+t.dataset.orb);
