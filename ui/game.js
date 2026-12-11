@@ -296,6 +296,8 @@ function start(th, o = {}) {
   // and are called down as room frees up; nothing new can be bought mid-battle.
   // command cap: quick battles get a large fixed cap; in a conquest each ship at the battle adds command
   const BC = D.battleCap || { quick: 140, base: 40, perShip: 25, max: 220 }, shipCap = n => Math.min(BC.max, BC.base + BC.perShip * Math.max(1, n || 1));
+  // fleet support from ships in orbit: battleships give orbital strikes, carriers give air strike runs
+  S.sup = { orbital: S.camp && o.support ? o.support.bomb || 0 : 0, airstrike: S.camp && o.support ? o.support.air || 0 : 0 }; S.supCd = { orbital: 0, airstrike: 0 };
   S.cap = S.camp ? { player: shipCap(o.ships), enemy: shipCap(o.eships) } : { player: o.cap || BC.quick, enemy: o.cap || BC.quick };
   S.orbit = []; S.eorbit = [];
   const mine = S.camp ? splitOrbit(all, S.orbit) : all;
@@ -446,6 +448,7 @@ function useSlot(i) {
 }
 function applyTarget(w) {
   const id = S.targeting, ab = AB[id]; endTargeting();
+  if (ab && ab.support) return fireSupport(id, w);
   if (id === 'attack') {
     const hit = S.units.find(e => e.team === 'enemy' && e.vis && dist(e, w) < e.t.stats.size + 6);
     if (hit) { S.sel.forEach(u => { u.tgt = hit; u.tx = null; u.tgo = null; }); return; }
@@ -457,6 +460,31 @@ function applyTarget(w) {
   const u = ready.reduce((b, c) => dist(c, w) < dist(b, w) ? c : b);
   u.pend = { ab: id, x: w.x, y: w.y }; u.tgt = null;
   marker(w.x, w.y, '#ffb36b');
+}
+// a blast that ignores `from`'s team (or hits everyone when from is null)
+function blast(x, y, r, dmg, from) {
+  S.fx.push({ k: 'boom', x, y, r, t: .7, m: .7 });
+  S.units.forEach(e => { if (from && e.team === from) return; const dd = Math.hypot(e.x - x, e.y - y); if (dd > r + e.t.stats.size) return; e.hp -= dmg * (1 - .5 * Math.min(1, dd / r)) * (buff(e, 'shield') ? .5 : 1); e.hitT = S.time; });
+  if (S.map) { const pw = { dmg, pen: 80, traits: { blast: r } }; for (const o of TM.near(S.map, x, y, r)) if (!o.dead && TM.edge(o, x, y).d < r * .8) hitObj(o, pw, null, .6); TM.crater(S.map.ground.getContext('2d'), x, y, r * .2); }
+}
+function supportReady(id) { return S.sup && S.sup[id] > 0 && !(S.supCd[id] > 0); }
+function fireSupport(id, w) {
+  const ab = AB[id]; if (!supportReady(id)) return;
+  S.sup[id]--; S.supCd[id] = ab.cd; S.reqSig = null;
+  if (id === 'orbital') {
+    log(`Orbital strike inbound: ${ab.delay} s. Keep your own units clear.`, 'good');
+    S.fx.push({ k: 'tgt', x: w.x, y: w.y, r: ab.radius, t: ab.delay, m: ab.delay });
+    S.later.push({ t: ab.delay - .4, fn: () => S.fx.push({ k: 'beam', x: w.x, y: w.y, r: ab.radius, t: 1, m: 1 }) });
+    S.later.push({ t: ab.delay, fn: () => { blast(w.x, w.y, ab.radius, ab.dmg, null); for (let i = 0; i < 5; i++) { const a = Math.random() * 6.28, d = Math.random() * ab.radius * .7; S.later.push({ t: .1 + i * .12, fn: () => blast(w.x + Math.cos(a) * d, w.y + Math.sin(a) * d, ab.radius * .35, ab.dmg * .25, null) }); } } });
+    return;
+  }
+  // the aircraft come in from your side of the field and drop a line of bombs across the target
+  const dx = w.x - S.hq.x, dy = w.y - S.hq.y, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L, spd = 900;
+  const x0 = w.x - ux * 1400, y0 = w.y - uy * 1400, x1 = w.x + ux * 900, y1 = w.y + uy * 900, T = 2300 / spd;
+  log('Air strike run inbound.', 'good');
+  S.fx.push({ k: 'tgt', x: w.x, y: w.y, r: ab.len / 2, t: 1400 / spd, m: 1400 / spd });
+  for (const off of [-26, 26]) S.fx.push({ k: 'jet', x0: x0 - uy * off, y0: y0 + ux * off, x1: x1 - uy * off, y1: y1 + ux * off, t: T, m: T });
+  for (let i = 0; i < ab.bombs; i++) { const f = (i / (ab.bombs - 1) - .5) * ab.len, bx = w.x + ux * f + (Math.random() - .5) * 30, by = w.y + uy * f + (Math.random() - .5) * 30; S.later.push({ t: (1400 + f) / spd + .25, fn: () => blast(bx, by, ab.radius, ab.dmg, 'player') }); }
 }
 function endTargeting() { S.targeting = null; document.body.classList.remove('targeting'); }
 
@@ -1110,6 +1138,7 @@ function update(dt) {
   // burning buildings smoke
   if (S.map && (S.smokeT = (S.smokeT || 0) - dt) <= 0) { S.smokeT = .35; for (const o of S.map.objs) if (!o.dead && o.k === 'bld' && o.st === 2 && Math.random() < .5) S.fx.push({ k: 'puff', x: o.x + (Math.random() - .5) * o.w * .5, y: o.y + (Math.random() - .5) * o.h * .5, r: 8 + Math.random() * 10, t: 2.5, m: 2.5, c: '#3b3631', dy: -6 }); }
   S.later = S.later.filter(l => (l.t -= dt) > 0 || (l.fn(), false));
+  if (S.supCd) for (const k in S.supCd) S.supCd[k] = Math.max(0, S.supCd[k] - dt);
   const dead = S.units.filter(u => u.hp <= 0);
   for (const u of dead) {
     S.fx.push({ k: 'boom', x: u.x, y: u.y, r: u.t.stats.size * 2.2, t: .9, m: .9 });
@@ -1511,6 +1540,16 @@ function render() {
     else if (f.k === 'ring') { g.globalAlpha = a; g.strokeStyle = f.c; g.lineWidth = 2; g.beginPath(); g.arc(f.x, f.y, f.r * (1.6 - a * .6), 0, 7); g.stroke(); }
     else if (f.k === 'puff') { g.globalAlpha = a * .55; g.fillStyle = f.c || '#999'; g.beginPath(); g.arc(f.x, f.y + (f.dy || 0) * (f.m - f.t), f.r * (1.6 - a * .6), 0, 7); g.fill(); }
     else if (f.k === 'line') { g.globalAlpha = a; g.strokeStyle = f.c; g.lineWidth = 2; g.beginPath(); g.moveTo(f.x1, f.y1); g.lineTo(f.x2, f.y2); const mx = (f.x1 + f.x2) / 2, my = (f.y1 + f.y2) / 2; g.moveTo(mx, my); g.lineTo(mx + Math.cos(f.f) * 24, my + Math.sin(f.f) * 24); g.stroke(); }
+    else if (f.k === 'jet') { // strike aircraft: a dark delta with engine glow and a shadow below
+      const p = 1 - f.t / f.m, x = f.x0 + (f.x1 - f.x0) * p, y = f.y0 + (f.y1 - f.y0) * p, a = Math.atan2(f.y1 - f.y0, f.x1 - f.x0);
+      g.save(); g.translate(x + 22, y + 34); g.rotate(a); g.scale(.85, .85); g.fillStyle = '#0003'; g.beginPath(); g.moveTo(26, 0); g.lineTo(-18, -20); g.lineTo(-10, 0); g.lineTo(-18, 20); g.closePath(); g.fill(); g.restore();
+      g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = '#ffb35c'; g.beginPath(); g.arc(-14, 0, 5, 0, 7); g.fill();
+      g.fillStyle = '#3c4650'; g.strokeStyle = '#11161b'; g.lineWidth = 2; g.beginPath(); g.moveTo(26, 0); g.lineTo(-18, -20); g.lineTo(-10, 0); g.lineTo(-18, 20); g.closePath(); g.fill(); g.stroke(); g.fillStyle = '#9fb2c0'; g.fillRect(4, -2, 12, 4); g.restore();
+    }
+    else if (f.k === 'beam') { // orbital lance: a column of light narrowing onto the target
+      const p = f.t / f.m; g.globalAlpha = Math.min(1, p * 2); const gr = g.createRadialGradient(f.x, f.y, 0, f.x, f.y, f.r); gr.addColorStop(0, '#ffffffcc'); gr.addColorStop(.4, '#9fe8ffaa'); gr.addColorStop(1, '#9fe8ff00');
+      g.fillStyle = gr; g.beginPath(); g.arc(f.x, f.y, f.r * (1.2 - p * .5), 0, 7); g.fill(); g.fillStyle = '#e8fbff'; g.fillRect(f.x - 10 * p, f.y - 2000, 20 * p, 2000);
+    }
     else if (f.k === 'tgt') { g.globalAlpha = .5 + .3 * Math.sin(S.time * 14); g.strokeStyle = '#ff9a4e'; g.lineWidth = 2; g.setLineDash([10, 6]); g.beginPath(); g.arc(f.x, f.y, f.r, 0, 7); g.stroke(); g.setLineDash([]); }
     g.globalAlpha = 1;
   }
@@ -1552,9 +1591,10 @@ const canAfford = t => D.resources.every(r => S.res[r.id] >= (t.cost[r.id] || 0)
 function buildReq() {
   $('reqHead').firstChild.textContent = S.camp ? 'In orbit ' : 'Requisition ';
   if (S.camp) {
-    $('reqList').innerHTML = S.orbit.length ? `<div class="rsec">Call down</div>` + S.orbit.map((b, i) => { const tp = b.coh && COT[b.coh.tpl], hp = Math.round(b.us.reduce((a, rr) => a + (rr.hp ?? 1), 0) / b.us.length * 100);
+    const sup = S.sup.orbital + S.sup.airstrike || S.supCd.orbital || S.supCd.airstrike ? `<div class="rsec">Fleet support</div><div class="sup">${['orbital', 'airstrike'].map(k => `<button class="btn" data-sup="${k}" data-tip="ab:${k}" ${supportReady(k) ? '' : 'disabled'}><span>${AB[k].name}</span><b>${S.sup[k]} left${S.supCd[k] > 0 ? ' · ' + Math.ceil(S.supCd[k]) + ' s' : ''}</b></button>`).join('')}</div>` : '';
+    $('reqList').innerHTML = sup + (S.orbit.length ? `<div class="rsec">Call down</div>` + S.orbit.map((b, i) => { const tp = b.coh && COT[b.coh.tpl], hp = Math.round(b.us.reduce((a, rr) => a + (rr.hp ?? 1), 0) / b.us.length * 100);
       return `<button class="ru${tp ? ' pk' : ''}" data-orb="${i}" data-tip="orb:${i}">${tp ? `<span class="pkp">${b.us.map(rr => portrait(TYPES[rr.type], 'player', rr.paint)).join('')}</span>` : portrait(TYPES[b.us[0].type], 'player', b.us[0].paint)}<span><span class="n">${esc(tp ? tp.name : TYPES[b.us[0].type].name)}</span><span class="c"><span>${hp}%</span><span>${orbDrop(b)} s</span><span>⌘${orbCmd(b)}</span></span></span></button>`; }).join('')
-      : `<p class="dim orbn">Your whole force is on the ground. In a conquest you fight with what your ships brought: units over your command cap of ${S.cap.player} (more ships at the battle raise it) wait in orbit here and drop in as losses free up command.</p>`;
+      : `<p class="dim orbn">Your whole force is on the ground. In a conquest you fight with what your ships brought: units over your command cap of ${S.cap.player} (more ships at the battle raise it) wait in orbit here and drop in as losses free up command.</p>`);
     return;
   }
   const pk = S.th === 'ground' && CO.packages.length ? `<div class="rsec">Cohorts</div>` + CO.packages.map((p, i) => { const tp = COT[p.tpl]; return `<button class="ru pk" data-pkg="${i}" data-tip="pkg:${i}"><span class="pkp">${p.units.map(id => portrait(TYPES[id], 'player')).join('')}</span><span><span class="n">${esc(tp.name)}</span><span class="c">${costHTML(pkgCost(p))}<span>⌘${pkgCmd(p)}</span></span></span></button>`; }).join('') + `<div class="rsec">Units</div>` : '';
@@ -1615,6 +1655,7 @@ function updateHUD() {
   $('clock').textContent = (S.role === 'attack' ? 'ATTACK · ' : 'DEFEND · ') + fmtT(Math.max(0, S.clock - S.time)) + ' left';
   $('pauseBtn').textContent = S.paused ? 'Resume' : 'Pause'; $('pauseBtn').classList.toggle('on', S.paused);
   document.querySelectorAll('[data-buy]').forEach(b => b.disabled = !canAfford(TYPES[b.dataset.buy]));
+  document.querySelectorAll('[data-sup]').forEach(b => { const k = b.dataset.sup; b.disabled = !supportReady(k); b.lastChild.textContent = `${S.sup[k]} left${S.supCd[k] > 0 ? ' · ' + Math.ceil(S.supCd[k]) + ' s' : ''}`; });
   document.querySelectorAll('[data-orb]').forEach(b => { const o = S.orbit[b.dataset.orb]; b.disabled = !o || cmdUsed() + orbCmd(o) > S.cap.player; });
   document.querySelectorAll('[data-pkg]').forEach(b => { const p = CO.packages[b.dataset.pkg], c = pkgCost(p); b.disabled = !(D.resources.every(r => S.res[r.id] >= (c[r.id] || 0)) && cmdUsed() + pkgCmd(p) <= S.cap.player); });
   $('queue').innerHTML = S.queue.length ? 'Inbound' + S.queue.map(q => `<div class="q"><span>${esc(TYPES[q.id].name)}</span><span>${Math.ceil(q.t)} s</span></div><div class="bar"><i style="width:${(1 - q.t / q.m) * 100}%"></i></div>`).join('') : '';
@@ -1738,6 +1779,7 @@ document.addEventListener('click', e => {
   if (t.dataset.buy) return deploy(t.dataset.buy);
   if (t.dataset.pkg) return deployPkg(+t.dataset.pkg);
   if (t.dataset.orb) return callOrbit(+t.dataset.orb);
+  if (t.dataset.sup) { if (supportReady(t.dataset.sup)) { S.targeting = t.dataset.sup; document.body.classList.add('targeting'); } return; }
   if (t.dataset.i != null) return useSlot(+t.dataset.i);
   if (t.dataset.u) { const u = S.sel.find(x => x.id == t.dataset.u); if (!u) return; if (e.shiftKey) S.sel = S.sel.filter(x => x !== u); else if (S.pri !== u.t && S.sel.length > 1) S.pri = u.t; else { S.sel = [u]; S.pri = u.t; } return; }
   if (t.dataset.g) return recall(t.dataset.g);

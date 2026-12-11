@@ -65,9 +65,17 @@ window.GAME_DATA = {
     shipCapacity: 30,     // command points of units one ship can carry
     shipCost: 900,        // supply to commission a new ship at your HQ
     maxShips: 12,
-    startShips: [         // starting ships and the units aboard
-      { name: 'Vanguard', units: ['ph_g_rifle', 'ph_g_rifle', 'ph_g_buggy', 'sd_sentry'] },
-      { name: 'Bastion',  units: ['ph_g_rifle', 'ph_g_buggy'] }
+    groundMoves: 2,       // sectors a ground unit can march per turn on a planet's surface
+    // ship classes replace cargo-bay refits. cap is the command a ship carries; bomb is orbital
+    // bombardments (one a turn on the planet map, one strike per battle); air is aircraft strike runs per battle
+    shipClasses: {
+      assault: { name: 'Assault Transport', cap: 90, cost: 900,  desc: 'Carries titans and infantry in bulk. No guns of its own.' },
+      battle:  { name: 'Battleship',        cap: 45, cost: 1400, bomb: 1, desc: 'Medium transport for titans and infantry. Bombards one sector from orbit each turn, and gives an orbital strike in battle.' },
+      carrier: { name: 'Carrier',           cap: 10, cost: 1100, air: 2, desc: 'Carries a small escort, but launches aircraft: two strike runs in every battle on the planet it orbits.' }
+    },
+    startShips: [         // starting ships, their class and the units aboard
+      { name: 'Vanguard', cls: 'assault', units: ['ph_g_rifle', 'ph_g_rifle', 'ph_g_buggy', 'sd_sentry'] },
+      { name: 'Bastion',  cls: 'battle',  units: ['ph_g_rifle', 'ph_g_buggy'] }
     ],
     // the second starting ship; the first carries the titan cohort chosen at setup
     startMix: ['ph_g_rifle', 'ph_g_rifle', 'ph_g_rifle', 'ph_g_tank', 'ph_g_tank', 'ph_g_td', 'ph_g_buggy'],
@@ -86,6 +94,9 @@ window.GAME_DATA = {
 
     // Ground abilities (placeholders)
     sprint:   { name: 'Sprint',          icon: 'speed',  effect: 'speed',  mult: 1.8, dur: 6,  cd: 25, desc: 'Move 80% faster for 6 s.' },
+    // fleet support in campaign battles: not unit abilities; called from the side panel
+    orbital:  { name: 'Orbital strike',  icon: 'area', effect: 'orbital', target: 'point', support: true, radius: 150, dmg: 340, delay: 3, cd: 60, desc: 'A battleship in orbit fires on the area after 3 s. It hits everything there, your own units too.' },
+    airstrike:{ name: 'Air strike run',  icon: 'area', effect: 'air', target: 'point', support: true, radius: 55, dmg: 150, bombs: 7, len: 420, delay: 2.5, cd: 35, desc: 'Carrier aircraft fly over the target from your side of the field and drop a line of bombs across it. Enemies only.' },
     smoke:    { name: 'Smoke screen',    icon: 'smoke',  effect: 'smoke',  target: 'point', range: 320, radius: 90, dur: 15, cd: 40, desc: 'Smoke cloud that halves enemy accuracy inside it.' },
     grenade:  { name: 'Grenade volley',  icon: 'area',   effect: 'area',   target: 'point', range: 180, radius: 55, dmg: 70, delay: 0.8, cd: 20, desc: 'Short-range area damage.' },
     repair:   { name: 'Field repair',    icon: 'heal',   effect: 'heal',   amount: 0.35, cd: 45, desc: 'Restore 35% health.' },

@@ -107,7 +107,13 @@ Weapons and damage rules live in `ui/weapons.js` (original rules, inspired by ta
 - **Attack and defence.** Every battle has an attacker and a defender. The defender starts holding every point and wins when the clock runs out; the attacker must take every point. The attacker gets more resources and loses less morale per unit lost.
 - **Titan legions.** A new conquest starts by picking a legion (Ferrous Host, Storm Wardens, Cinder Choir, Night Lanterns). It sets which cohorts you can choose, and its ability applies only to the flagship's units.
 - **Titan names.** Every titan gets a name. It shows only when the unit is selected (battle info panel, ship screen crew panel and specifications); lists show the type.
-- **Planet sectors.** A planet with hostiles on it is fought over sector by sector on a region map of 15 to 20 sectors (more on richer worlds and capitals). A landing takes two edge sectors. Whoever has the initiative attacks a neighbouring sector, each sector with its own battlefield. The planet falls when one side holds every sector or has no troops left there. Planets with no hostiles are taken without a fight.
+- **Planet sectors.** A planet with hostiles on it is fought over sector by sector on a region map of 15 to 20 sectors (more on richer worlds and capitals). A landing takes two edge sectors. Each sector has its own battlefield. Planets with no hostiles are taken without a fight.
+- **Ship classes.** Cargo-bay refits are gone. You commission one of three classes:
+  - Assault Transport: carries 90 command of titans and infantry.
+  - Battleship: carries 45 command, bombards one sector from orbit each turn, and gives an orbital strike in battle.
+  - Carrier: carries a 10-command escort and gives two aircraft strike runs in every battle on the planet it orbits.
+- **Ground war on the same turns as the fleet.** Ships carry troops between planets. On a planet, you land troops in any sector, march them up to 2 sectors a turn and attack neighbouring enemy sectors. An enemy fleet that reaches a planet digs its troops in across the sectors, or lands on an edge sector to invade one you are on. Each turn, enemy stacks attack weaker neighbours, walk into empty ground or close in. A planet changes hands when one side has no troops left on it. Planets with no hostiles are taken without a fight.
+- **Fleet support in battle.** The side panel has orbital strikes (a 3 s warning, then a blast that hits everything) and air strike runs (two aircraft fly in from your side and drop a line of bombs on the enemy).
 
 ### Adding your own units
 
