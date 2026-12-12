@@ -1063,7 +1063,12 @@ function startBattle(i = 0) {
   const fl = flankOf(n, p.sec, p.from, p.attack ? 'player' : 'enemy'), dt = defTaken(cell);
   const mods = p.attack ? { player: { dmg: 1 + .1 * fl }, enemy: { taken: dt } } : { player: { taken: dt }, enemy: { dmg: 1 + .1 * fl } };
   const bast = upOn(n.id, 'bastion'); if (bast) mods.player.taken = (mods.player.taken || 1) * .75;
+  try {
   A.start('ground', { swarm: isSw(efOf(n)), fort, camp: true, mods, role: p.attack ? 'attack' : 'defend', waves: !p.attack && !C.noWaves, prefort: bast && !p.attack, artBonus: bast ? 2 : 0, reqMult: hiveNear(n.id) ? 1.5 : 1, support, ships: shipsFor(cmdOf(sent)), eships: shipsFor(cmdIds(foes)), roster: sent.map(u => ({ ...u, paint: paintOf(u), leg: C.legion && (u.legion || u.ship == C.legFleet) ? C.legion : null })), livery: { ...shipLiv(here[0] || C.fleets[0] || { liv: C.homeLiv || newLivery([]) }), pats: LV.patterns }, enemy: foes, fog: C.fog, seed: 1000 + n.id * 17 + p.sec * 31 + C.turn, map: planetMap(n, cell), aiMult: [.6, .85, 1.1, 1.4][C.diff ?? 1] || .85, resMult: [.6, 1, 1.4, 2][C.econ], colors: { player: COLS().p, enemy: efCol(efOf(n)) }, title: `${n.name} · ${cell.name} · ${p.attack ? 'assault' : 'defence'}${fort ? ' · fortress ' + (fort === 'player' ? '(yours)' : '(enemy)') : ''}` });
+  } catch (e) { // a battle that cannot start must never lock the turn: report it and set the fight aside
+    console.error(e); C.inBattle = null; C.pending.push(C.pending.shift()); $('camp').hidden = false; save();
+    flash(`<b class="bad">That battle could not start (${esc(e.message)}). It has been moved to the back of the queue.</b>`); return gp === n.id ? showGround() : showGalaxy();
+  }
 }
 // each sector of a planet has its own battlefield, keeping its own ruins and wrecks
 function planetMap(n, cell) { if (!n.biome) n.biome = ['desert', 'urban', 'forest'][Math.floor(Math.random() * 3)]; if (!n.mapSeed) n.mapSeed = 1 + Math.floor(Math.random() * 1e9); const k = cell || n; return { seed: cell ? (n.mapSeed + (cell.id + 1) * 7919) % 2147483647 : n.mapSeed, biome: cell && TER[cell.ter] ? TER[cell.ter].biome : n.biome, ruins: k.mapV === 2 ? k.ruins || [] : [], wrecks: k.mapV === 2 ? k.wrecks || [] : [], forts: k.forts || [], craters: k.craters || [] }; }

@@ -325,7 +325,7 @@ function start(th, o = {}) {
   mine.forEach((rr, i) => { const a = pAnch && !rr.coh ? pAnch[i % pAnch.length] : null, u = a ? mk(rr.type, 'player', a.x + (r() - .5) * 110, a.y + (r() - .5) * 110) : mk(rr.type, 'player', S.hq.x + 90 + (i % 4) * 50, S.hq.y - 90 - Math.floor(i / 4) * 50); if (u) { applyRR(u, rr); u.home = { x: u.x, y: u.y }; } });
   const anchors = S.role === 'attack' ? byNear(S.ehq).slice(0, 5) : [S.ehq, { x: S.ehq.x - 200, y: S.ehq.y + 120 }, { x: S.ehq.x - 90, y: S.ehq.y + 230 }, { x: S.ehq.x - 260, y: S.ehq.y + 260 }];
   let eList = o.enemy || sc.enemy;
-  if (S.camp) { let used = 0; eList = eList.filter(id => { const c = TYPES[id] ? TYPES[id].cmd : 0; if (used + c <= S.cap.enemy) { used += c; return true; } S.eorbit.push(id); return false; }); }
+  if (S.camp) { let used = 0; eList = eList.filter(id => TYPES[id]).filter(id => { const c = TYPES[id].cmd; if (used + c <= S.cap.enemy) { used += c; return true; } S.eorbit.push(id); return false; }); }
   // wave defense: nothing hostile on the field yet; the whole enemy force comes in waves after the prep time
   if (o.waves && S.role === 'defend') { S.waves = makeWaves(eList.concat(S.eorbit), o.waveGroups || (o.enemy ? null : quickWaves())); S.eorbit = []; eList = []; S.clock = 1e9; }
   eList.forEach((id, i) => { const a = anchors[i % anchors.length], u = mk(id, 'enemy', a.x + (r() - .5) * 120, a.y + (r() - .5) * 120); if (u) u.home = { x: u.x, y: u.y }; });
@@ -1589,7 +1589,11 @@ function aiThink(team, dt) {
 function aiOrbit(team, mine) {
   const used = mine.reduce((a, u) => a + u.t.cmd, 0) + (team === 'player' ? S.queue.reduce((a, q) => a + TYPES[q.id].cmd, 0) : 0);
   if (team === 'player') { const i = S.orbit.findIndex(b => used + orbCmd(b) <= S.cap.player); if (i >= 0) callOrbit(i); return; }
-  const i = S.eorbit.findIndex(id => used + TYPES[id].cmd <= S.cap.enemy); if (i < 0) return;
+  S.eorbit = S.eorbit.filter(id => TYPES[id]); if (!S.eorbit.length) return;
+  // the next one that fits; if the enemy has nothing left fighting on the ground, the first one lands regardless
+  // of the cap, so a force too big for its ships can never be stranded in orbit and stall the battle
+  let i = S.eorbit.findIndex(id => used + TYPES[id].cmd <= S.cap.enemy);
+  if (i < 0 && !mine.some(u => !u.t.fly)) i = 0; if (i < 0) return;
   const id = S.eorbit.splice(i, 1)[0]; aiSpawn(team, TYPES[id]);
 }
 function aiSpawn(team, t) {
