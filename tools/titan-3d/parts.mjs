@@ -48,7 +48,7 @@ export function stride(ph, S, lift = 1.1) { const stance = ph < .6; return { sta
 // smooth outline: a superellipse half (flat inner edge, rounded outer edge and corners); n near 2 is round, higher is squarer
 export function superD(W, L, n = 3, steps = 40) { const pts = []; for (let i = 0; i <= steps; i++) { const th = i / steps * Math.PI, c = Math.cos(th), s = Math.sin(th); pts.push([W / 2 * Math.sign(c) * Math.pow(Math.abs(c), 2 / n), L * Math.pow(s, 2 / n) - .0001 * i]); } return pts; }
 // rounded pauldron: layered smooth plates, a brass rim, a raised ridge, an emblem field and a hanging side skirt
-export function pauldron(M, parent, s, mark, k = 1) {
+function pauldronClassic(M, parent, s, mark, k = 1) {
   const pd = new THREE.Group(); pd.position.set(0, .75 * k, s * .1 * k); pd.rotation.x = s * .5; parent.add(pd);
   const W = 4.6 * k, L = 3.1 * k, flat = (pts, th, mat, y, dy = 0, bevel = .14) => plate(pts.map(([x, z]) => [x, (z + dy) * s]), th, mat, [0, y, 0], [Math.PI / 2, 0, 0], pd, bevel * k);
   flat(superD(W * 1.03, L * 1.03, 3.2), .2 * k, M.brass, .02 * k, -.06 * k);
@@ -59,6 +59,50 @@ export function pauldron(M, parent, s, mark, k = 1) {
   const rim = superD(W * .94, L * .94, 3.2); for (let i = 2; i < rim.length - 2; i += 3) { const [x, z] = rim[i]; sphere(.07 * k, M.brass, [x, .42 * k, z * s], pd); }
   for (let j = 0; j < 2; j++) curved(W * .55, .14 * k, 70, .8 * k, j ? M.band : M.armor, [0, -.35 * k - j * .65 * k, s * (L * .55 - W * .55 + j * .1 * k)], [0, s > 0 ? -Math.PI / 2 : Math.PI / 2, 0], pd, .05 * k);
   decal(pd, mark && mark !== 'emblem' ? textTex(mark) : emblemTex('#2c5b8a'), 1.3 * k, [0, .86 * k, s * 1.2 * k], [-Math.PI / 2, 0, -Math.PI / 2]);
+  return pd;
+}
+// each titan class wears its own shoulder style, so the five read apart from above
+//  classic: layered rounded plate (Colossus)   lamellar: four overlapping lames stepping outward (Warden)
+//  slab: broad squared plate with rounded corners, ribbed and bolted (Citadel)   swept: long narrow plate raked back (Jackal)
+//  crown: oversized gilded plate ringed with rounded brass merlons (Monarch)
+export function pauldron(M, parent, s, mark, k = 1, style = 'classic') {
+  if (style === 'classic') return pauldronClassic(M, parent, s, mark, k);
+  const pd = new THREE.Group(); pd.position.set(0, .75 * k, s * .1 * k); pd.rotation.x = s * .5; parent.add(pd);
+  const flat = (pts, th, mat, y, dx = 0, dz = 0, bevel = .14) => plate(pts.map(([x, z]) => [x + dx, (z + dz) * s]), th, mat, [0, y, 0], [Math.PI / 2, 0, 0], pd, bevel * k);
+  const emblem = (sz, p) => decal(pd, mark && mark !== 'emblem' ? textTex(mark) : emblemTex('#2c5b8a'), sz * k, [p[0], p[1], p[2] * s], [-Math.PI / 2, 0, -Math.PI / 2]);
+  if (style === 'lamellar') {
+    const W = 4.4 * k, L = 3.4 * k;
+    for (let i = 3; i >= 0; i--) { const f = 1 - i * .07, z0 = i * L * .2, y = .55 * k - i * .16 * k;
+      flat(superD(W * f * 1.03, L * .52 + .08 * k, 3.4), .14 * k, M.brass, y - .1 * k, 0, z0 - .05 * k);
+      flat(superD(W * f, L * .52, 3.4), .26 * k, i % 2 ? M.band : M.armor, y, 0, z0); }
+    flat(superD(W * .5, L * .3, 2.6), .14 * k, M.armor, .86 * k, 0, .1 * k);
+    rivetRow(pd, M.brass, [-W * .4, .7 * k, s * L * .3], [W * .4, .7 * k, s * L * .3], 7, .07 * k);
+    emblem(1.1, [0, 1.02 * k, .25 * L]);
+  } else if (style === 'slab') {
+    const W = 5 * k, L = 3.5 * k;
+    flat(superD(W * 1.03, L * 1.03, 7), .2 * k, M.brass, .02 * k, 0, -.06 * k, .3);
+    flat(superD(W, L, 7), .4 * k, M.armor, .22 * k, 0, 0, .3);
+    for (let i = 0; i < 3; i++) rbox(W * .82, .14 * k, .32 * k, .07 * k, i === 1 ? M.band : M.gun, [0, .68 * k, s * (L * .28 + i * L * .22)], [0, 0, 0], pd);
+    for (const x of [-1, 1]) for (let i = 0; i < 4; i++) sphere(.11 * k, M.brass, [x * W * .43, .66 * k, s * (L * .15 + i * L * .23)], pd);
+    emblem(1, [-W * .2, .78 * k, .1 * L]);
+  } else if (style === 'swept') {
+    const W = 4.8 * k, L = 2.3 * k;
+    const g = new THREE.Group(); g.rotation.y = -s * .32; pd.add(g); const fl = (pts, th, mat, y, dx = 0, dz = 0) => plate(pts.map(([x, z]) => [x + dx, (z + dz) * s]), th, mat, [0, y, 0], [Math.PI / 2, 0, 0], g, .12 * k);
+    const ell = (w, l) => superD(w, l, 2.2);
+    fl(ell(W * 1.04, L * 1.05), .16 * k, M.brass, .02 * k, -.4 * k, -.05 * k);
+    fl(ell(W, L), .3 * k, M.armor, .2 * k, -.4 * k);
+    fl(ell(W * .8, L * .3).map(([x, z]) => [x, z]), .1 * k, M.band, .42 * k, -.2 * k, L * .3);
+    capsule(.1 * k, W * .5, M.brass, [-.2 * k, .52 * k, s * L * .15], [0, 0, Math.PI / 2], g);
+  } else if (style === 'crown') {
+    const W = 5.2 * k, L = 3.6 * k;
+    flat(superD(W * 1.05, L * 1.05, 3.2), .22 * k, M.brass, .02 * k, 0, -.08 * k);
+    flat(superD(W, L, 3.2), .36 * k, M.armor, .22 * k);
+    flat(superD(W * .8, L * .78, 3), .14 * k, M.brass, .46 * k, 0, .25 * k, .1);
+    flat(superD(W * .7, L * .66, 3), .16 * k, M.band, .58 * k, 0, .35 * k, .1);
+    const rim = superD(W * .92, L * .92, 3.2); for (let i = 1; i < rim.length - 1; i += 5) { const [x, z] = rim[i]; dome(.3 * k, .3 * k, .3 * k, M.brass, [x, .58 * k, z * s], [0, 0, 0], pd, Math.PI / 2); }
+    sphere(.4 * k, M.brass, [0, .85 * k, s * L * .55], pd);
+    emblem(1.4, [0, .76 * k, .4 * L]);
+  }
   return pd;
 }
 

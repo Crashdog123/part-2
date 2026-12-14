@@ -30,7 +30,7 @@ export function build(scene, M) {
   R.vent = curved(1.02, .05, 60, 1.4, M.hot, [0, 0, 0], [Math.PI / 2, Math.PI, 0], reac, .02);
   R.stacks = [-1, 1].map(s => exhaustStack(M, reac, [0, 1.02, s * .8], s, .8));
   R.arms = [];
-  for (const s of [-1, 1]) { const sh = new THREE.Group(); sh.position.set(.1, 2.6, s * 3.6); torso.add(sh); sphere(1.15, M.frame, [0, 0, 0], sh); pauldron(M, sh, s, s > 0 ? 'II' : 'emblem', 1.3);
+  for (const s of [-1, 1]) { const sh = new THREE.Group(); sh.position.set(.1, 2.6, s * 3.6); torso.add(sh); sphere(1.15, M.frame, [0, 0, 0], sh); pauldron(M, sh, s, s > 0 ? 'II' : 'emblem', 1.3, 'lamellar');
     const arm = new THREE.Group(); arm.position.set(.2, -.9, s * .4); sh.add(arm); capsule(.75, 1.1, M.frame, [0, -.4, 0], [0, 0, 0], arm); const gun = new THREE.Group(); gun.position.set(.6, -1.4, 0); gun.scale.setScalar(1.2); arm.add(gun); R.arms.push({ s, gun }); }
   R.W = [cannon(M, R.arms[0].gun, .18, { len: 6.5, w: .5, ram: true }), rotary(M, R.arms[1].gun, [.62, .9])];
   return R;

@@ -168,6 +168,8 @@ Weapons and damage rules live in `ui/weapons.js` (original rules, inspired by ta
 - All nine war-walkers (five titans, four knights) are drawn from 3D models rendered top-down: rounded gothic pauldrons, chunky hulls, no exhaust stacks.
 - Each walker has a 12-frame walk cycle. The frame follows the distance it has walked, so the feet stay planted instead of sliding.
 - Armour is tinted to the faction colour (or the unit's livery primary). The trim bands take the livery secondary when one is set.
+- Each walker has its own look. Titan shoulders: Colossus classic layered plates, Warden overlapping lames, Citadel a broad ribbed slab, Jackal long swept plates, Monarch a gilded crown with a red mantle. Knight shields: Sentry narrow prow with a pennant, Hound short round shell with chevrons and a ram bumper, Bulwark squared shield with an ivory cross and side skirts, Tempest twin stripes with rear ammunition drums.
+- Knights fire the same guns as titans, but tracers, muzzle flashes and impacts are drawn to the firer's size.
 - The old hand-painted art remains as a fallback if the sheets fail to load. Camo patterns and loadout changes don't alter the 3D look yet.
 - To re-render: in `tools/titan-3d/` run `npm i three@0.170`, serve the folder on port 8765, run `node spr.js <model> 12 <384|256>` for each model, then `python3 mksheet.py`.
 

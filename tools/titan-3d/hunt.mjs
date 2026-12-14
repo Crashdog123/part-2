@@ -25,7 +25,7 @@ export function build(scene, M) {
   R.vent = curved(.72, .05, 60, 1.2, M.hot, [0, 0, 0], [Math.PI / 2, Math.PI, 0], back, .02);
   R.stacks = [-1, 1].map(s => exhaustStack(M, back, [0, .72, s * .6], s, .6));
   R.arms = [];
-  for (const s of [-1, 1]) { const sh = new THREE.Group(); sh.position.set(.8, .6, s * 2.8); sh.rotation.z = .22; torso.add(sh); sphere(.9, M.frame, [0, 0, 0], sh); pauldron(M, sh, s, s > 0 ? null : 'emblem', 1);
+  for (const s of [-1, 1]) { const sh = new THREE.Group(); sh.position.set(.8, .6, s * 2.8); sh.rotation.z = .22; torso.add(sh); sphere(.9, M.frame, [0, 0, 0], sh); pauldron(M, sh, s, s > 0 ? null : 'emblem', 1, 'swept');
     const arm = new THREE.Group(); arm.position.set(.2, -.8, s * .3); sh.add(arm); capsule(.5, .8, M.frame, [0, -.3, 0], [0, 0, 0], arm); const gun = new THREE.Group(); gun.position.set(.5, -1, 0); arm.add(gun); R.arms.push({ s, gun }); }
   R.W = [claw(M, R.arms[0].gun, .45, .9), plasma(M, R.arms[1].gun, .72, .9)];
   return R;

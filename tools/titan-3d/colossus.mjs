@@ -2,7 +2,7 @@
 // sloped carapace, a hooded head with a glowing visor band set low in the chest, missile pods, a fusion lance and a rotary.
 import { THREE, mesh, rbox, cyl, torus, sphere, plate, rivetRow, hose, decal, emblemTex, textTex, curved, dome, capsule, hatch, grille, leg, pauldron, lance, rotary, exhaustStack, stackSmoke, footDust, walk } from './parts.mjs';
 
-export function buildColossus(scene, M) {
+export function buildColossus(scene, M, o = {}) {
   const R = {}; const root = new THREE.Group(); scene.add(root); R.root = root;
   const pelvis = new THREE.Group(); pelvis.position.y = 7.6; root.add(pelvis); R.pelvis = pelvis;
   capsule(1.1, 4.2, M.gun, [0, -.1, 0], [Math.PI / 2, 0, 0], pelvis);
@@ -48,7 +48,7 @@ export function buildColossus(scene, M) {
   R.arms = [];
   for (const s of [-1, 1]) {
     const sh = new THREE.Group(); sh.position.set(0, 2.7, s * 3.6); torso.add(sh);
-    sphere(1.2, M.frame, [0, 0, 0], sh); pauldron(M, sh, s, s > 0 ? null : 'emblem', 1.35);
+    sphere(1.2, M.frame, [0, 0, 0], sh); pauldron(M, sh, s, s > 0 ? null : 'emblem', o.pk || 1.35, o.pstyle);
     const arm = new THREE.Group(); arm.position.set(.2, -.9, s * .3); sh.add(arm);
     capsule(.75, 1.1, M.frame, [0, -.4, 0], [0, 0, 0], arm);
     const gun = new THREE.Group(); gun.position.set(.6, -1.4, 0); gun.scale.setScalar(1.25); arm.add(gun);

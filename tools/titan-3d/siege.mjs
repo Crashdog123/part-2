@@ -24,7 +24,7 @@ export function build(scene, M) {
   const visor = new THREE.Mesh(new THREE.TorusGeometry(.72, .06, 8, 32, Math.PI * .6), M.glass); visor.rotation.set(Math.PI / 2, 0, -Math.PI * .3); head.add(visor);
   // shoulders carry shell hoppers full of brass rounds
   R.arms = [];
-  for (const s of [-1, 1]) { const sh = new THREE.Group(); sh.position.set(0, 2.2, s * 3.7); torso.add(sh); sphere(1.2, M.frame, [0, 0, 0], sh); pauldron(M, sh, s, null, 1.3);
+  for (const s of [-1, 1]) { const sh = new THREE.Group(); sh.position.set(0, 2.2, s * 3.7); torso.add(sh); sphere(1.2, M.frame, [0, 0, 0], sh); pauldron(M, sh, s, null, 1.3, 'slab');
     const hp = new THREE.Group(); hp.position.set(-.4, 2.3, s * .5); sh.add(hp); rbox(2.4, 1, 1.4, .4, M.gun, [0, 0, 0], [0, 0, 0], hp);
     for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) { cyl(.22, .22, .5, M.brass, [-.8 + i * .53, .6, -.3 + j * .6], [0, 0, 0], hp, 16); dome(.22, .25, .22, M.brass, [-.8 + i * .53, .85, -.3 + j * .6], [0, 0, 0], hp, Math.PI / 2); }
     hose(torso, [[-.4, 4, s * 3.2], [.6, 4.4, s * 2], [1.2, 4.2, s * .9]], .16, M.gun, M.brass);

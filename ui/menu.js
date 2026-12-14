@@ -204,7 +204,7 @@ const UPG = {
   forgew:  { name: 'Forge World',    g: '⚙', c: '#e0a040', cost: 1200, turns: 2, desc: '+200 supply each turn. Recruits bought here cost 25% less, and the planet can keep a reserve.' },
   bastion: { name: 'Bastion World',  g: '▣', c: '#e06a5a', cost: 1000, turns: 2, desc: 'Your troops on this planet take 25% less damage. When you defend here, trench lines and bunkers are already dug and you get 2 extra artillery barrages.' },
   shipw:   { name: 'Shipyard World', g: '⚓', c: '#b0c4d8', cost: 1400, turns: 3, desc: 'Ships can be commissioned here for 30% less (on top of any shipyard discount) and move the turn they are built. Every ship in orbit here has its troops fully repaired each turn, free.' },
-  hive:    { name: 'Hive World',     g: '◉', c: '#d9c36a', cost: 1000, turns: 2, desc: 'Infantry costs 40% less to recruit anywhere. Battles on this planet and the planets next to it earn 50% more requisition.' },
+  hive:    { name: 'Hive World',     g: '◉', c: '#d9c36a', cost: 1000, turns: 2, desc: '+120 supply each turn. Every battle starts with +100 requisition. Infantry costs 40% less to recruit anywhere. Battles on this planet and the planets next to it earn 50% more requisition.' },
   tforge:  { name: 'Titan Forge',    g: '♜', c: '#ff8a3d', cost: 1800, turns: 3, desc: 'The only place titans can be recruited, and the only place they repair to full strength. Anywhere else a titan repairs to 70% at most. Your Home World starts with one.' },
   sensor:  { name: 'Sensor World',   g: '◎', c: '#7fd7ff', cost: 900,  turns: 2, desc: 'Within 2 jumps: shows each enemy fleet\u2019s exact strength and its likely next move, and reveals troops hidden in forest sectors.' }
 };
@@ -608,7 +608,7 @@ function clashGround(e, n, log) {
 function endTurn() {
   const msg = [], rivalLog = [];
   C.turn++;
-  const income = 100 + 50 * C.nodes.filter(x => x.own === 'player').length + 150 * held('forge').length + 200 * upHeld('forgew').length; C.supply += income; msg.push(`Turn ${C.turn}: supply +${income}${held('forge').length || upHeld('forgew').length ? ' (forge worlds included)' : ''}.`);
+  const income = 100 + 50 * C.nodes.filter(x => x.own === 'player').length + 150 * held('forge').length + 200 * upHeld('forgew').length + 120 * upHeld('hive').length; C.supply += income; msg.push(`Turn ${C.turn}: supply +${income}${held('forge').length || upHeld('forgew').length || upHeld('hive').length ? ' (forge and hive worlds included)' : ''}.`);
   // planet upgrades under construction; a planet lost mid-build stops the work
   C.nodes.forEach(n => { if (n.upT && n.own === 'player') { n.upT--; if (!n.upT) msg.push(`<b class="good">${esc(n.name)} is now a ${esc(UPG[n.up].name)}.</b>`); } });
   // Shipyard Worlds repair the troops aboard every ship in orbit
@@ -1064,7 +1064,7 @@ function startBattle(i = 0) {
   const mods = p.attack ? { player: { dmg: 1 + .1 * fl }, enemy: { taken: dt } } : { player: { taken: dt }, enemy: { dmg: 1 + .1 * fl } };
   const bast = upOn(n.id, 'bastion'); if (bast) mods.player.taken = (mods.player.taken || 1) * .75;
   try {
-  A.start('ground', { swarm: isSw(efOf(n)), fort, camp: true, mods, role: p.attack ? 'attack' : 'defend', waves: !p.attack && !C.noWaves, prefort: bast && !p.attack, artBonus: bast ? 2 : 0, reqMult: hiveNear(n.id) ? 1.5 : 1, support, ships: shipsFor(cmdOf(sent)), eships: shipsFor(cmdIds(foes)), roster: sent.map(u => ({ ...u, paint: paintOf(u), leg: C.legion && (u.legion || u.ship == C.legFleet) ? C.legion : null })), livery: { ...shipLiv(here[0] || C.fleets[0] || { liv: C.homeLiv || newLivery([]) }), pats: LV.patterns }, enemy: foes, fog: C.fog, seed: 1000 + n.id * 17 + p.sec * 31 + C.turn, map: planetMap(n, cell), aiMult: [.6, .85, 1.1, 1.4][C.diff ?? 1] || .85, resMult: [.6, 1, 1.4, 2][C.econ], colors: { player: COLS().p, enemy: efCol(efOf(n)) }, title: `${n.name} · ${cell.name} · ${p.attack ? 'assault' : 'defence'}${fort ? ' · fortress ' + (fort === 'player' ? '(yours)' : '(enemy)') : ''}` });
+  A.start('ground', { swarm: isSw(efOf(n)), fort, camp: true, mods, role: p.attack ? 'attack' : 'defend', waves: !p.attack && !C.noWaves, prefort: bast && !p.attack, artBonus: bast ? 2 : 0, reqMult: hiveNear(n.id) ? 1.5 : 1, reqBonus: 100 * upHeld('hive').length, support, ships: shipsFor(cmdOf(sent)), eships: shipsFor(cmdIds(foes)), roster: sent.map(u => ({ ...u, paint: paintOf(u), leg: C.legion && (u.legion || u.ship == C.legFleet) ? C.legion : null })), livery: { ...shipLiv(here[0] || C.fleets[0] || { liv: C.homeLiv || newLivery([]) }), pats: LV.patterns }, enemy: foes, fog: C.fog, seed: 1000 + n.id * 17 + p.sec * 31 + C.turn, map: planetMap(n, cell), aiMult: [.6, .85, 1.1, 1.4][C.diff ?? 1] || .85, resMult: [.6, 1, 1.4, 2][C.econ], colors: { player: COLS().p, enemy: efCol(efOf(n)) }, title: `${n.name} · ${cell.name} · ${p.attack ? 'assault' : 'defence'}${fort ? ' · fortress ' + (fort === 'player' ? '(yours)' : '(enemy)') : ''}` });
   } catch (e) { // a battle that cannot start must never lock the turn: report it and set the fight aside
     console.error(e); C.inBattle = null; C.pending.push(C.pending.shift()); $('camp').hidden = false; save();
     flash(`<b class="bad">That battle could not start (${esc(e.message)}). It has been moved to the back of the queue.</b>`); return gp === n.id ? showGround() : showGalaxy();

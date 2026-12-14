@@ -285,7 +285,7 @@ function start(th, o = {}) {
   uid = 1;
   const r = rng(o.seed || (th === 'ground' ? 1337 : 4242)), sc = D.scenarios[th];
   if (o.colors) Object.assign(COL, o.colors); else { COL.player = D.factions.player.color; COL.enemy = D.factions.enemy.color; }
-  S = { forms: {}, th, o, camp: !!o.camp, fog: o.fog !== false, over: false, lost: [], killed: 0, time: 0, units: [], fx: [], smokes: [], later: [], queue: [], sel: [], insp: null, groups: {}, targeting: null, paused: false, res: {}, inc: 0, sig: '', pri: null, dc: null, map: null, wx: 'clear', focus: new Map(), mor: { player: 100, enemy: 100 }, cohorts: [], forts: [], craters: [], beams: [], burns: [], shake: 0, req: o.camp ? REQ.start : 0, reqMult: o.reqMult || 1, callPend: null, waves: null, hq: { x: 170, y: H - 170 }, ehq: { x: W - 170, y: 170 } };
+  S = { forms: {}, th, o, camp: !!o.camp, fog: o.fog !== false, over: false, lost: [], killed: 0, time: 0, units: [], fx: [], smokes: [], later: [], queue: [], sel: [], insp: null, groups: {}, targeting: null, paused: false, res: {}, inc: 0, sig: '', pri: null, dc: null, map: null, wx: 'clear', focus: new Map(), mor: { player: 100, enemy: 100 }, cohorts: [], forts: [], craters: [], beams: [], burns: [], shake: 0, req: o.camp ? REQ.start + (o.reqBonus || 0) : 0, reqMult: o.reqMult || 1, callPend: null, waves: null, hq: { x: 170, y: H - 170 }, ehq: { x: W - 170, y: 170 } };
   D.resources.forEach(x => S.res[x.id] = Math.round(x.start * (o.resMult || 1)));
   const P = [[.27, .62], [.5, .48], [.74, .36], [.36, .22], [.64, .8], [.13, .3], [.87, .7]]; // two flank points on the larger map
   S.points = sc.points.map((n, i) => ({ name: n, tag: 'ABCDEFG'[i], x: P[i][0] * W, y: P[i][1] * H, r: 75, v: i === 0 ? 1 : i === 2 || i === 3 ? -1 : 0, own: i === 0 ? 'player' : i === 2 || i === 3 ? 'enemy' : null }));
@@ -974,7 +974,11 @@ const FXP = {
 };
 // unit classes with built-in weapons (placeholders)
 const FXP_CLS = { infantry: { s: 'tracer', c: '#fff0a0', w: .5, L: .12, imp: 'none' }, vehicle: { s: 'tracer', c: '#ffe08a', w: .8, L: .18, imp: 'spark' }, artillery: { s: 'lob', c: '#ffcf8a', w: 2.6, h: 110, imp: 'quake' } };
-const fxpOf = (u, w) => FXP[WID.get(w)] || FXP_CLS[u.t.cls] || { s: w.fx === 'beam' ? 'beam' : w.fx === 'missile' ? 'missile' : w.fx === 'flame' ? 'flame' : w.fx === 'shell' ? 'shell' : 'tracer', c: FXC[w.fx || 'bullet'][0], w: 1.2 };
+// knights fire the same guns as titans, but their effects are drawn to their own size
+const fxSc = u => u && isWalkerT(u.t) ? clamp(u.t.stats.size / 24, .42, 1) : 1, fxScaled = new Map();
+const fxpOf = (u, w) => { const P = fxpBase(u, w), k = fxSc(u); if (k >= 1) return P; const key = P; let m = fxScaled.get(key); if (!m) fxScaled.set(key, m = {}); const q = Math.round(k * 20) / 20;
+  return m[q] || (m[q] = { ...P, w: (P.w || 1.2) * q, r: P.r && P.r * q, wave: P.wave && P.wave * q, jag: P.jag && P.jag * q, small: q }); };
+const fxpBase = (u, w) => FXP[WID.get(w)] || FXP_CLS[u.t.cls] || { s: w.fx === 'beam' ? 'beam' : w.fx === 'missile' ? 'missile' : w.fx === 'flame' ? 'flame' : w.fx === 'shell' ? 'shell' : 'tracer', c: FXC[w.fx || 'bullet'][0], w: 1.2 };
 const FXC = { bullet: ['#9fe0ff', '#ffa08f'], shell: ['#ffe2a8', '#ffc28f'], beam: ['#c9f4ff', '#ffb3a8'], missile: ['#ffd27a', '#ffd27a'], blade: ['#ffffff', '#ffffff'], flame: ['#ffb347', '#ffb347'] };
 function pickZone(precise) { const wts = precise ? WR.preciseWeights : WR.zoneWeights; let r = Math.random() * (wts.head + wts.body + wts.legs); for (const z of ['head', 'body', 'legs']) { if ((r -= wts[z]) < 0) return z; } return 'body'; }
 const CRIT = { head: 'sensors hit', body: 'reactor breached', legs: 'actuators hit' };
@@ -1210,14 +1214,14 @@ function shotFX1(u, m, x2, y2, col, i, gat) {
   let life = (st === 'beam' ? .3 : st === 'missile' ? Math.min(1.1, .3 + d / 650) : st === 'lob' ? Math.min(1.4, .5 + d / 700) : st === 'flame' ? .35 : st === 'bolt' ? Math.min(1.1, .22 + d / (P.trail ? 560 : 800)) : st === 'shell' ? Math.min(.45, .08 + d / 1400) : Math.min(.18, .05 + d / 2600) * (gat ? 1.5 : 1));
   if (st === 'beam' && P.life) life = P.life;
   S.fx.push({ k: 'tr', P, x1: o.x, y1: o.y, x2, y2, c: P.c, t: life, m: life, sd: Math.random() * 1e3 });
-  const fr = (st === 'beam' ? 3 + w.dmg / 60 : 2.5 + Math.sqrt(w.dmg) * .5) * (gat ? .8 : i ? .85 : 1);
+  const ks = P.small || 1, fr = (st === 'beam' ? 3 + w.dmg / 60 : 2.5 + Math.sqrt(w.dmg) * .5) * (gat ? .8 : i ? .85 : 1) * ks;
   if (st !== 'lob' || Math.random() < .7) S.fx.push({ k: 'flash', x: o.x, y: o.y, a: ang, r: fr, c: P.c, t: gat ? .06 : .12, m: gat ? .06 : .12 });
   if (gat && Math.random() < .5) S.fx.push({ k: 'puff', x: o.x, y: o.y, r: 1.6, t: .35, m: .35, c: '#8d8a84', dy: -2 });
-  if (st === 'missile' || st === 'lob' || (st === 'shell' && w.dmg >= 150)) S.fx.push({ k: 'puff', x: o.x, y: o.y, r: 3 + w.dmg / 80, t: .8, m: .8, c: '#8d8a84', dy: -4 });
+  if (st === 'missile' || st === 'lob' || (st === 'shell' && w.dmg >= 150)) S.fx.push({ k: 'puff', x: o.x, y: o.y, r: (3 + w.dmg / 80) * ks, t: .8, m: .8, c: '#8d8a84', dy: -4 });
   // the hit itself, when the shot arrives
   const imp = P.imp || 'spark', arrive = st === 'beam' ? .02 : life * (st === 'tracer' || st === 'twin' || st === 'shell' ? .85 : .95);
   const bigP = imp === 'plasma' && P.trail;
-  if (imp !== 'none' && S.fx.length < 350 && (!gat || Math.random() < .5)) S.later.push({ t: arrive, fn: () => { S.fx.push({ k: 'imp', st: imp, big: bigP, x: x2, y: y2, a: ang, c: P.c, r: (3 + Math.sqrt(w.dmg) * .45) * (bigP ? 1.6 : 1), t: bigP ? 1 : imp === 'quake' || imp === 'melt' ? .7 : .4, m: bigP ? 1 : imp === 'quake' || imp === 'melt' ? .7 : .4, sd: Math.random() * 1e3 }); if (bigP) { shake(2.5); if (S.burns.length < 500) S.burns.push({ x: x2, y: y2, r: 10 + Math.sqrt(w.dmg) * .6, t: 7, m: 7 }); } } });
+  if (imp !== 'none' && S.fx.length < 350 && (!gat || Math.random() < .5)) S.later.push({ t: arrive, fn: () => { S.fx.push({ k: 'imp', st: imp, big: bigP, x: x2, y: y2, a: ang, c: P.c, r: (3 + Math.sqrt(w.dmg) * .45) * (bigP ? 1.6 : 1) * (.35 + .65 * ks), t: bigP ? 1 : imp === 'quake' || imp === 'melt' ? .7 : .4, m: bigP ? 1 : imp === 'quake' || imp === 'melt' ? .7 : .4, sd: Math.random() * 1e3 }); if (bigP) { shake(2.5); if (S.burns.length < 500) S.burns.push({ x: x2, y: y2, r: 10 + Math.sqrt(w.dmg) * .6, t: 7, m: 7 }); } } });
 }
 function fireAtPoint(u, m, P) {
   const w = m.w;
