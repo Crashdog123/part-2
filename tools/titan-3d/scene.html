@@ -1,0 +1,96 @@
+<!doctype html><html><head><meta charset="utf-8"><style>body{margin:0;background:#000}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script></head><body>
+<script type="module">
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { setSeed, rnd, materials, groundTex, softSprite, smokeSprite, mesh } from './kit.mjs';
+import * as parts from './parts.mjs';
+const Q = new URLSearchParams(location.search), W = +Q.get('w') || 720, H = +Q.get('h') || 720, CLS = Q.get('cls') || 'colossus';
+const mod = await import(`./${CLS}.mjs`);
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(W, H); renderer.setPixelRatio(1); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05; document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color('#14161a'); scene.fog = new THREE.Fog('#14161a', 38, 80);
+const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(), .04).texture; scene.environmentIntensity = .25;
+// lighting: warm low sun with soft shadows, a cool sky fill, and a rim light from behind
+const sun = new THREE.DirectionalLight('#ffd9b0', 3.2); sun.position.set(14, 22, 10); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -18, right: 18, top: 18, bottom: -18, near: 1, far: 70 }); sun.shadow.bias = -.0004; sun.shadow.normalBias = .03; sun.shadow.radius = 3; scene.add(sun);
+scene.add(new THREE.HemisphereLight('#8fa6c4', '#2a2118', .9));
+const rim = new THREE.DirectionalLight('#7fb4ff', 2.2); rim.position.set(-14, 10, -12); scene.add(rim);
+setSeed(7);
+const M = materials(Q.get('col') || '#2c5b8a');
+// ground: textured plane plus scattered rocks, all scrolling so the titan walks forward
+const G = groundTex(); const ground = new THREE.Group(); scene.add(ground);
+const SPAN = 22 / 3; // ground travel per loop: 2*stride/0.6 stance
+const gm = new THREE.MeshStandardMaterial({ ...G, roughness: .95, metalness: 0 }); G.map.repeat.set(18, 18); G.normalMap.repeat.set(18, 18);
+const plane = new THREE.Mesh(new THREE.PlaneGeometry(132, 132), gm); plane.rotation.x = -Math.PI / 2; plane.receiveShadow = true; ground.add(plane);
+const rockM = new THREE.MeshStandardMaterial({ color: '#4a443d', roughness: .9, normalMap: G.normalMap });
+for (let rep = -4; rep <= 4; rep++) for (let i = 0; i < 9; i++) { setSeed(100 + i); const s = .2 + rnd() * .9, x = rnd() * SPAN + rep * SPAN, z = (rnd() - .5) * 40; if (Math.abs(z) < 4 && rnd() < .7) continue; const r = mesh(new THREE.DodecahedronGeometry(s, 0), rockM, [x, s * .35, z], [rnd() * 3, rnd() * 3, rnd() * 3], ground); r.scale.y = .6; }
+// debris: wrecked plating
+const wreckM = new THREE.MeshStandardMaterial({ color: '#3a3c3f', roughness: .6, metalness: .7 });
+for (let rep = -4; rep <= 4; rep++) for (let i = 0; i < 3; i++) { setSeed(300 + i); const x = rnd() * SPAN + rep * SPAN, z = (rnd() > .5 ? 1 : -1) * (6 + rnd() * 10); mesh(new THREE.BoxGeometry(1 + rnd() * 2, .15, .8 + rnd()), wreckM, [x, .1, z], [rnd() * .4, rnd() * 3, rnd() * .4], ground); }
+// infantry for scale: small squads standing around the titan's path
+const solM = new THREE.MeshStandardMaterial({ color: '#4a4c3a', roughness: .8 }), helM = new THREE.MeshStandardMaterial({ color: '#3a3d30', roughness: .6, metalness: .3 });
+for (let rep = -4; rep <= 4; rep++) for (let i = 0; i < 2; i++) { setSeed(500 + i * 7); const x = rep * SPAN + rnd() * SPAN, z = (rnd() > .5 ? 1 : -1) * (5 + rnd() * 6), a = rnd() * 6;
+  for (let j = 0; j < 3; j++) { const g = new THREE.Group(); g.position.set(x + (rnd() - .5) * 1.6, 0, z + (rnd() - .5) * 1.6); g.rotation.y = a + (rnd() - .5); ground.add(g);
+    mesh(new THREE.CapsuleGeometry(.16, .5, 4, 8), solM, [0, .45, 0], [0, 0, 0], g); mesh(new THREE.SphereGeometry(.14, 10, 8), helM, [0, .93, 0], [0, 0, 0], g); mesh(new THREE.BoxGeometry(.55, .06, .06), helM, [.18, .62, .12], [0, 0, 0], g); } }
+setSeed(7);
+const R = mod.build(scene, M);
+// ---- effects ----
+const glowT = softSprite(), smokeT = smokeSprite();
+const addSprite = (tex, col, additive, size) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: col, transparent: true, depthWrite: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending, fog: !additive })); s.scale.setScalar(size); scene.add(s); return s; };
+const pool = (n, f) => Array.from({ length: n }, f);
+const smokes = pool(60, () => addSprite(smokeT, '#6b6560', false, 1)), glows = pool(30, () => addSprite(glowT, '#ffffff', true, 1));
+const lights = pool(3, () => { const l = new THREE.PointLight('#ffaa55', 0, 16, 1.6); scene.add(l); return l; });
+const beamMat = (c, o) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false });
+const beams = pool(10, () => { const m = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 12, 1, true), beamMat('#ffffff', 1)); scene.add(m); return m; });
+const rocket = new THREE.Group(); const rockets = pool(8, () => { const g = new THREE.Group(); mesh(new THREE.CylinderGeometry(.12, .12, .8, 8), M.gun, [0, 0, 0], [0, 0, Math.PI / 2], g); mesh(new THREE.ConeGeometry(.12, .3, 8), M.red, [.55, 0, 0], [0, 0, -Math.PI / 2], g); scene.add(g); return g; });
+let si, gi, bi, li;
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+const smoke = (p, size, a, col = '#6b6560') => { const s = smokes[si++]; if (!s) return; s.visible = true; s.position.copy(p); s.scale.setScalar(size); s.material.opacity = a; s.material.color.set(col); s.material.rotation = p.x * 3; };
+const glow = (p, size, col, a = 1) => { const s = glows[gi++]; if (!s) return; s.visible = true; s.position.copy(p); s.scale.setScalar(size); s.material.color.set(col); s.material.opacity = a; };
+const light = (p, col, k) => { const l = lights[li++]; if (!l) return; l.position.copy(p); l.color.set(col); l.intensity = k; };
+const beam = (a, b, rad, col, op) => { const m = beams[bi++]; if (!m) return; const d = b.clone().sub(a); m.visible = true; m.position.copy(a).addScaledVector(d, .5); m.quaternion.setFromUnitVectors(V(0, 1, 0), d.clone().normalize()); m.scale.set(rad, d.length(), rad); m.material.color.set(col); m.material.opacity = op; };
+const world = (obj, p) => obj.localToWorld(V(...p));
+const FX = { smoke, glow, light, beam, world, V, rockets, M, parts };
+// ---- camera and post ----
+const cam = new THREE.PerspectiveCamera(30, W / H, 1, 200);
+const composer = new EffectComposer(renderer); composer.addPass(new RenderPass(scene, cam));
+const bloom = new UnrealBloomPass(new THREE.Vector2(W, H), .5, .45, .92); composer.addPass(bloom); composer.addPass(new OutputPass());
+const VIEWS = { hero: [[34, 17, 36], [1.5, 9.6, 0]], top: [[2, 54, 0], [2, 0, 0]], side: [[2, 7, 30], [2, 7, 0]] };
+window.frame = (t, view = 'hero') => {
+  let [p, l] = (view === 'hero' && mod.hero) || VIEWS[view]; if (view === 'hero') { p = [p[0] * .95, 8.5, p[2] * .95]; l = [l[0], l[1] + .2, l[2]]; } cam.up.set(...(view === 'top' ? [0, 0, -1] : [0, 1, 0])); cam.position.set(...p); cam.lookAt(...l); cam.fov = view === 'top' ? (mod.topFov || 27) : 34; if (view === 'top') { sun.position.set(-12, 22, -9); rim.intensity = 0; } else { sun.position.set(14, 22, 10); rim.intensity = 2.2; } cam.updateProjectionMatrix();
+  si = gi = bi = li = 0; [...smokes, ...glows, ...beams].forEach(s => s.visible = false); lights.forEach(l => l.intensity = 0); rockets.forEach(r => r.visible = false);
+  ground.position.x = -((mod.groundX ? mod.groundX(t) : t) * SPAN) % SPAN;
+  mod.pose(R, t); scene.updateMatrixWorld(true); if (!Q.get('nofx')) mod.fx(R, t, FX);
+  composer.render();
+  return renderer.domElement.toDataURL('image/png');
+};
+window.__scene = scene;
+// ---- sprite export: transparent, top-down orthographic, armour mask in a second pass ----
+window.spriteFrames = (N, px) => {
+  ground.visible = false; scene.background = null; scene.fog = null; renderer.setClearColor(0x000000, 0); renderer.setSize(px, px);
+  sun.position.set(-12, 22, -9); rim.intensity = 0;
+  mod.pose(R, 0); R.root.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(R.root), ext = Math.max(box.max.x, -box.min.x, box.max.z, -box.min.z) / .92;
+  const oc = new THREE.OrthographicCamera(-ext, ext, ext, -ext, 1, 200); oc.up.set(0, 0, -1); oc.position.set(0, 80, 0); oc.lookAt(0, 0, 0);
+  const tint = [M.armor, M.band], saved = tint.map(m => [m.color.clone(), m.map]);
+  // base pass: armour and bands painted near-white so the game can tint them with faction or livery colours
+  M.armor.color.set('#e8e8e8'); M.armor.map = null; M.armor.needsUpdate = true; M.band.color.set('#f2f2f2'); M.band.needsUpdate = true;
+  const black = new THREE.MeshBasicMaterial({ color: 0x000000, side: THREE.DoubleSide }), red = new THREE.MeshBasicMaterial({ color: 0xff0000, side: THREE.DoubleSide }), green = new THREE.MeshBasicMaterial({ color: 0x00ff00, side: THREE.DoubleSide });
+  const meshes = []; scene.traverse(o => { if (o.isMesh || o.isInstancedMesh) if (!(o.parent === ground || ground.children.includes(o))) meshes.push(o); });
+  const base = [], mask = [];
+  for (let f = 0; f < N; f++) {
+    const t = f / N; mod.pose(R, t); scene.updateMatrixWorld(true);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.render(scene, oc); base.push(renderer.domElement.toDataURL('image/png'));
+    const keep = meshes.map(m => m.material); meshes.forEach(m => { m.material = m.material === M.armor ? red : m.material === M.band ? green : black; });
+    const env = scene.environment; scene.environment = null; renderer.toneMapping = THREE.NoToneMapping; renderer.render(scene, oc); mask.push(renderer.domElement.toDataURL('image/png'));
+    meshes.forEach((m, i) => m.material = keep[i]); scene.environment = env;
+  }
+  return { base, mask, ext, loop: SPAN * (mod.groundX ? mod.groundX(1) : 1) };
+};
+window.ready = true;
+</script></body></html>

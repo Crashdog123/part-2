@@ -1,0 +1,11 @@
+const p=require('puppeteer-core');const fs=require('fs');
+(async()=>{const [cls,N,px]=process.argv.slice(2);
+const b=await p.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});const pg=await b.newPage();
+const errs=[];pg.on('pageerror',e=>errs.push(e.message));
+await pg.goto(`http://localhost:8765/scene.html?cls=${cls}&w=${px}&h=${px}&nofx=1`);await pg.waitForFunction('window.ready',{timeout:60000});
+const r=await pg.evaluate((n,px)=>window.spriteFrames(n,px),+N,+px);
+fs.mkdirSync(`spr/${cls}`,{recursive:true});
+r.base.forEach((d,i)=>fs.writeFileSync(`spr/${cls}/b${String(i).padStart(2,'0')}.png`,Buffer.from(d.split(',')[1],'base64')));
+r.mask.forEach((d,i)=>fs.writeFileSync(`spr/${cls}/m${String(i).padStart(2,'0')}.png`,Buffer.from(d.split(',')[1],'base64')));
+fs.writeFileSync(`spr/${cls}/meta.json`,JSON.stringify({ext:r.ext,loop:r.loop,n:+N,px:+px}));
+console.log(cls,'ext',r.ext.toFixed(2),'loop',r.loop.toFixed(2),errs.slice(0,3));await b.close();})();
